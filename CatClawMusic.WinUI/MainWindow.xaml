@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="CatClawMusic.WinUI.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:canvas="using:Microsoft.Graphics.Canvas.UI.Xaml"
+    mc:Ignorable="d">
+
+    <Grid x:Name="RootGrid" RequestedTheme="Dark">
+        <Grid.Resources>
+        <!-- 自绘的窗口按钮：透明底、无边框，鼠标悬停才给一点反馈 -->
+        <Style x:Key="CaptionButton" TargetType="Button">
+            <Setter Property="Width" Value="46" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style x:Key="PillButton" TargetType="Button">
+            <Setter Property="Background" Value="#26FFFFFF" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        </Grid.Resources>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 自绘标题栏：整条可拖动，没有系统 caption 按钮 -->
+        <Grid x:Name="AppTitleBar" Grid.Row="0" Background="Transparent"
+              PointerPressed="OnTitleBarPointerPressed">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0" Spacing="10">
+                <FontIcon Glyph="&#xE8D6;" FontSize="14" Foreground="#FFD06A" />
+                <TextBlock Text="CatClaw" FontSize="13" FontWeight="SemiBold" Foreground="White" />
+                <TextBlock Text="Music · WinUI 3 特效验证" FontSize="13" Opacity="0.5" Foreground="White" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0">
+                <Button Style="{StaticResource CaptionButton}" Click="OnMinimize" ToolTipService.ToolTip="最小化">
+                    <FontIcon Glyph="&#xE921;" FontSize="12" Foreground="White" />
+                </Button>
+                <Button Style="{StaticResource CaptionButton}" Click="OnClose" ToolTipService.ToolTip="关闭">
+                    <FontIcon Glyph="&#xE8BB;" FontSize="12" Foreground="White" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- 舞台：底层 Win2D 流光 → 文字 → 玻璃层(Win2D) → 卡片内容
+             两层都用普通 CanvasControl：它们共用同一个设备，玻璃层才能采样背景层的纹理。
+             CanvasAnimatedControl 有自己独立的设备，会让跨控件采样报 D2DERR_WRONG_FACTORY。
+             逐帧动画由 CompositionTarget.Rendering 驱动（见 code-behind）。 -->
+        <Grid x:Name="Stage" Grid.Row="1">
+            <canvas:CanvasControl x:Name="Backdrop"
+                ClearColor="Transparent"
+                CreateResources="OnBackdropCreateResources"
+                SizeChanged="OnBackdropSizeChanged"
+                Draw="OnBackdropDraw" />
+
+            <!-- 左：字体渲染取样 -->
+            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center"
+                        Margin="56,0,0,0" Spacing="10">
+                <TextBlock Text="字体渲染取样" FontSize="12" Opacity="0.5" Foreground="White" HorizontalAlignment="Left" />
+                <TextBlock Text="猫爪音乐 · 正在播放" FontSize="28" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Left" />
+                <TextBlock Text="夜航西飞 — 陈婧霏" FontSize="16" Opacity="0.75" Foreground="White" HorizontalAlignment="Left" />
+                <TextBlock Text="这一行用来对比 13px 中文的清晰度，看笔画会不会糊。" FontSize="13" Opacity="0.65"
+                           Foreground="White" MaxWidth="360" TextWrapping="Wrap" HorizontalAlignment="Left" />
+                <TextBlock Text="12px：轻闭双眼，把耳机戴上。" FontSize="12" Opacity="0.55" Foreground="White" HorizontalAlignment="Left" />
+                <Rectangle Height="1" Fill="#22FFFFFF" Width="320" Margin="0,8,0,0" HorizontalAlignment="Left" />
+                <TextBlock Text="右侧玻璃后方的 48px 网格，用来判断模糊半径与边缘折射。" FontSize="12" Opacity="0.45"
+                           Foreground="White" MaxWidth="360" TextWrapping="Wrap" HorizontalAlignment="Left" />
+            </StackPanel>
+
+            <!-- 玻璃层：铺满整个舞台，由 HLSL 采样背景纹理并只保留卡片范围（卡片位置见 code-behind） -->
+            <canvas:CanvasControl x:Name="Glass" Draw="OnGlassDraw" ClearColor="Transparent" />
+
+            <!-- 卡片内容：透明底，文字浮在玻璃上。CardHost 的位置就是玻璃卡片的位置 -->
+            <Grid x:Name="CardHost" Width="380" Height="460" HorizontalAlignment="Right" VerticalAlignment="Center"
+                  Margin="0,0,48,0" Padding="28">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="液态玻璃 · HLSL" FontSize="18" FontWeight="SemiBold" Foreground="White" />
+                    <TextBlock Text="PixelShaderEffect 运行时编译" FontSize="12" Opacity="0.6" Foreground="White" />
+                    <TextBlock Text="折射 · 色散 · 双向边缘光 · 饱和度提升" FontSize="12" Opacity="0.6" Foreground="White" />
+
+                    <Rectangle Height="1" Fill="#33FFFFFF" Margin="0,12,0,12" />
+
+                    <TextBlock x:Name="DiagnosticsText" FontSize="11.5" Opacity="0.7" Foreground="White"
+                               TextWrapping="Wrap" MaxWidth="324" HorizontalAlignment="Left"
+                               Text="点击「播放」后，这里显示 WASAPI 输出链路的自检结果。" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
+                        <Button Style="{StaticResource PillButton}" Click="OnPlayClick">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon x:Name="PlayGlyph" Glyph="&#xE768;" FontSize="11" />
+                                <TextBlock x:Name="PlayLabel" Text="播放" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource PillButton}" Click="OnFlacClick" Content="解码 FLAC 样本" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel VerticalAlignment="Bottom" Spacing="6" Margin="0,0,0,118">
+                    <ProgressBar x:Name="ProgressIndicator" Value="0" Maximum="100" Height="3"
+                                 Tapped="OnProgressTapped" />
+                    <TextBlock x:Name="ProgressText" FontSize="11" Opacity="0.6" Foreground="White" Text="00:00 / 00:24" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
