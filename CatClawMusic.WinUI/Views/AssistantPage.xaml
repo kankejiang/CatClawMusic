@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="CatClawMusic.WinUI.Views.AssistantPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:CatClawMusic.WinUI.ViewModels"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Grid Background="{StaticResource AppBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Android ChatHeader：返回块 + 20 Bold 标题 + 12 副标题 + 34 圆头像 -->
+        <Grid Grid.Row="0" Padding="12,8" ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="34" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="34" />
+            </Grid.ColumnDefinitions>
+            <Button Width="34" Height="34" Padding="0" CornerRadius="10"
+                    Background="#14FFFFFF" BorderThickness="0"
+                    Command="{x:Bind ViewModel.GoBackCommand}" ToolTipService.ToolTip="返回">
+                <FontIcon Glyph="&#xE72B;" FontSize="14" />
+            </Button>
+            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="Yuki" FontSize="20" FontWeight="Bold"
+                           Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="和你一起找歌、控播放、建歌单" FontSize="12"
+                           Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <Border Grid.Column="2" Width="34" Height="34" CornerRadius="17">
+                <Image Source="ms-appx:///Assets/avatar_yuki.png" Stretch="UniformToFill" />
+            </Border>
+        </Grid>
+
+        <!-- 消息列表：助手左、用户右；新→旧（index 0 = 最新），向上翻加载更旧一页 -->
+        <Grid Grid.Row="1">
+            <ScrollViewer x:Name="MessageScroll" Padding="14,8"
+                          VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto"
+                          Background="Transparent">
+                <StackPanel>
+                    <Button Content="加载更早的消息" FontSize="11" Padding="10,4" Margin="0,0,0,8"
+                            HorizontalAlignment="Center" Background="#14FFFFFF" BorderThickness="0"
+                            CornerRadius="12" Command="{x:Bind ViewModel.LoadMoreCommand}"
+                            Visibility="{x:Bind ViewModel.HasMoreHistory, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Messages}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AiChatRow">
+                                <Grid Margin="0,0,0,10">
+                                    <!-- 助手：30 头像 + 气泡 -->
+                                    <StackPanel Orientation="Horizontal" Spacing="8"
+                                                Visibility="{x:Bind IsUser, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}">
+                                        <Border Width="30" Height="30" CornerRadius="15" VerticalAlignment="Top">
+                                            <Image Source="ms-appx:///Assets/avatar_yuki.png" Stretch="UniformToFill" />
+                                        </Border>
+                                        <Border MaxWidth="320" Padding="12,9"
+                                                Background="#1AFFFFFF" BorderBrush="#29FFFFFF" BorderThickness="1"
+                                                CornerRadius="6,18,18,18">
+                                            <StackPanel Spacing="6">
+                                                <!-- 工具调用折叠区 -->
+                                                <StackPanel Spacing="2"
+                                                            Visibility="{x:Bind HasSteps, Converter={StaticResource BoolToVisibility}}">
+                                                    <ItemsControl ItemsSource="{x:Bind Steps}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="x:String">
+                                                                <TextBlock Text="{x:Bind}" FontSize="10.5" Opacity="0.7"
+                                                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" Spacing="6"
+                                                            Visibility="{x:Bind Thinking, Converter={StaticResource BoolToVisibility}}">
+                                                    <ProgressRing Width="12" Height="12" IsActive="True" />
+                                                    <TextBlock Text="正在思考…" FontSize="11"
+                                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                                </StackPanel>
+                                                <TextBlock Text="{x:Bind Text}" FontSize="14" LineHeight="21"
+                                                           Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap"
+                                                           IsTextSelectionEnabled="True" />
+                                                <TextBlock Text="{x:Bind Reasoning}" FontSize="10.5" Opacity="0.6"
+                                                           FontStyle="Italic" TextWrapping="Wrap" MaxLines="6"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           Visibility="{x:Bind HasReasoning, Converter={StaticResource BoolToVisibility}}" />
+                                                <!-- 歌曲卡片 -->
+                                                <ItemsControl ItemsSource="{x:Bind Songs}"
+                                                              Visibility="{x:Bind HasSongs, Converter={StaticResource BoolToVisibility}}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:ChatSongRow">
+                                                            <Button Padding="8,6" Margin="0,2" HorizontalAlignment="Stretch"
+                                                                    HorizontalContentAlignment="Left" CornerRadius="10"
+                                                                    Background="#14FFFFFF" BorderThickness="0"
+                                                                    Tag="{x:Bind Id}" Click="OnChatSongClick"
+                                                                    ToolTipService.ToolTip="播放这首歌">
+                                                                <StackPanel Spacing="1">
+                                                                    <TextBlock Text="{x:Bind Title}" FontSize="12.5"
+                                                                               TextTrimming="CharacterEllipsis" />
+                                                                    <TextBlock Text="{x:Bind Artist}" FontSize="10"
+                                                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                                                               TextTrimming="CharacterEllipsis" />
+                                                                </StackPanel>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <HyperlinkButton Content="在浏览器打开" Tag="{x:Bind LinkUrl}"
+                                                                 Padding="0" FontSize="11"
+                                                                 Click="OnChatLinkClick"
+                                                                 Visibility="{x:Bind LinkUrl, Converter={StaticResource StringToVisibility}, Mode=OneTime}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <!-- 用户：主色气泡 -->
+                                    <Border HorizontalAlignment="Right" MaxWidth="300" Padding="12,9"
+                                            Background="{StaticResource AccentBrush}"
+                                            CornerRadius="18,6,18,18"
+                                            Visibility="{x:Bind IsUser, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="{x:Bind Text}" FontSize="14" LineHeight="21"
+                                                   Foreground="#FF11141D" TextWrapping="Wrap"
+                                                   IsTextSelectionEnabled="True" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- 输入行：22 圆角输入框 + 发送/停止 -->
+        <StackPanel Grid.Row="2" Padding="12,8,12,8" Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="8"
+                        Visibility="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                <ProgressRing Width="14" Height="14" IsActive="True" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Text="Yuki 正在回复…" FontSize="11"
+                           Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+            </StackPanel>
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="InputBox" MinHeight="46" MaxHeight="120"
+                         PlaceholderText="问问 Yuki：播放谁、找什么、建什么歌单…"
+                         Text="{x:Bind ViewModel.Input, Mode=TwoWay}"
+                         CornerRadius="22" Background="#1AFFFFFF" BorderThickness="0"
+                         Padding="16,10" FontSize="14" TextWrapping="Wrap"
+                         AcceptsReturn="False" KeyDown="OnInputKeyDown" />
+                <Button Grid.Column="1" MinWidth="64" Height="42" CornerRadius="21"
+                        Padding="16,0" Background="{StaticResource AccentBrush}" BorderThickness="0"
+                        Command="{x:Bind ViewModel.SendCommand}"
+                        Visibility="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}">
+                    <TextBlock Text="发送" FontSize="13" FontWeight="SemiBold" Foreground="#FF11141D" />
+                </Button>
+                <Button Grid.Column="1" MinWidth="64" Height="42" CornerRadius="21"
+                        Padding="16,0" Background="Transparent" BorderBrush="#29FFFFFF" BorderThickness="1"
+                        Command="{x:Bind ViewModel.StopCommand}"
+                        Visibility="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="停止" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextSecondaryBrush}" />
+                </Button>
+            </Grid>
+            <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" FontSize="10.5"
+                       Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+        </StackPanel>
+    </Grid>
+</Page>

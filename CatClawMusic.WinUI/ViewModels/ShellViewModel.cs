@@ -1,0 +1,118 @@
+using CatClawMusic.Core.Abstractions;
+using CatClawMusic.Core.Playback;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace CatClawMusic.WinUI.ViewModels;
+
+public sealed record ShellUiState
+{
+    public bool HasSong { get; init; }
+    public string Title { get; init; } = "未在播放";
+    public string Artist { get; init; } = "选择一首歌开始";
+    public string? CoverPath { get; init; }
+    public bool IsPlaying { get; init; }
+    public double PositionSeconds { get; init; }
+    public double DurationSeconds { get; init; }
+    public PlayMode Mode { get; init; } = PlayMode.ListRepeat;
+    public int QueueCount { get; init; }
+    public float Volume { get; init; } = 0.8f;
+
+    public static ShellUiState Empty => new();
+}
+
+/// <summary>外壳 VM：底部播放条 + 导航栏状态。所有命令只调 Core 接口。</summary>
+public sealed partial class ShellViewModel : ObservableObject
+{
+    private readonly IPlaybackService _playback;
+    private readonly INavigationService _navigation;
+    private readonly IUiDispatcher _ui;
+
+    private ShellUiState _state = ShellUiState.Empty;
+
+    public ShellUiState State
+    {
+        get => _state;
+        private set
+        {
+            _state = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public ShellViewModel(IPlaybackService playback, INavigationService navigation, IUiDispatcher ui)
+    {
+        _playback = playback;
+        _navigation = navigation;
+        _ui = ui;
+        _playback.Changed += OnPlaybackChanged;
+    }
+
+    public void Start()
+    {
+        State = Build(_playback.Snapshot);
+        _navigation.Navigate(AppRoute.NowPlaying);
+    }
+
+    private void OnPlaybackChanged(object? sender, PlaybackSnapshot snapshot)
+        => _ui.Post(() => State = Build(snapshot));
+
+    private static ShellUiState Build(PlaybackSnapshot snapshot)
+    {
+        var song = snapshot.CurrentSong;
+        return new ShellUiState
+        {
+            HasSong = song is not null,
+            Title = song?.Title ?? "未在播放",
+            Artist = song?.Artist ?? "选择一首歌开始",
+            CoverPath = song?.CoverArtPath ?? song?.RemoteCoverPath,
+            IsPlaying = snapshot.IsPlaying,
+            PositionSeconds = snapshot.PositionSeconds,
+            DurationSeconds = snapshot.DurationSeconds > 0
+                ? snapshot.DurationSeconds
+                : song?.DurationSeconds ?? 0,
+            Mode = snapshot.Mode,
+            QueueCount = snapshot.Queue.Count,
+            Volume = snapshot.Volume,
+        };
+    }
+
+    [RelayCommand]
+    private void OpenDiscover() => _navigation.Navigate(AppRoute.Discover);
+
+    [RelayCommand]
+    private void OpenLibrary() => _navigation.Navigate(AppRoute.Library);
+
+    [RelayCommand]
+    private void OpenPlaylists() => _navigation.Navigate(AppRoute.Playlists);
+
+    [RelayCommand]
+    private void OpenNowPlaying() => _navigation.Navigate(AppRoute.NowPlaying);
+
+    [RelayCommand]
+    private void OpenQueue() => _navigation.Navigate(AppRoute.Queue);
+
+    [RelayCommand]
+    private void OpenSettings() => _navigation.Navigate(AppRoute.Settings);
+
+    [RelayCommand]
+    private void OpenStatistics() => _navigation.Navigate(AppRoute.Statistics);
+
+    [RelayCommand]
+    private void OpenRemote() => _navigation.Navigate(AppRoute.Remote);
+
+    [RelayCommand]
+    private void OpenOnline() => _navigation.Navigate(AppRoute.Online);
+
+    [RelayCommand]
+    private void TogglePlayback() => _playback.TogglePlayPause();
+
+    [RelayCommand]
+    private void Next() => _playback.Next();
+
+    [RelayCommand]
+    private void Previous() => _playback.Previous();
+
+    [RelayCommand]
+    private void CycleMode() => _playback.CycleMode();
+}

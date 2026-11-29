@@ -2,7 +2,7 @@
 
 # 猫爪音乐 · CatClawMusic
 
-_Android 原生音乐播放器 · Kotlin + Jetpack Compose_
+_Android 原生音乐播放器 · Kotlin + Jetpack Compose · Windows 原生移植 · C# + WinUI 3_
 
 > 本地库、NAS 远程库、网易云在线音乐与私人漫游，都在一个玻璃质感的界面里 🐾
 
@@ -20,6 +20,8 @@ _Android 原生音乐播放器 · Kotlin + Jetpack Compose_
 猫爪音乐是一个**只做 Android 的原生音乐播放器**，包名 `com.catclaw.music.kt`，最低 Android 12（API 31），发布 arm64 单 ABI 安装包。
 
 2026 年 11 月起，仓库已**完全移除 .NET MAUI 实现**（Windows 桌面端与 MAUI Android 目标），只保留原生 Kotlin / Compose 工程 `CatClawMusic.Android`。历史版本仍可在 GitHub Releases 里取到，但不再维护。
+
+同一仓库另有 Windows 原生移植（`CatClawMusic.WinUI`，C# / .NET 11 / WinUI 3），按模块把 Android 的 core / data / app 翻译过来，并从第一行起受 MVVM 闸门约束；进度见 [`docs/WinUI-Port-Matrix.md`](docs/WinUI-Port-Matrix.md)，最终状态见 [`docs/WinUI-Port-Final-Status.md`](docs/WinUI-Port-Final-Status.md)。
 
 ## 功能
 
@@ -94,6 +96,26 @@ cd CatClawMusic.Android
 
 依赖 JDK 21 与 Android SDK（compileSdk 37）。首次构建会下载 NextLib 的 FFmpeg 原生库（arm64 约 5.7 MB）。
 
+## Windows 构建
+
+Windows 端使用 .NET 11 SDK、WinUI 3（Windows App SDK 2.6.5）、Win2D 与 NAudio；当前已完成 M0 架构底座、M1 本地播放闭环、M2 曲库完整/歌词/统计/5 段均衡/备份恢复、M3 在线与远程收尾、M4 特效与智能化收尾，以及 M4.1–M4.15 补移植（lyrico 批量处理器 4/7：重命名/批量改标签/歌词格式转换/LRCLIB 匹配歌词、歌词编码器、TagLib 安全写标签与内嵌歌词、下载 Range 断点续传 + 并发闸门 + 限速、AI Agent 子系统与 SSE 流式对话/工具调用、低音增强/响度/虚拟环绕/淡入淡出音效、网易云歌单匹配与链接解析、音乐库音质分布、联网搜索 web_search、v2 插件运行时（进程/套接字/Node 脚本）与插件中心、系统媒体控制 SMTC、检查更新、网易云歌单导入本地库、AI 抓取网页正文、批量匹配封面/元数据、歌词规则引擎与设置、歌曲工具预览=写回、标签写回曲库同步、诊断包导出、桌面歌词规则、CatClaw Server 远程源、跨页面刷新总线、歌词空行过滤/侧车/回填规则、桌面歌词完整面板与悬浮窗、服务器设置持久化、远程元数据回填、覆盖审计（四层有效覆盖 86.2%）、远程回填 Range 取头、CatClaw Server 设置同步卡、开源许可页、歌曲分享、歌词视频规则、远程缓存 LRU 与诊断环、歌词视频导出 MVP（歌曲工具入口）、播放队列持久化服务、Yuki 词库 SQLite 源、接线清点与最终文档归档）。WebDAV、Navidrome/Subsonic、Windows SMB 三类远程连接均支持测试、导入、远程缓存播放、封面与歌词；SMB 已用本机管理共享实机验证，MediaFoundation 不能直接读 UNC，播放前会复制到本地缓存。远程元数据可按连接手动补全，设置页可查看和清理远程缓存。网易云在线音乐已接入网页 API + Android 同款 eapi：匿名/账号登录、推荐、搜索、歌单、私人 FM、播放取链、歌词、五档音质、红心、听歌打卡、token 续期与在线下载。M4 另含 Monet/FrostedFlow/CoverFlow 核心算法、桌面歌词置顶窗口、OpenAI-compatible AI 助手、插件 v2 清单/协议/目录扫描、滚动日志/诊断包与自包含发布脚本。自动化测试 1203 项全绿。
+
+```powershell
+# 构建（WinUI 工程会在 BeforeBuild 自动跑 MVVM 闸门）
+dotnet build CatClawMusic.Windows.slnx -c Debug
+
+# 测试（Core 规则 + Data schema/仓储/扫描/统计/备份 + 架构约束）
+dotnet test CatClawMusic.Tests -c Debug
+
+# 单独跑第一道闸门
+pwsh tools/mvvm-check.ps1
+
+# 发布 Windows 自包含包（zip；检测到 Inno Setup 6 时同时出安装包）
+pwsh tools/publish-winui.ps1
+```
+
+运行产物：`CatClawMusic.WinUI/bin/Debug/net11.0-windows10.0.19041.0/win-x64/CatClawMusic.WinUI.exe`。数据库与设置位于 `%LOCALAPPDATA%\CatClawMusic\`（可用 `CATCLAW_HOME` 覆盖）。分层与约束见 [`docs/WinUI-MVVM-Architecture.md`](docs/WinUI-MVVM-Architecture.md)。
+
 ## 发布
 
 ```powershell
@@ -112,7 +134,16 @@ cd CatClawMusic.Android
 
 | 文件 | 内容 |
 | --- | --- |
-| [`docs/Android-MVVM-Architecture.md`](docs/Android-MVVM-Architecture.md) | MVVM 分层与闸门测试约定 |
+| [`docs/Android-MVVM-Architecture.md`](docs/Android-MVVM-Architecture.md) | Android MVVM 分层与闸门测试约定 |
+| [`docs/WinUI-MVVM-Architecture.md`](docs/WinUI-MVVM-Architecture.md) | Windows 分层、MVVM 三道闸门与新增页面清单 |
+| [`docs/WinUI-Port-Matrix.md`](docs/WinUI-Port-Matrix.md) | Kotlin → C# 逐文件移植进度与对拍状态 |
+| [`docs/WinUI-Port-Fill-Verification.md`](docs/WinUI-Port-Fill-Verification.md) | M4.1–M4.15 逐轮补移植验收与已知边界 |
+| [`docs/WinUI-Port-Coverage-Audit.md`](docs/WinUI-Port-Coverage-Audit.md) | 四层 246 文件覆盖率审计与未移植清单 |
+| [`docs/WinUI-Port-Wiring-TODO.md`](docs/WinUI-Port-Wiring-TODO.md) | 已就绪未接线 / 死代码 / 重复实现清单 |
+| [`docs/WinUI-Port-Final-Status.md`](docs/WinUI-Port-Final-Status.md) | 一页式最终状态与文档地图 |
+| [`docs/WinUI-M1-Verification.md`](docs/WinUI-M1-Verification.md) | M0 + M1 构建、测试与实机验收记录 |
+| [`docs/WinUI-M2-Verification.md`](docs/WinUI-M2-Verification.md) | M2 曲库/歌词/统计/EQ/备份验收与差异记录 |
+| [`docs/WinUI-M3-Remote-Verification.md`](docs/WinUI-M3-Remote-Verification.md) | M3 WebDAV/Navidrome/SMB、远程缓存、元数据补全与网易云在线音乐验收 |
 | [`docs/网易云音乐移植计划.md`](docs/网易云音乐移植计划.md) | 网易云接口与实现进度 |
 | [`docs/lyrico-验收清单.md`](docs/lyrico-验收清单.md) | 歌词源插件验收项 |
 | `release-notes-*.md` | 各版本更新日志 |

@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="CatClawMusic.WinUI.Views.BackupPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:CatClawMusic.WinUI.ViewModels"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <ScrollViewer Padding="28,16,28,20">
+        <StackPanel Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
+
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Style="{StaticResource IconButton}" Command="{x:Bind ViewModel.GoBackCommand}"
+                        ToolTipService.ToolTip="返回">
+                    <FontIcon Glyph="&#xE72B;" FontSize="14" />
+                </Button>
+                <StackPanel Spacing="3">
+                    <TextBlock Text="备份与恢复" FontSize="24" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="歌单、播放记录、收藏、艺人资料与封面，打包成一个 zip" FontSize="12"
+                               Foreground="{StaticResource TextTertiaryBrush}" />
+                </StackPanel>
+            </StackPanel>
+
+            <Border Background="{StaticResource GlassPanelBrush}" CornerRadius="16"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="20,16">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="创建备份" FontSize="15" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="备份会写到下面的目录，文件名按时间生成；不会打包音乐文件本身。" FontSize="11.5"
+                               Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind ViewModel.State.BackupDirectory, Mode=OneWay}" FontSize="10.5"
+                               Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                    <ProgressBar Height="3" Minimum="0" Maximum="1"
+                                 Value="{x:Bind ViewModel.State.Percent, Mode=OneWay}"
+                                 Visibility="{x:Bind ViewModel.State.Busy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+                                 Foreground="{StaticResource AccentBrush}" Background="#1FFFFFFF" />
+                    <TextBlock Text="{x:Bind ViewModel.State.Message, Mode=OneWay}" FontSize="11.5"
+                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind ViewModel.State.Error, Mode=OneWay}" FontSize="11.5"
+                               Foreground="#FF8A8A" TextWrapping="Wrap"
+                               Visibility="{x:Bind ViewModel.State.Error, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
+                    <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.CreateBackupCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE74E;" FontSize="11" />
+                            <TextBlock Text="创建备份" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+
+            <Border Background="{StaticResource GlassPanelBrush}" CornerRadius="16"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="20,16">
+                <StackPanel Spacing="8">
+                    <Grid>
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="备份内容" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                            <TextBlock Text="备份与恢复共用这份勾选；一项都不选时不会执行。" FontSize="11.5"
+                                       Foreground="{StaticResource TextTertiaryBrush}" />
+                        </StackPanel>
+                        <Button Style="{StaticResource PillButton}" Content="全选" HorizontalAlignment="Right"
+                                VerticalAlignment="Top" Click="OnSelectAllClick" />
+                    </Grid>
+                    <CheckBox Content="歌单与歌单内歌曲" Tag="playlists" IsChecked="{x:Bind ViewModel.State.Playlists, Mode=OneWay}"
+                              Click="OnItemToggle" />
+                    <CheckBox Content="播放记录" Tag="history" IsChecked="{x:Bind ViewModel.State.PlayHistory, Mode=OneWay}"
+                              Click="OnItemToggle" />
+                    <CheckBox Content="收藏" Tag="favorites" IsChecked="{x:Bind ViewModel.State.Favorites, Mode=OneWay}"
+                              Click="OnItemToggle" />
+                    <CheckBox Content="艺人资料（性别/生日/地区/简介）" Tag="artists" IsChecked="{x:Bind ViewModel.State.Artists, Mode=OneWay}"
+                              Click="OnItemToggle" />
+                    <CheckBox Content="艺人封面" Tag="covers" IsChecked="{x:Bind ViewModel.State.ArtistCovers, Mode=OneWay}"
+                              Click="OnItemToggle" />
+                    <TextBlock Text="当前端没有 AI / 聊天数据，相关备份位保留为空，不会影响跨端文件。" FontSize="10.5"
+                               Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="至少勾选一项才能备份或恢复。" FontSize="11.5" Foreground="#FF8A8A"
+                               Visibility="{x:Bind ViewModel.State.NoneSelected, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </Border>
+
+            <Border Background="{StaticResource GlassPanelBrush}" CornerRadius="16"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="20,16">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="从备份恢复" FontSize="15" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="按当前勾选恢复；同名歌单已存在时跳过，歌曲按 id 或歌名+艺人匹配。" FontSize="11.5"
+                               Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="备份目录里还没有备份文件。" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
+                               Visibility="{x:Bind ViewModel.State.HasFiles, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
+                    <ListView ItemsSource="{x:Bind ViewModel.State.Files, Mode=OneWay}" SelectionMode="None"
+                              IsItemClickEnabled="False" MaxHeight="320">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:BackupFileRow">
+                                <Grid Padding="4,7" ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{x:Bind Name}" FontSize="12.5" Foreground="{StaticResource TextPrimaryBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind SizeText}" FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Style="{StaticResource PillButton}" Content="恢复" Tag="{x:Bind}"
+                                            Click="OnRestoreClick" VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

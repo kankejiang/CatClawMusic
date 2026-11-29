@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="CatClawMusic.WinUI.Views.DesktopLyricsWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Grid x:Name="Root" Background="#4D0B0D18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="24" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="38" />
+        </Grid.RowDefinitions>
+
+        <!-- 拖动条：拖动是手动实现的，松手时才能按 DesktopLyricGeometry 换算位置比例 -->
+        <Grid x:Name="DragBar" Grid.Row="0" Background="Transparent"
+              PointerPressed="OnDragBarPointerPressed"
+              PointerMoved="OnDragBarPointerMoved"
+              PointerReleased="OnDragBarPointerReleased"
+              PointerCanceled="OnDragBarPointerCanceled"
+              PointerCaptureLost="OnDragBarPointerCanceled">
+            <TextBlock Text="{x:Bind ViewModel.State.SongTitle, Mode=OneWay}" FontSize="10.5"
+                       Opacity="0.55" Foreground="White" VerticalAlignment="Center" Margin="14,0,0,0"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="LockHint" Text="🔒 已锁定 · 在设置里解锁" FontSize="10"
+                       Foreground="#FFFFE082" VerticalAlignment="Center"
+                       HorizontalAlignment="Right" Margin="0,0,34,0" Visibility="Collapsed" />
+            <Button Width="28" Height="22" Padding="0" Background="Transparent" BorderThickness="0"
+                    HorizontalAlignment="Right" Click="OnCloseClick"
+                    ToolTipService.ToolTip="关闭桌面歌词">
+                <FontIcon Glyph="&#xE8BB;" FontSize="10" Foreground="White" />
+            </Button>
+        </Grid>
+
+        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2">
+            <!-- 字号/颜色由 code-behind 按设置写入（VM 不引用 Windows.UI 类型） -->
+            <TextBlock x:Name="CurrentLine" Text="{x:Bind ViewModel.State.CurrentText, Mode=OneWay}"
+                       FontWeight="SemiBold" Foreground="White" TextAlignment="Center"
+                       TextWrapping="Wrap" MaxWidth="700" />
+            <TextBlock x:Name="NextLine" Text="{x:Bind ViewModel.State.NextText, Mode=OneWay}"
+                       Foreground="White" Opacity="0.7" TextAlignment="Center"
+                       TextTrimming="CharacterEllipsis" MaxWidth="620" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="14">
+            <Button Width="34" Height="30" Padding="0" Background="Transparent" BorderThickness="0"
+                    Command="{x:Bind ViewModel.PreviousCommand}" ToolTipService.ToolTip="上一首">
+                <FontIcon Glyph="&#xE892;" FontSize="14" Foreground="White" />
+            </Button>
+            <Button Width="38" Height="30" Padding="0" Background="Transparent" BorderThickness="0"
+                    Command="{x:Bind ViewModel.TogglePlayPauseCommand}" ToolTipService.ToolTip="播放/暂停">
+                <FontIcon Glyph="{x:Bind ViewModel.State.PlayGlyph, Mode=OneWay}" FontSize="16" Foreground="White" />
+            </Button>
+            <Button Width="34" Height="30" Padding="0" Background="Transparent" BorderThickness="0"
+                    Command="{x:Bind ViewModel.NextCommand}" ToolTipService.ToolTip="下一首">
+                <FontIcon Glyph="&#xE893;" FontSize="14" Foreground="White" />
+            </Button>
+        </StackPanel>
+    </Grid>
+</Window>

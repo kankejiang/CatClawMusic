@@ -1,13 +1,90 @@
-<?xml version="1.0" encoding="utf-8"?>
 <Application
     x:Class="CatClawMusic.WinUI.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:CatClawMusic.WinUI.Converters">
+
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+
+            <SolidColorBrush x:Key="AppBackgroundBrush" Color="#11141D" />
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#CCFFFFFF" />
+            <SolidColorBrush x:Key="TextTertiaryBrush" Color="#99FFFFFF" />
+            <SolidColorBrush x:Key="AccentBrush" Color="#8FA3CC" />
+            <SolidColorBrush x:Key="LineBrush" Color="#1FFFFFFF" />
+            <AcrylicBrush x:Key="GlassPanelBrush"
+                          TintColor="#171C2A" TintOpacity="0.55"
+                          FallbackColor="#CC171C2A" />
+            <AcrylicBrush x:Key="GlassRailBrush"
+                          TintColor="#171C2A" TintOpacity="0.62"
+                          FallbackColor="#DD171C2A" />
+
+            <local:PathToImageSourceConverter x:Key="PathToImage" />
+            <local:SecondsToTextConverter x:Key="SecondsToText" />
+            <local:BoolToPlayGlyphConverter x:Key="BoolToPlayGlyph" />
+            <local:BoolToFavoriteGlyphConverter x:Key="FavoriteGlyph" />
+            <local:BoolToFavoriteBrushConverter x:Key="FavoriteBrush" />
+            <local:PlayModeToGlyphConverter x:Key="PlayModeToGlyph" />
+            <local:PlayModeToTextConverter x:Key="PlayModeToText" />
+            <local:EnumToVisibilityConverter x:Key="EnumToVisibility" />
+            <local:BoolToVisibilityConverter x:Key="BoolToVisibility" />
+            <local:BoolToInverseConverter x:Key="BoolToInverse" />
+            <local:BoolToFontWeightConverter x:Key="BoolToFontWeight" />
+            <local:BoolToChipBrushConverter x:Key="BoolToChipBrush" />
+            <local:BoolToQueueTitleBrushConverter x:Key="QueueTitleBrush" />
+            <local:CountToVisibilityConverter x:Key="CountToVisibility" />
+            <local:BoolToOpacityConverter x:Key="BoolToOpacity" />
+            <local:LyricDistanceToFontSizeConverter x:Key="LyricDistanceToFontSize" />
+            <local:LyricDistanceToFontWeightConverter x:Key="LyricDistanceToFontWeight" />
+            <local:LyricDistanceToOpacityConverter x:Key="LyricDistanceToOpacity" />
+            <local:LyricDistanceToForegroundConverter x:Key="LyricDistanceToForeground" />
+            <local:IntToTextConverter x:Key="IntToText" />
+            <local:StringToVisibilityConverter x:Key="StringToVisibility" />
+            <local:RatioToPercentConverter x:Key="RatioToPercent" />
+            <local:StringConcatConverter x:Key="StringConcat" />
+            <local:DbToTextConverter x:Key="DbToText" />
+
+            <Style x:Key="CaptionButton" TargetType="Button">
+                <Setter Property="Width" Value="46" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="CornerRadius" Value="6" />
+            </Style>
+
+            <Style x:Key="IconButton" TargetType="Button">
+                <Setter Property="Width" Value="38" />
+                <Setter Property="Height" Value="38" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="CornerRadius" Value="19" />
+                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            </Style>
+
+            <Style x:Key="PillButton" TargetType="Button">
+                <Setter Property="Background" Value="#1FFFFFFF" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="16" />
+                <Setter Property="Padding" Value="14,7" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            </Style>
+
+            <Style x:Key="NavButton" TargetType="Button">
+                <Setter Property="Width" Value="74" />
+                <Setter Property="Height" Value="60" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="CornerRadius" Value="14" />
+                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

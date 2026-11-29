@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="CatClawMusic.WinUI.Views.SongToolsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:CatClawMusic.WinUI.ViewModels"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Page.Resources>
+        <Style x:Key="ToolField" TargetType="TextBox">
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Background" Value="#14FFFFFF" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="FontSize" Value="12.5" />
+        </Style>
+        <Style x:Key="ToolLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="Margin" Value="2,0,0,4" />
+        </Style>
+    </Page.Resources>
+
+    <Grid Padding="18,10,18,16" ColumnSpacing="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="250" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Width="34" Height="34" Padding="0" CornerRadius="12" Background="#14FFFFFF"
+                        BorderBrush="#24FFFFFF" BorderThickness="1" Command="{x:Bind ViewModel.GoBackCommand}">
+                    <FontIcon Glyph="&#xE76B;" FontSize="14" />
+                </Button>
+                <StackPanel Spacing="1" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind ViewModel.Header, Mode=OneWay}" FontSize="20" FontWeight="Bold" />
+                    <TextBlock Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </StackPanel>
+
+            <Border Grid.Row="1" Margin="0,18,0,0" CornerRadius="22" Background="#171C2A"
+                    BorderBrush="#24FFFFFF" BorderThickness="1" Padding="14" VerticalAlignment="Top">
+                <StackPanel Spacing="10">
+                    <Border Width="210" Height="210" CornerRadius="16" Background="#228FA3CC">
+                        <Image Source="{x:Bind ViewModel.SongCoverPath, Mode=OneWay, Converter={StaticResource PathToImage}}"
+                               Stretch="UniformToFill" />
+                    </Border>
+                    <TextBlock Text="{x:Bind ViewModel.SongTitle, Mode=OneWay}" FontSize="17" FontWeight="Bold"
+                               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{x:Bind ViewModel.SongArtist, Mode=OneWay}" FontSize="12"
+                               Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                    <Border Height="1" Background="#1AFFFFFF" Margin="0,4" />
+                    <TextBlock Text="{x:Bind ViewModel.Message, Mode=OneWay}" FontSize="11" TextWrapping="Wrap"
+                               Foreground="{StaticResource AccentBrush}" />
+                    <Button Style="{StaticResource PillButton}" HorizontalAlignment="Left"
+                            IsEnabled="{x:Bind ViewModel.CanShareSong, Mode=OneWay}"
+                            Click="OnShareSongClick">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE72D;" FontSize="11" />
+                            <TextBlock Text="分享歌曲" />
+                        </StackPanel>
+                    </Button>
+
+                    <!-- 歌词视频导出（MVP：竖屏 9:16 单曲；渲染/编码在服务里后台完成） -->
+                    <Button Style="{StaticResource PillButton}" HorizontalAlignment="Left"
+                            IsEnabled="{x:Bind ViewModel.IsVideoExportIdle, Mode=OneWay}"
+                            Click="OnExportLyricVideoClick">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE714;" FontSize="11" />
+                            <TextBlock Text="导出歌词视频" />
+                        </StackPanel>
+                    </Button>
+                    <StackPanel Spacing="6"
+                                Visibility="{x:Bind ViewModel.VideoExportActive, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                        <ProgressBar Height="3" Minimum="0" Maximum="1"
+                                     Value="{x:Bind ViewModel.VideoExportProgress, Mode=OneWay}"
+                                     Foreground="{StaticResource AccentBrush}" Background="#1FFFFFFF" />
+                        <TextBlock Text="{x:Bind ViewModel.VideoExportStatus, Mode=OneWay}" FontSize="10.5"
+                                   Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                        <Button Style="{StaticResource PillButton}" HorizontalAlignment="Left"
+                                Click="OnCancelVideoExportClick"
+                                Visibility="{x:Bind ViewModel.IsVideoExporting, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="取消导出" />
+                        </Button>
+                        <TextBlock Text="{x:Bind ViewModel.VideoExportPath, Mode=OneWay}" FontSize="10"
+                                   Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap"
+                                   Visibility="{x:Bind ViewModel.HasVideoExportPath, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                        <HyperlinkButton Content="打开所在文件夹" FontSize="10" Padding="0"
+                                         Click="OnOpenVideoFolderClick"
+                                         Visibility="{x:Bind ViewModel.HasVideoExportPath, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{x:Bind ViewModel.VideoExportError, Mode=OneWay}" FontSize="10"
+                                   Foreground="#FFFF8A80" TextWrapping="Wrap"
+                                   Visibility="{x:Bind ViewModel.HasVideoExportError, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border Grid.Column="1" CornerRadius="22" Background="#0BFFFFFF"
+                BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="18,16">
+            <Grid>
+                <!-- 歌词匹配 -->
+                <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.IsLyrics, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="侧车歌词" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Text="{x:Bind ViewModel.LyricsPathText, Mode=OneWay}" FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <Border CornerRadius="14" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="14">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="待写入文件" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="{x:Bind ViewModel.PendingLyricsText, Mode=OneWay}" FontSize="12"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="{x:Bind ViewModel.EmbeddedLyricsText, Mode=OneWay}" FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.PickLyricsCommand}">
+                            <TextBlock Text="选择 .lrc" />
+                        </Button>
+                        <Button Style="{StaticResource PillButton}" Background="#338FA3CC"
+                                IsEnabled="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToInverse}}"
+                                Command="{x:Bind ViewModel.ApplyLyricsCommand}">
+                            <TextBlock Text="写入同名侧车" FontWeight="SemiBold" />
+                        </Button>
+                        <Button Style="{StaticResource PillButton}" Background="#228FA3CC"
+                                IsEnabled="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToInverse}}"
+                                Command="{x:Bind ViewModel.ApplyEmbeddedLyricsCommand}">
+                            <TextBlock Text="写入内嵌标签" />
+                        </Button>
+                    </StackPanel>
+
+                    <Border Height="1" Background="#1AFFFFFF" Margin="0,4" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Style="{StaticResource PillButton}" Background="#338FA3CC"
+                                IsEnabled="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToInverse}}"
+                                Command="{x:Bind ViewModel.SearchLyricsCommand}">
+                            <TextBlock Text="在线搜索歌词" FontWeight="SemiBold" />
+                        </Button>
+                        <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="11"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Text="{x:Bind ViewModel.CandidatesHeader, Mode=OneWay}" />
+                    </Grid>
+                    <ListView MaxHeight="132" SelectionMode="None" IsItemClickEnabled="True"
+                              ItemClick="OnCandidateClick" Background="Transparent" BorderThickness="0"
+                              ItemsSource="{x:Bind ViewModel.Candidates}"
+                              Visibility="{x:Bind ViewModel.HasCandidates, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:LyricsCandidateRow">
+                                <Grid Padding="6,5" ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="1">
+                                        <TextBlock Text="{x:Bind Title}" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind Subtitle}" FontSize="10"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{x:Bind Badge}" FontSize="9.5"
+                                               VerticalAlignment="Center"
+                                               Foreground="{StaticResource AccentBrush}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock Text="{x:Bind ViewModel.PreviewRuleHint, Mode=OneWay}" FontSize="10"
+                               Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap"
+                               Visibility="{x:Bind ViewModel.HasPreviewRuleHint, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                    <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto"
+                                  Visibility="{x:Bind ViewModel.HasSelectedCandidate, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{x:Bind ViewModel.CandidatePreview, Mode=OneWay}" FontSize="11"
+                                   TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+                    </ScrollViewer>
+                    <StackPanel Orientation="Horizontal" Spacing="8"
+                                Visibility="{x:Bind ViewModel.HasSelectedCandidate, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                        <Button Style="{StaticResource PillButton}" Background="#338FA3CC"
+                                IsEnabled="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToInverse}}"
+                                Command="{x:Bind ViewModel.ApplyCandidateEmbeddedCommand}">
+                            <TextBlock Text="写入内嵌" FontWeight="SemiBold" />
+                        </Button>
+                        <Button Style="{StaticResource PillButton}"
+                                IsEnabled="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToInverse}}"
+                                Command="{x:Bind ViewModel.ApplyCandidateSidecarCommand}">
+                            <TextBlock Text="写入侧车" />
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- 封面匹配 -->
+                <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.IsCover, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="本地封面" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Text="{x:Bind ViewModel.CoverPathText, Mode=OneWay}" FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <Border Width="150" Height="150" CornerRadius="14" Background="#228FA3CC" HorizontalAlignment="Left">
+                        <Image Source="{x:Bind ViewModel.SongCoverPath, Mode=OneWay, Converter={StaticResource PathToImage}}"
+                               Stretch="UniformToFill" />
+                    </Border>
+                    <Border CornerRadius="14" Background="#0FFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="14">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="待写入图片" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="{x:Bind ViewModel.PendingCoverText, Mode=OneWay}" FontSize="12"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.PickCoverCommand}">
+                            <TextBlock Text="选择图片" />
+                        </Button>
+                        <Button Style="{StaticResource PillButton}" Background="#338FA3CC"
+                                IsEnabled="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToInverse}}"
+                                Command="{x:Bind ViewModel.ApplyCoverCommand}">
+                            <TextBlock Text="写入封面" FontWeight="SemiBold" />
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- 标签编辑 -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{x:Bind ViewModel.IsTags, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="元数据" FontSize="15" FontWeight="SemiBold" />
+                        <StackPanel>
+                            <TextBlock Text="标题" Style="{StaticResource ToolLabel}" />
+                            <TextBox Text="{x:Bind ViewModel.Title, Mode=TwoWay}" Style="{StaticResource ToolField}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="艺人" Style="{StaticResource ToolLabel}" />
+                            <TextBox Text="{x:Bind ViewModel.Artist, Mode=TwoWay}" Style="{StaticResource ToolField}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="专辑" Style="{StaticResource ToolLabel}" />
+                            <TextBox Text="{x:Bind ViewModel.Album, Mode=TwoWay}" Style="{StaticResource ToolField}" />
+                        </StackPanel>
+                        <StackPanel Visibility="{x:Bind ViewModel.ShowGenre, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="流派" Style="{StaticResource ToolLabel}" />
+                            <TextBox Text="{x:Bind ViewModel.Genre, Mode=TwoWay}" Style="{StaticResource ToolField}" />
+                        </StackPanel>
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Visibility="{x:Bind ViewModel.ShowDate, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="年份" Style="{StaticResource ToolLabel}" />
+                                <TextBox Text="{x:Bind ViewModel.Year, Mode=TwoWay}" Style="{StaticResource ToolField}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1"
+                                        Visibility="{x:Bind ViewModel.ShowTrackNumber, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="轨号" Style="{StaticResource ToolLabel}" />
+                                <TextBox Text="{x:Bind ViewModel.Track, Mode=TwoWay}" Style="{StaticResource ToolField}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="字段按「设置 → 歌词规则 → 歌曲工具编辑字段」显隐；被隐藏的字段写入时保持原值，不会被清空。"
+                                   FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                   Visibility="{x:Bind ViewModel.HasHiddenEditFields, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="专辑艺人 / 碟号 / 作曲 / 作词 / 注释：本机曲库暂无对应数据列，设置开关已保存但此处暂不展示。"
+                                   FontSize="10" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                            <Button Style="{StaticResource PillButton}" Background="#338FA3CC"
+                                    IsEnabled="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToInverse}}"
+                                    Command="{x:Bind ViewModel.SaveTagsCommand}">
+                                <TextBlock Text="写入标签" FontWeight="SemiBold" />
+                            </Button>
+                            <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.PickCoverCommand}">
+                                <TextBlock Text="同时换封面" />
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</Page>

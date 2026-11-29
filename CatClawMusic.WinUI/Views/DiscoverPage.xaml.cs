@@ -1,0 +1,97 @@
+using CatClawMusic.Core.Abstractions;
+using CatClawMusic.WinUI.ViewModels;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
+
+namespace CatClawMusic.WinUI.Views;
+
+/// <summary>Android 发现页横屏舞台：每日推荐主卡 + 四入口 + 歌曲/专辑/艺人推荐货架。</summary>
+public sealed partial class DiscoverPage : Page
+{
+    public DiscoverViewModel ViewModel { get; }
+
+    public DiscoverPage()
+    {
+        ViewModel = App.GetService<DiscoverViewModel>();
+        InitializeComponent();
+        SearchList.ItemsSource = ViewModel.SearchResults;
+    }
+
+    protected override async void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        await ViewModel.RefreshAsync();
+        UpdateSearchEmpty();
+    }
+
+    private void OnSearchLoaded(object sender, RoutedEventArgs e)
+        => SearchBox.Focus(FocusState.Programmatic);
+
+    private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
+    {
+        ViewModel.SetQuery(SearchBox.Text);
+        UpdateSearchEmpty();
+    }
+
+    private void UpdateSearchEmpty()
+    {
+        if (SearchEmpty is null || SearchList is null) return;
+        bool empty = ViewModel.Query.Trim().Length > 0 && ViewModel.SearchResults.Count == 0;
+        SearchEmpty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnCloseSearch(object sender, RoutedEventArgs e)
+    {
+        ViewModel.CloseSearchCommand.Execute(null);
+        SearchBox.Text = "";
+        UpdateSearchEmpty();
+    }
+
+    private void OnSearchResultClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is SongRow row) ViewModel.PlaySongCommand.Execute(row);
+    }
+
+    private void OnHeroPlay(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is SongRow row)
+            ViewModel.PlaySongCommand.Execute(row);
+        else
+            ViewModel.PlayHeroCommand.Execute(null);
+    }
+
+    private async void OnRefresh(object sender, RoutedEventArgs e)
+        => await ViewModel.RefreshAsync();
+
+    private void OnSongClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is SongRow row)
+            ViewModel.PlaySongCommand.Execute(row);
+    }
+
+    private void OnAlbumClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is AlbumRow row)
+            ViewModel.OpenAlbumCommand.Execute(row);
+    }
+
+    private void OnArtistClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is ArtistRow row)
+            ViewModel.OpenArtistCommand.Execute(row);
+    }
+
+    private void OnOpenAssistant(object sender, RoutedEventArgs e)
+        => ViewModel.OpenAssistantCommand.Execute(null);
+
+    private void OnOpenCurrentRail(object sender, RoutedEventArgs e)
+    {
+        switch (ViewModel.RailTab)
+        {
+            case 0: ViewModel.OpenSongsCommand.Execute(null); break;
+            case 1: ViewModel.OpenAlbumsCommand.Execute(null); break;
+            default: ViewModel.OpenArtistsCommand.Execute(null); break;
+        }
+    }
+}

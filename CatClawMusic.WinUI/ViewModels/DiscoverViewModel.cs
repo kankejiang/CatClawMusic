@@ -1,0 +1,231 @@
+using System.Collections.ObjectModel;
+using CatClawMusic.Core.Abstractions;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace CatClawMusic.WinUI.ViewModels;
+
+/// <summary>
+/// 发现页 VM：对齐 Android SearchScreen / DiscoverScreens 的横屏舞台。
+/// 数据全部来自已移植的 LibraryViewModel，不复制曲库逻辑。
+/// </summary>
+public sealed partial class DiscoverViewModel : ObservableObject
+{
+    private readonly LibraryViewModel _library;
+    private readonly INavigationService _navigation;
+
+    private SongRow? _hero;
+    private IReadOnlyList<SongRow> _recommendations = Array.Empty<SongRow>();
+    private IReadOnlyList<AlbumRow> _albums = Array.Empty<AlbumRow>();
+    private IReadOnlyList<ArtistRow> _artists = Array.Empty<ArtistRow>();
+    private bool _searchOpen;
+    private string _query = "";
+    private int _railTab;
+
+    public DiscoverViewModel(LibraryViewModel library, INavigationService navigation)
+    {
+        _library = library;
+        _navigation = navigation;
+    }
+
+    public SongRow? Hero
+    {
+        get => _hero;
+        private set
+        {
+            if (ReferenceEquals(_hero, value)) return;
+            _hero = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasHero));
+        }
+    }
+
+    public bool HasHero => _hero is not null;
+    public IReadOnlyList<SongRow> Recommendations => _recommendations;
+    public IReadOnlyList<AlbumRow> Albums => _albums;
+    public IReadOnlyList<ArtistRow> Artists => _artists;
+    public ObservableCollection<SongRow> SearchResults { get; } = new();
+
+    public string Greeting
+    {
+        get
+        {
+            int hour = DateTime.Now.Hour;
+            return hour switch
+            {
+                < 6 => "夜深了，听点安静的歌",
+                < 12 => "早上好，今天想听点什么",
+                < 18 => "下午好，来一首提提神",
+                _ => "晚上好，慢慢听到睡前",
+            };
+        }
+    }
+
+    public bool SearchOpen
+    {
+        get => _searchOpen;
+        private set
+        {
+            if (_searchOpen == value) return;
+            _searchOpen = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(BrowseVisible));
+        }
+    }
+
+    public bool BrowseVisible => !_searchOpen;
+    public string Query
+    {
+        get => _query;
+        private set
+        {
+            if (_query == value) return;
+            _query = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public int RailTab
+    {
+        get => _railTab;
+        private set
+        {
+            int clamped = Math.Clamp(value, 0, 2);
+            if (_railTab == clamped) return;
+            _railTab = clamped;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SongsTabActive));
+            OnPropertyChanged(nameof(AlbumsTabActive));
+            OnPropertyChanged(nameof(ArtistsTabActive));
+            OnPropertyChanged(nameof(ShowSongs));
+            OnPropertyChanged(nameof(ShowAlbums));
+            OnPropertyChanged(nameof(ShowArtists));
+        }
+    }
+
+    public bool SongsTabActive => _railTab == 0;
+    public bool AlbumsTabActive => _railTab == 1;
+    public bool ArtistsTabActive => _railTab == 2;
+    public bool ShowSongs => _railTab == 0;
+    public bool ShowAlbums => _railTab == 1;
+    public bool ShowArtists => _railTab == 2;
+
+    public async Task RefreshAsync()
+    {
+        await _library.RefreshAsync();
+        Rebuild();
+    }
+
+    private void Rebuild()
+    {
+        LibraryUiState state = _library.State;
+        Hero = state.RecentSongs.FirstOrDefault()
+              ?? state.FavoriteSongs.FirstOrDefault()
+              ?? state.Songs.FirstOrDefault();
+
+        var combined = new List<SongRow>();
+        combined.AddRange(state.RecentSongs.Take(4));
+        combined.AddRange(state.FavoriteSongs.Take(4));
+        combined.AddRange(state.Songs.Take(10));
+        _recommendations = combined
+            .GroupBy(song => song.Id)
+            .Select(group => group.First())
+            .Take(12)
+            .ToList();
+        _albums = state.Albums.Take(12).ToList();
+        _artists = state.Artists.Take(12).ToList();
+
+        OnPropertyChanged(nameof(Recommendations));
+        OnPropertyChanged(nameof(Albums));
+        OnPropertyChanged(nameof(Artists));
+        UpdateSearch();
+    }
+
+    public void SetQuery(string query)
+    {
+        Query = query ?? "";
+        UpdateSearch();
+    }
+
+    private void UpdateSearch()
+    {
+        SearchResults.Clear();
+        string q = Query.Trim();
+        if (q.Length == 0) return;
+        foreach (SongRow row in _library.State.Songs
+                     .Where(song => song.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                    || song.Artist.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                    || song.Album.Contains(q, StringComparison.OrdinalIgnoreCase))
+                     .Take(80))
+        {
+            SearchResults.Add(row);
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleSearch()
+    {
+        SearchOpen = !SearchOpen;
+        if (!SearchOpen) SetQuery("");
+    }
+
+    [RelayCommand]
+    private void CloseSearch()
+    {
+        SearchOpen = false;
+        SetQuery("");
+    }
+
+    [RelayCommand]
+    private void PlayHero() => _library.PlaySongById(Hero?.Id ?? 0);
+
+    [RelayCommand]
+    private void Shuffle() => _library.ShuffleAll();
+
+    [RelayCommand]
+    private void ShowSongsTab() => RailTab = 0;
+
+    [RelayCommand]
+    private void ShowAlbumsTab() => RailTab = 1;
+
+    [RelayCommand]
+    private void ShowArtistsTab() => RailTab = 2;
+
+    [RelayCommand]
+    private void PlaySong(SongRow? row)
+    {
+        if (row is not null) _library.PlaySongById(row.Id);
+    }
+
+    [RelayCommand]
+    private void OpenAssistant() => _navigation.Navigate(AppRoute.Assistant);
+
+    [RelayCommand]
+    private void OpenStats() => _navigation.Navigate(AppRoute.Statistics);
+
+    [RelayCommand]
+    private void OpenFavorites() => _navigation.Navigate(AppRoute.LibraryList, LibraryTab.Favorites);
+
+    [RelayCommand]
+    private void OpenSongs() => _navigation.Navigate(AppRoute.LibraryList, LibraryTab.Songs);
+
+    [RelayCommand]
+    private void OpenAlbums() => _navigation.Navigate(AppRoute.LibraryList, LibraryTab.Albums);
+
+    [RelayCommand]
+    private void OpenArtists() => _navigation.Navigate(AppRoute.LibraryList, LibraryTab.Artists);
+
+    [RelayCommand]
+    private void OpenAlbum(AlbumRow? row)
+    {
+        if (row is not null) _navigation.Navigate(AppRoute.AlbumDetail,
+            new LibraryDetailTarget(LibraryDetailKind.Album, row.Id));
+    }
+
+    [RelayCommand]
+    private void OpenArtist(ArtistRow? row)
+    {
+        if (row is not null) _navigation.Navigate(AppRoute.ArtistDetail,
+            new LibraryDetailTarget(LibraryDetailKind.Artist, row.Id));
+    }
+}

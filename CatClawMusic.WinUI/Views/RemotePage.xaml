@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="CatClawMusic.WinUI.Views.RemotePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:CatClawMusic.WinUI.ViewModels"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <ScrollViewer Padding="28,16,28,20">
+        <StackPanel Spacing="16" MaxWidth="1180" HorizontalAlignment="Left">
+
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button Style="{StaticResource IconButton}" Command="{x:Bind ViewModel.GoBackCommand}"
+                        ToolTipService.ToolTip="返回" VerticalAlignment="Top">
+                    <FontIcon Glyph="&#xE72B;" FontSize="14" />
+                </Button>
+                <StackPanel Grid.Column="1" Spacing="3">
+                    <TextBlock Text="远程音源" FontSize="24" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="WebDAV、Navidrome/Subsonic 与 SMB：先测试连接，再把曲目导入本地曲库"
+                               FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" />
+                </StackPanel>
+                <Button Grid.Column="2" Style="{StaticResource PillButton}" Click="OnNewClick"
+                        VerticalAlignment="Top">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE710;" FontSize="11" />
+                        <TextBlock Text="新建连接" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <Border Background="{StaticResource GlassPanelBrush}" CornerRadius="14"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="16,12">
+                <StackPanel Spacing="8">
+                    <ProgressBar Height="3" Minimum="0" Maximum="1"
+                                 Value="{x:Bind ViewModel.State.Progress, Mode=OneWay}"
+                                 Visibility="{x:Bind ViewModel.State.Importing, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+                                 Foreground="{StaticResource AccentBrush}" Background="#1FFFFFFF" />
+                    <TextBlock Text="{x:Bind ViewModel.State.Message, Mode=OneWay}" FontSize="11.5"
+                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind ViewModel.State.Error, Mode=OneWay}" FontSize="11.5"
+                               Foreground="#FF8A8A" TextWrapping="Wrap"
+                               Visibility="{x:Bind ViewModel.State.Error, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
+                    <TextBlock Text="还没有远程连接。右侧填好地址后点「保存连接」，再测试或导入。"
+                               FontSize="11.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap"
+                               Visibility="{x:Bind ViewModel.State.HasConnections, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
+                </StackPanel>
+            </Border>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="360" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Spacing="10">
+                    <TextBlock Text="已保存的连接" FontSize="14" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" />
+                    <ListView ItemsSource="{x:Bind ViewModel.State.Connections, Mode=OneWay}"
+                              SelectionMode="None" IsItemClickEnabled="False" MaxHeight="620">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RemoteConnectionRow">
+                                <Border Background="#0BFFFFFF" CornerRadius="12" Padding="12,10" Margin="0,3">
+                                    <StackPanel Spacing="7">
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{x:Bind Name}" FontSize="13" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <Border Grid.Column="1" Background="#1A8FA3CC" CornerRadius="8" Padding="7,3">
+                                                <TextBlock Text="{x:Bind ProtocolText}" FontSize="10"
+                                                           Foreground="{StaticResource AccentBrush}" />
+                                            </Border>
+                                        </Grid>
+                                        <TextBlock Text="{x:Bind Endpoint}" FontSize="10.5"
+                                                   Foreground="{StaticResource TextTertiaryBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind StatusText}" FontSize="10.5"
+                                                   Foreground="{StaticResource TextTertiaryBrush}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <Button Style="{StaticResource IconButton}" Width="30" Height="30"
+                                                    Tag="{x:Bind Id}" Click="OnTestRowClick" ToolTipService.ToolTip="测试连接">
+                                                <FontIcon Glyph="&#xE9D9;" FontSize="12" />
+                                            </Button>
+                                            <Button Style="{StaticResource IconButton}" Width="30" Height="30"
+                                                    Tag="{x:Bind Id}" Click="OnImportRowClick" ToolTipService.ToolTip="导入曲库">
+                                                <FontIcon Glyph="&#xE896;" FontSize="12" />
+                                            </Button>
+                                            <Button Style="{StaticResource IconButton}" Width="30" Height="30"
+                                                    Tag="{x:Bind Id}" Click="OnBackfillRowClick" ToolTipService.ToolTip="补全时长/歌手">
+                                                <FontIcon Glyph="&#xE8F4;" FontSize="12" />
+                                            </Button>
+                                            <Button Style="{StaticResource IconButton}" Width="30" Height="30"
+                                                    Tag="{x:Bind Id}" Click="OnEditRowClick" ToolTipService.ToolTip="编辑">
+                                                <FontIcon Glyph="&#xE70F;" FontSize="12" />
+                                            </Button>
+                                            <Button Style="{StaticResource IconButton}" Width="30" Height="30"
+                                                    Tag="{x:Bind Id}" Click="OnToggleRowClick" ToolTipService.ToolTip="启用/停用">
+                                                <FontIcon Glyph="&#xE768;" FontSize="12" />
+                                            </Button>
+                                            <Button Style="{StaticResource IconButton}" Width="30" Height="30"
+                                                    Tag="{x:Bind Id}" Click="OnDeleteRowClick" ToolTipService.ToolTip="删除连接">
+                                                <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                            </Button>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+
+                <Border Grid.Column="1" Background="{StaticResource GlassPanelBrush}" CornerRadius="16"
+                        BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="20,16">
+                    <StackPanel Spacing="12">
+                        <TextBlock x:Name="FormTitle" Text="新建远程连接" FontSize="15" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                        <TextBlock Text="支持标准 WebDAV、Navidrome/OpenSubsonic 与 Windows SMB。保存不会自动导入，导入后歌曲会出现在音乐库。"
+                                   FontSize="11.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="160" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="ProtocolBox" Header="协议" SelectedIndex="1"
+                                      SelectionChanged="OnProtocolChanged">
+                                <ComboBoxItem Content="WebDAV" />
+                                <ComboBoxItem Content="Navidrome / Subsonic" />
+                                <ComboBoxItem Content="SMB（Windows 共享）" />
+                            </ComboBox>
+                            <TextBox x:Name="NameBox" Grid.Column="1" Header="连接名称" PlaceholderText="例如：家里 NAS" />
+                        </Grid>
+
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="110" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="HostBox" Header="服务器地址" PlaceholderText="192.168.1.20 或 music.example.com" />
+                            <TextBox x:Name="PortBox" Grid.Column="1" Header="端口" InputScope="Number" Text="4535" />
+                        </Grid>
+
+                        <TextBox x:Name="BasePathBox" Header="路径 / BasePath" PlaceholderText="/music 或 /dav" Text="/" />
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="UserBox" Header="用户名" />
+                            <PasswordBox x:Name="PasswordBox" Grid.Column="1" Header="密码 / 应用密码" />
+                        </Grid>
+
+                        <ToggleSwitch x:Name="HttpsToggle" Header="HTTPS" OffContent="关闭" OnContent="开启"
+                                      Toggled="OnHttpsChanged" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Style="{StaticResource PillButton}" Click="OnSaveClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE74E;" FontSize="11" />
+                                    <TextBlock Text="保存连接" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource PillButton}" Click="OnTestFormClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE9D9;" FontSize="11" />
+                                    <TextBlock Text="测试当前表单" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource PillButton}" Click="OnNewClick">
+                                <TextBlock Text="清空" />
+                            </Button>
+                        </StackPanel>
+
+                        <TextBlock Text="WebDAV 默认端口 80（HTTPS 443）；Navidrome 默认 4535；SMB 固定 445。路径留空或 / 表示服务器根。"
+                                   FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="SMB 的路径第一段是共享名，例如 /music/专辑；用户名留空则尝试匿名共享。"
+                                   FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="密码只保存在本机 SQLite；WebDAV 播放 URL 会携带 Basic Auth，注意不要分享带密码链接。"
+                                   FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

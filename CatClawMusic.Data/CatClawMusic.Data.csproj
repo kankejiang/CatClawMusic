@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>CatClawMusic.Data</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.9" />
+    <PackageReference Include="NAudio" Version="3.3.0" />
+    <PackageReference Include="TagLibSharp" Version="2.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CatClawMusic.Core\CatClawMusic.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Db\Schema.sql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Yuki 人格词库（Android app/src/main/assets/wordlib.db 原样复制）：
+         只读 SQLite 资产，随构建输出到 <output>/Assets/wordlib.db。 -->
+    <Content Include="Assets\wordlib.db" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

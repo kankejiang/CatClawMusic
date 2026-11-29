@@ -18,17 +18,31 @@
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <EnableMsixTooling>false</EnableMsixTooling>
+    <!-- CommunityToolkit 8.4 的 partial property 建议；本应用非 AOT，忽略该提示 -->
+    <NoWarn>$(NoWarn);MVVMTK0045</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.5" />
     <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
-    <PackageReference Include="NAudio" Version="3.3.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.11" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CatClawMusic.Core\CatClawMusic.Core.csproj" />
+    <ProjectReference Include="..\CatClawMusic.Data\CatClawMusic.Data.csproj" />
   </ItemGroup>
 
   <!-- HLSL 运行时由 Win2D 编译，所以按内容文件原样带到输出目录 -->
   <ItemGroup>
     <Content Include="Effects\**\*.hlsl" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- 第一道 MVVM 闸门：违规源码无法悄悄 build 过去；应急可 -p:SkipMvvmGate=true -->
+  <Target Name="MvvmGate" BeforeTargets="BeforeBuild" Condition="'$(SkipMvvmGate)' != 'true'">
+    <Exec Command="pwsh -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\tools\mvvm-check.ps1&quot;" />
+  </Target>
 
 </Project>
