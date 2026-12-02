@@ -63,6 +63,7 @@ import com.catclaw.music.kt.core.model.SongDetailFormat
 import com.catclaw.music.kt.data.db.SongDetailRow
 import com.catclaw.music.kt.ui.player.CoverTile
 import com.catclaw.music.kt.ui.theme.BackTile
+import com.catclaw.music.kt.ui.theme.GlassChip
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.PillLabel
 import com.catclaw.music.kt.ui.theme.glassCard
@@ -311,7 +312,7 @@ fun SongDetailScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(Modifier.height(8.dp))
-                        MetaChips(detail = detail, compact = true)
+                        SongMetaRow(detail = detail, compact = true)
                     }
                 }
                 PaneDivider()
@@ -434,7 +435,7 @@ fun SongDetailScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(9.dp))
-                    MetaChips(detail = detail, compact = false)
+                    SongMetaRow(detail = detail, compact = false)
                 }
             }
 
@@ -512,52 +513,27 @@ private fun CoverArtBox(detail: SongDetailRow?, size: Dp, corner: Dp) {
     }
 }
 
-/** 来源 / 格式 / 时长：三个小胶囊，信息密度比一行「歌手 · 专辑」高 */
+/** 来源 / 格式 / 时长：三个小胶囊，信息密度比一行「歌手 · 专辑」高；chip 视觉统一走 [GlassChip] */
 @Composable
-private fun MetaChips(detail: SongDetailRow?, compact: Boolean) {
-    val palette = LocalCatClawPalette.current
+private fun SongMetaRow(detail: SongDetailRow?, compact: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 6.dp)) {
-        MetaChip(
-            text = detail?.let { stringResource(sourceLabelRes(it.source)) } ?: DASH,
-            dotColor = Color(palette.primary),
+        GlassChip(
+            label = detail?.let { stringResource(sourceLabelRes(it.source)) } ?: DASH,
+            selected = false,
+            onClick = {},
             compact = compact,
         )
-        MetaChip(
-            text = SongDetailFormat.fileFormat(detail?.filePath).ifBlank { DASH },
+        GlassChip(
+            label = SongDetailFormat.fileFormat(detail?.filePath).ifBlank { DASH },
+            selected = false,
+            onClick = {},
             compact = compact,
         )
-        MetaChip(
-            text = SongDetailFormat.duration(detail?.durationSeconds ?: 0).ifBlank { DASH },
+        GlassChip(
+            label = SongDetailFormat.duration(detail?.durationSeconds ?: 0).ifBlank { DASH },
+            selected = false,
+            onClick = {},
             compact = compact,
-        )
-    }
-}
-
-@Composable
-private fun MetaChip(text: String, compact: Boolean, dotColor: Color? = null) {
-    val palette = LocalCatClawPalette.current
-    val ink = Color(palette.textPrimary)
-    val shape = RoundedCornerShape(999.dp)
-    Row(
-        modifier = Modifier
-            .clip(shape)
-            .background(ink.copy(alpha = 0.05f))
-            .border(1.dp, ink.copy(alpha = 0.12f), shape)
-            .height(if (compact) 21.dp else 23.dp)
-            .padding(horizontal = if (compact) 8.dp else 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        if (dotColor != null) {
-            Box(Modifier.size(6.dp).background(dotColor, CircleShape))
-        }
-        Text(
-            text = text,
-            fontSize = if (compact) 9.5.sp else 10.sp,
-            fontFamily = FontFamily.Monospace,
-            letterSpacing = 0.3.sp,
-            color = Color(palette.textSecondary),
-            maxLines = 1,
         )
     }
 }

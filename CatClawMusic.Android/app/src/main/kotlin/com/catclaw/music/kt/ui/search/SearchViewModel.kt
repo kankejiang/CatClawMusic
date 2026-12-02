@@ -24,12 +24,15 @@ import kotlinx.coroutines.launch
 @OptIn(FlowPreview::class)
 @HiltViewModel
 class SearchViewModel @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val dao: LibraryDao,
     private val controller: PlayerController,
     private val session: PlaybackSessionStarter,
     private val radio: com.catclaw.music.kt.data.repository.netease.NeteaseRadioRepository,
     private val catalog: com.catclaw.music.kt.data.repository.netease.NeteaseCatalogRepository,
     private val resolver: com.catclaw.music.kt.data.netease.NeteasePlayUrlResolver,
+    private val lx: com.catclaw.music.kt.lxmusic.LxMusicRepository,
+    private val lxDownloader: com.catclaw.music.kt.online.LxDownloadEnqueuer,
 ) : ViewModel() {
 
     /** 网易云账号登录态：决定发现页是否出现「私人 FM」按钮 */
@@ -58,6 +61,49 @@ class SearchViewModel @Inject constructor(
 
     private val _onlineLoading = MutableStateFlow(false)
     val onlineLoading: StateFlow<Boolean> = _onlineLoading.asStateFlow()
+
+    /** 统一搜索：LX 音源结果（与本地 / 网易云结果并排展示） */
+    /** LX 聚合结果的原始分组：UI 按来源过滤用（flat 列表的 index 与分组展开顺序一致） */
+    private val _lxGroups = MutableStateFlow<List<com.catclaw.music.kt.lxmusic.LxSongGroupResult>>(emptyList())
+    val lxGroups: StateFlow<List<com.catclaw.music.kt.lxmusic.LxSongGroupResult>> = _lxGroups.asStateFlow()
+
+    private val _lxResults = MutableStateFlow<List<com.catclaw.music.kt.lxmusic.LxSong>>(emptyList())
+    val lxResults: StateFlow<List<com.catclaw.music.kt.lxmusic.LxSong>> = _lxResults.asStateFlow()
+
+    private val _lxLoading = MutableStateFlow(false)
+    val lxLoading: StateFlow<Boolean> = _lxLoading.asStateFlow()
+
+    /** 统一搜索历史（SharedPreferences 持久化，与热词并排展示） */
+    private val historyPrefs = context.getSharedPreferences("unified_search", android.content.Context.MODE_PRIVATE)
+    private val _history = MutableStateFlow(
+        historyPrefs.getString("history", null)?.split('\u0001')?.filter { it.isNotBlank() } ?: emptyList(),
+    )
+    val history: StateFlow<List<String>> = _history.asStateFlow()
+    fun clearHistory() {
+        _history.value = emptyList()
+        historyPrefs.edit().remove("history").apply()
+    }
+
+    private fun rememberQuery(word: String) {
+        val trimmed = word.trim()
+        if (trimmed.length < 2) return
+        val next = (listOf(trimmed) + _history.value.filter { it != trimmed }).take(10)
+        _history.value = next
+        historyPrefs.edit().putString("history", next.joinToString("\u0001")).apply()
+    }
+
+    /** 统一搜索空态热词：网易云 + LX 合并去重 */
+    private val _hotWords = MutableStateFlow<List<String>>(emptyList())
+    val hotWords: StateFlow<List<String>> = _hotWords.asStateFlow()
+
+    /** 统一搜索来源筛选：0 综合 / 1 本地 / 2 网易云 / 3 LX */
+    private val _sourceFilter = MutableStateFlow(0)
+    val sourceFilter: StateFlow<Int> = _sourceFilter.asStateFlow()
+    fun setSourceFilter(value: Int) { _sourceFilter.value = value.coerceIn(0, 3) }
+
+    private val _lxNotice = MutableStateFlow<String?>(null)
+    val lxNotice: StateFlow<String?> = _lxNotice.asStateFlow()
+    fun consumeLxNotice() { _lxNotice.value = null }
 
     private val _sections = MutableStateFlow(Sections())
     val sections: StateFlow<Sections> = _sections.asStateFlow()
@@ -88,6 +134,21 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch { dao.observeFavorites().collect { _favorites.value = it } }
         viewModelScope.launch { dao.observeAllSongs().collect { _allSongs.value = it } }
         viewModelScope.launch { dao.observeAlbums().collect { _albums.value = it } }
+        // LX 引擎冷启动要加载脚本（首次 10-20s）：提前在后台预热，避免统一搜索第一次等太久
+        viewModelScope.launch {
+            val neteaseHot = runCatching { catalog.hotWords(10) }.getOrDefault(emptyList())
+            val lxHot = runCatching { lx.hotSearch("kw") }.getOrDefault(emptyList())
+            _hotWords.value = (neteaseHot + lxHot).distinct().take(12)
+        }
+        viewModelScope.launch {
+            runCatching {
+                lx.search(
+                    source = com.catclaw.music.kt.lxmusic.LxMusicRepository.SOURCE_ALL,
+                    name = "测试",
+                    page = 1,
+                )
+            }
+        }
         viewModelScope.launch {
             _query.debounce(350L).collect { text ->
                 val trimmed = text.trim()
@@ -95,14 +156,35 @@ class SearchViewModel @Inject constructor(
                 if (trimmed.isEmpty()) {
                     _onlineResults.value = emptyList()
                     _onlineLoading.value = false
+                    _lxResults.value = emptyList()
+                    _lxLoading.value = false
                 } else {
                     // 不依赖登录态：网易云 web 搜索允许匿名（登录后音质更好）
                     com.catclaw.music.kt.core.diagnostic.AppLog.d(
                         "NeteaseSearch", "start q=$trimmed loggedIn=${radio.loggedIn.value}",
                     )
                     _onlineLoading.value = true
+                    rememberQuery(trimmed)
                     _onlineResults.value = catalog.searchSongs(trimmed)
                     _onlineLoading.value = false
+                    // LX：脚本未导入时只返回内置源搜索结果，播放时才提示取链失败
+                    _lxLoading.value = true
+                    val lxGroups = runCatching {
+                        // 与 LX 页默认一致：按「全部」聚合启用中的音源（显式传 kw 时内置源可能未注册）
+                        lx.search(
+                            source = com.catclaw.music.kt.lxmusic.LxMusicRepository.SOURCE_ALL,
+                            name = trimmed,
+                            page = 1,
+                        )
+                    }.onFailure {
+                        com.catclaw.music.kt.core.diagnostic.AppLog.d("SearchLx", "search failed q=$trimmed err=${it.message}")
+                    }.getOrDefault(emptyList())
+                    _lxGroups.value = lxGroups
+                    _lxResults.value = lxGroups.flatMap { it.songs }
+                    com.catclaw.music.kt.core.diagnostic.AppLog.d(
+                        "SearchLx", "q=$trimmed results=${_lxResults.value.size}",
+                    )
+                    _lxLoading.value = false
                 }
             }
         }
@@ -138,6 +220,71 @@ class SearchViewModel @Inject constructor(
                 songs[index] = com.catclaw.music.kt.data.netease.NeteaseSongMapper.toQueueSong(picked, index, url)
             }
             controller.playSongs(songs, startIndex = index)
+        }
+    }
+
+    /** 统一搜索里点 LX 歌曲：走脚本取链，失败时给出提示（不崩） */
+    fun playLx(list: List<com.catclaw.music.kt.lxmusic.LxSong>, index: Int) {
+        if (index !in list.indices) return
+        viewModelScope.launch {
+            session.ensure()
+            val picked = list[index]
+            val resolved = runCatching { lx.musicUrl(picked) }.getOrNull()
+            if (resolved?.url.isNullOrBlank()) {
+                _lxNotice.value = "需要先导入 LX 音源脚本才能播放"
+                return@launch
+            }
+            val cover = runCatching { lx.coverFor(picked) }.getOrNull()
+            val queue = list.map { it.toQueueSong() }.toMutableList()
+            val art = cover ?: picked.img
+            queue[index] = queue[index].copy(
+                filePath = resolved!!.url,
+                coverArtPath = art,
+                remoteCoverPath = art,
+            )
+            controller.playSongs(queue, startIndex = index)
+        }
+    }
+
+    /** 统一搜索里 LX 歌曲「下一首播放」 */
+    fun playLxNext(song: com.catclaw.music.kt.lxmusic.LxSong) {
+        viewModelScope.launch {
+            val resolved = runCatching { lx.musicUrl(song) }.getOrNull()
+            if (resolved?.url.isNullOrBlank()) {
+                _lxNotice.value = "需要先导入 LX 音源脚本才能播放"
+                return@launch
+            }
+            val cover = runCatching { lx.coverFor(song) }.getOrNull()
+            val art = cover ?: song.img
+            session.ensure()
+            controller.addToQueue(
+                song.toQueueSong().copy(filePath = resolved!!.url, coverArtPath = art, remoteCoverPath = art),
+                nextUp = true,
+            )
+            _lxNotice.value = "已把「${song.name}」设为下一首"
+        }
+    }
+
+    /** 统一搜索里 LX 歌曲下载（quality 为空则用默认音质） */
+    fun downloadLx(song: com.catclaw.music.kt.lxmusic.LxSong, quality: String?) {
+        viewModelScope.launch {
+            val ok = runCatching { lxDownloader.enqueue(song, quality) }.getOrDefault(false)
+            _lxNotice.value = if (ok) "已加入下载：${song.name}" else "下载失败：需要先导入音源脚本"
+        }
+    }
+
+    /** 复制 LX 歌曲链接（优先详情页链接，失败用播放直链） */
+    fun copyLxLink(song: com.catclaw.music.kt.lxmusic.LxSong) {
+        viewModelScope.launch {
+            val link = runCatching { lx.musicDetailUrl(song) }.getOrNull()
+                ?: runCatching { lx.musicUrl(song).url }.getOrNull()
+            if (link.isNullOrBlank()) {
+                _lxNotice.value = "没有取到可复制的链接"
+                return@launch
+            }
+            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            cm?.setPrimaryClip(android.content.ClipData.newPlainText("lx-song", link))
+            _lxNotice.value = "链接已复制"
         }
     }
 

@@ -3,6 +3,11 @@ package com.catclaw.music.kt.ui.netease
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -81,7 +86,7 @@ import com.catclaw.music.kt.ui.theme.isLightPalette
 import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
 import kotlinx.coroutines.delay
 
-/** 网易云登录覆盖层（从 NeteaseMusicScreen.kt 拆出） */
+/** 网易云登录页（整页，不再是弹层；对齐 Demo「登录」屏） */
 @Composable
 internal fun LoginOverlay(
     accountName: String?,
@@ -96,157 +101,175 @@ internal fun LoginOverlay(
     val palette = LocalCatClawPalette.current
     val ink = Color(palette.textPrimary)
     val hint = Color(palette.textSecondary)
+    val accent = Color(highlightOnGlassCard(palette))
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val fade = remember { MutableInteractionSource() }
     var tab by remember { mutableStateOf(0) }
     var phone by remember { mutableStateOf("") }
     var captcha by remember { mutableStateOf("") }
     var account by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     val busy = state is NeteaseMusicViewModel.Login.Busy
+    val pageBg = if (isLightPalette(palette)) Color(0xFFF5F5F8) else Color(0xFF08090D)
 
-    // 面板必须是实心的：glassCard 在纯背景页上没有模糊层，透过去正好是推荐卡片的标题，
-    // 真机上两行字叠在一起没法读。深色主题压深、浅色主题压白，都是 94% 不透明。
-    val panelBg = if (isLightPalette(palette)) {
-        Color.White.copy(alpha = 0.94f)
-    } else {
-        Color(0xFF13161D).copy(alpha = 0.94f)
-    }
-    val shape = RoundedCornerShape(28.dp)
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.55f))
-            .clickable(interactionSource = fade, indication = null, onClick = onDismiss),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .width(if (landscape) 520.dp else 340.dp)
-                .clip(shape)
-                .background(panelBg)
-                .border(1.dp, Color(palette.textPrimary).copy(alpha = 0.14f), shape)
-                .clickable(interactionSource = fade, indication = null) { }
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.netease_login_title),
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                color = ink,
-            )
-            Spacer(Modifier.height(8.dp))
-
-            if (accountName != null) {
+    Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                BackTile(onBack = onDismiss, description = stringResource(R.string.GoBack))
                 Text(
-                    text = accountName,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(highlightOnGlassCard(palette)),
+                    text = stringResource(R.string.netease_login_title),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ink,
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+            ) {
+                // 品牌区
+                Box(
+                    modifier = Modifier
+                        .size(if (landscape) 56.dp else 72.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFFFF7EB0), Color(0xFFFFB07A)),
+                            ),
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) {
+                    Text("爪", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+                Text(
+                    text = stringResource(R.string.netease_login_title),
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ink,
+                    modifier = Modifier.padding(top = 18.dp),
+                )
+                Text(
+                    text = stringResource(R.string.netease_profile_guest_hint),
+                    fontSize = 12.5.sp,
+                    color = hint,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 18.dp),
+                )
+
+                if (accountName != null) {
+                    Text(accountName, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = accent)
+                    Spacer(Modifier.height(16.dp))
                     PillLabel(
                         text = stringResource(R.string.netease_logout),
                         onClick = onLogout,
                         filled = false,
                     )
-                }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassChip(
-                        label = stringResource(R.string.netease_login_tab_phone),
-                        selected = tab == 0,
-                        onClick = { tab = 0 },
-                    )
-                    GlassChip(
-                        label = stringResource(R.string.netease_login_tab_password),
-                        selected = tab == 1,
-                        onClick = { tab = 1 },
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-
-                if (tab == 0) {
-                    LoginField(
-                        value = phone,
-                        onChange = { phone = it },
-                        placeholder = stringResource(R.string.netease_phone_hint),
-                        keyboardType = KeyboardType.Phone,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        LoginField(
-                            value = captcha,
-                            onChange = { captcha = it },
-                            placeholder = stringResource(R.string.netease_captcha_hint),
-                            keyboardType = KeyboardType.Number,
-                            modifier = Modifier.weight(1f),
-                        )
-                        PillLabel(
-                            text = if (countdown > 0) {
-                                stringResource(R.string.netease_resend_code, countdown)
-                            } else {
-                                stringResource(R.string.netease_send_code)
-                            },
-                            onClick = { onSendSms(phone, "86") },
-                            filled = false,
-                            enabled = phone.isNotBlank() && countdown == 0 && !busy,
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        PillLabel(
-                            text = stringResource(R.string.netease_login_action),
-                            onClick = { onLoginSms(phone, captcha, "86") },
-                            enabled = phone.isNotBlank() && captcha.isNotBlank() && !busy,
-                        )
-                    }
                 } else {
-                    LoginField(
-                        value = account,
-                        onChange = { account = it },
-                        placeholder = stringResource(R.string.netease_account_hint),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    LoginField(
-                        value = password,
-                        onChange = { password = it },
-                        placeholder = stringResource(R.string.netease_password_hint),
-                        keyboardType = KeyboardType.Password,
-                        password = true,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        PillLabel(
-                            text = stringResource(R.string.netease_login_action),
-                            onClick = { onLoginPassword(account, password, "86") },
-                            enabled = account.isNotBlank() && password.isNotBlank() && !busy,
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlassChip(
+                            label = stringResource(R.string.netease_login_tab_phone),
+                            selected = tab == 0,
+                            onClick = { tab = 0 },
                         )
+                        GlassChip(
+                            label = stringResource(R.string.netease_login_tab_password),
+                            selected = tab == 1,
+                            onClick = { tab = 1 },
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+
+                    if (tab == 0) {
+                        LoginField(
+                            value = phone,
+                            onChange = { phone = it },
+                            placeholder = stringResource(R.string.netease_phone_hint),
+                            keyboardType = KeyboardType.Phone,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            LoginField(
+                                value = captcha,
+                                onChange = { captcha = it },
+                                placeholder = stringResource(R.string.netease_captcha_hint),
+                                keyboardType = KeyboardType.Number,
+                                modifier = Modifier.weight(1f),
+                            )
+                            PillLabel(
+                                text = if (countdown > 0) {
+                                    stringResource(R.string.netease_resend_code, countdown)
+                                } else {
+                                    stringResource(R.string.netease_send_code)
+                                },
+                                onClick = { onSendSms(phone, "86") },
+                                filled = false,
+                                enabled = phone.isNotBlank() && countdown == 0 && !busy,
+                            )
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            PillLabel(
+                                text = stringResource(R.string.netease_login_action),
+                                onClick = { onLoginSms(phone, captcha, "86") },
+                                enabled = phone.isNotBlank() && captcha.isNotBlank() && !busy,
+                                filled = true,
+                            )
+                        }
+                    } else {
+                        LoginField(
+                            value = account,
+                            onChange = { account = it },
+                            placeholder = stringResource(R.string.netease_account_hint),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        LoginField(
+                            value = password,
+                            onChange = { password = it },
+                            placeholder = stringResource(R.string.netease_password_hint),
+                            keyboardType = KeyboardType.Password,
+                            password = true,
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            PillLabel(
+                                text = stringResource(R.string.netease_login_action),
+                                onClick = { onLoginPassword(account, password, "86") },
+                                enabled = account.isNotBlank() && password.isNotBlank() && !busy,
+                                filled = true,
+                            )
+                        }
+                    }
+
+                    val failed = state as? NeteaseMusicViewModel.Login.Failed
+                    if (failed != null) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(failed.message, fontSize = 11.5.sp, color = accent)
                     }
                 }
 
-                val failed = state as? NeteaseMusicViewModel.Login.Failed
-                if (failed != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = failed.message,
-                        fontSize = 11.sp,
-                        color = Color(highlightOnGlassCard(palette)),
-                    )
-                }
+                Spacer(Modifier.height(28.dp))
+                Text(
+                    text = stringResource(R.string.netease_login_wander),
+                    fontSize = 12.5.sp,
+                    color = hint,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(onClick = onDismiss)
+                        .padding(vertical = 6.dp, horizontal = 4.dp)
+                        .align(Alignment.CenterHorizontally),
+                )
+                Spacer(Modifier.height(20.dp))
             }
         }
     }

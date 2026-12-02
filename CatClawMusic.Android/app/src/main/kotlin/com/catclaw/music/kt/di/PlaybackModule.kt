@@ -71,21 +71,32 @@ object PlaybackModule {
         playUrlResolver: com.catclaw.music.kt.data.netease.NeteasePlayUrlResolver,
         coverVersion: com.catclaw.music.kt.data.media.CoverVersion,
         libraryDao: com.catclaw.music.kt.data.db.LibraryDao,
+        lxMusic: com.catclaw.music.kt.lxmusic.LxMusicRepository,
     ): PlayerController = PlayerController(context, cache, store, scope).apply {
         // 在构造点接，不挂在服务的 onCreate 上：冷启动时第一个拿到这个单例的往往是 Activity，
         // 整个会话里媒体服务可能压根没被拉起 —— 挂服务上就会静默不记（真机验到过）
         // 在线曲 READY 后自动把下一首的 outer 外链升级成 eapi 直链（音质 + 去掉 302）
         uriUpgrader = { song, force ->
-            val id = song.remoteId?.takeIf { it.startsWith("netease:") }
-                ?.removePrefix("netease:")?.toLongOrNull()
-            if (id == null) null else runCatching { playUrlResolver.resolve(id, forceRefresh = force).url }.getOrNull()
+            val remoteId = song.remoteId
+            if (remoteId?.startsWith("lx:") == true) {
+                runCatching { lxMusic.musicUrlForRemote(remoteId) }.getOrNull()
+            } else {
+                val id = remoteId?.takeIf { it.startsWith("netease:") }
+                    ?.removePrefix("netease:")?.toLongOrNull()
+                if (id == null) null else runCatching { playUrlResolver.resolve(id, forceRefresh = force).url }.getOrNull()
+            }
         }
         // 切歌/报错修复用：跳过解析器的 15 分钟缓存，直接拿一条新直链，
         // 避免把已经失效的旧链接重新写回队列（「播放列表切歌不播」的根因之一）
         uriRefresher = { song ->
-            val id = song.remoteId?.takeIf { it.startsWith("netease:") }
-                ?.removePrefix("netease:")?.toLongOrNull()
-            if (id == null) null else runCatching { playUrlResolver.resolve(id, forceRefresh = true).url }.getOrNull()
+            val remoteId = song.remoteId
+            if (remoteId?.startsWith("lx:") == true) {
+                runCatching { lxMusic.musicUrlForRemote(remoteId) }.getOrNull()
+            } else {
+                val id = remoteId?.takeIf { it.startsWith("netease:") }
+                    ?.removePrefix("netease:")?.toLongOrNull()
+                if (id == null) null else runCatching { playUrlResolver.resolve(id, forceRefresh = true).url }.getOrNull()
+            }
         }
         onListenStarted = { songId ->
             history.record(songId)

@@ -74,6 +74,7 @@ import com.catclaw.music.kt.ui.theme.GlassChip
 import com.catclaw.music.kt.ui.theme.EmptyState
 import com.catclaw.music.kt.ui.theme.glassCard
 import com.catclaw.music.kt.ui.theme.PillLabel
+import com.catclaw.music.kt.ui.components.RdSongRow
 import com.catclaw.music.kt.ui.theme.BackTile
 import com.catclaw.music.kt.ui.theme.GlassSearchField
 import com.catclaw.music.kt.ui.theme.catClawBackground
@@ -93,10 +94,22 @@ internal fun DiscoverSearchPage(
     results: List<SongListItem>,
     online: List<com.catclaw.music.kt.data.netease.OnlineSong>,
     onlineLoading: Boolean,
+    lx: List<com.catclaw.music.kt.lxmusic.LxSong>,
+    lxGroups: List<com.catclaw.music.kt.lxmusic.LxSongGroupResult>,
+    lxLoading: Boolean,
     onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
     onPlay: (Int) -> Unit,
     onPlayOnline: (Int) -> Unit,
+    onPlayLx: (Int) -> Unit,
+    onLxNext: (Int) -> Unit,
+    onLxDownload: (Int, String?) -> Unit,
+    onLxCopyLink: (Int) -> Unit,
+    sourceFilter: Int,
+    onSourceFilter: (Int) -> Unit,
+    hotWords: List<String>,
+    history: List<String>,
+    onClearHistory: () -> Unit,
     /** 长按弹歌曲菜单（本地 / 在线两套结果各自的 index） */
     onLongPressLocal: (Int) -> Unit,
     onLongPressOnline: (Int) -> Unit,
@@ -105,6 +118,18 @@ internal fun DiscoverSearchPage(
 ) {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    val showLocal = sourceFilter == 0 || sourceFilter == 1
+    val showOnline = sourceFilter == 0 || sourceFilter == 2
+    val showLx = sourceFilter == 0 || sourceFilter == 3
+    var lxMenuIndex by remember { mutableStateOf<Int?>(null) }
+    var lxQualityOpen by remember { mutableStateOf(false) }
+    // 来源过滤：null=全部；分组展开顺序与 flat lx 列表一致，过滤后仍用原始 index 回调
+    var lxSource by remember(lxGroups) { mutableStateOf<String?>(null) }
+    val lxEntries = remember(lxGroups) {
+        var cursor = 0
+        lxGroups.flatMap { group -> group.songs.map { song -> Triple(cursor++, group.source, song) } }
+    }
+    val lxVisible = if (lxSource == null) lxEntries else lxEntries.filter { it.second == lxSource }
     Column(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -123,19 +148,107 @@ internal fun DiscoverSearchPage(
                 focusRequester = focus,
             )
         }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(
+                stringResource(R.string.disc_filter_all),
+                stringResource(R.string.disc_filter_local),
+                stringResource(R.string.disc_filter_netease),
+                stringResource(R.string.disc_filter_lx),
+            ).forEachIndexed { index, label ->
+                GlassChip(
+                    label = label,
+                    selected = sourceFilter == index,
+                    onClick = { onSourceFilter(index) },
+                    compact = true,
+                )
+            }
+        }
         when {
-            query.isBlank() -> EmptyState(
-                hint = stringResource(R.string.disc_search_hint),
-                iconRes = R.drawable.ic_search,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 24.dp),
-            )
-            results.isEmpty() && online.isEmpty() && !onlineLoading -> EmptyState(
+            query.isBlank() -> {
+                val hasHot = hotWords.isNotEmpty()
+                val hasHistory = history.isNotEmpty()
+                if (!hasHot && !hasHistory) {
+                    EmptyState(
+                        hint = stringResource(R.string.disc_search_hint),
+                        iconRes = R.drawable.ic_search,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 24.dp),
+                    )
+                } else {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
+                        if (hasHot) {
+                            Text(
+                                text = stringResource(R.string.netease_section_hot_search),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primary,
+                                modifier = Modifier.padding(bottom = 10.dp),
+                            )
+                            androidx.compose.foundation.layout.FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                hotWords.forEach { word ->
+                                    GlassChip(
+                                        label = word,
+                                        selected = false,
+                                        onClick = { onQueryChange(word) },
+                                        compact = true,
+                                    )
+                                }
+                            }
+                        }
+                        if (hasHistory) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "搜索历史",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = primary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                GlassChip(
+                                    label = "清空",
+                                    selected = false,
+                                    onClick = onClearHistory,
+                                    compact = true,
+                                )
+                            }
+                            androidx.compose.foundation.layout.FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                history.forEach { word ->
+                                    GlassChip(
+                                        label = word,
+                                        selected = false,
+                                        onClick = { onQueryChange(word) },
+                                        compact = true,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            (sourceFilter == 1 && results.isEmpty()) ||
+                (sourceFilter == 2 && online.isEmpty() && !onlineLoading) ||
+                (sourceFilter == 3 && lx.isEmpty() && !lxLoading) ||
+                (sourceFilter == 0 && results.isEmpty() && online.isEmpty() && lx.isEmpty() && !onlineLoading && !lxLoading) -> EmptyState(
                 hint = stringResource(R.string.search_none, query.trim()),
                 iconRes = R.drawable.ic_search,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
             )
-            else -> LazyColumn(Modifier.fillMaxSize()) {
-                if (results.isNotEmpty()) {
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 120.dp),
+            ) {
+                if (showLocal && results.isNotEmpty()) {
                     item {
                         SongRows(
                             stringResource(R.string.TabSongs),
@@ -147,7 +260,7 @@ internal fun DiscoverSearchPage(
                         )
                     }
                 }
-                if (onlineLoading && online.isEmpty()) {
+                if (showOnline && onlineLoading && online.isEmpty()) {
                     item {
                         Text(
                             text = stringResource(R.string.netease_loading),
@@ -157,7 +270,7 @@ internal fun DiscoverSearchPage(
                         )
                     }
                 }
-                if (online.isNotEmpty()) {
+                if (showOnline && online.isNotEmpty()) {
                     item {
                         Text(
                             // 按来源命名（当前接入的是网易云）：未来多源时直接跟 platformName 走
@@ -179,8 +292,243 @@ internal fun DiscoverSearchPage(
                         )
                     }
                 }
+            
+                if (showLx && lxLoading && lx.isEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.netease_loading),
+                            fontSize = 12.sp,
+                            color = secondary,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+                if (showLx && lx.isNotEmpty()) {
+                    // 头部一行：标题 + 来源下拉（全部 / 各音源 + 数量）
+                    item {
+                        var dropOpen by remember { mutableStateOf(false) }
+                        val selectedLabel = lxSource?.let { id ->
+                            com.catclaw.music.kt.lxmusic.LxSourceRegistry.byId(id)?.name ?: id
+                        } ?: stringResource(R.string.lx_source_all)
+                        val selectedCount = lxSource?.let { id -> lxGroups.firstOrNull { it.source == id }?.songs?.size } ?: lx.size
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "LX 音乐",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Box {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(999.dp))
+                                        .background(primary.copy(alpha = 0.10f))
+                                        .clickable { dropOpen = true }
+                                        .padding(horizontal = 11.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "$selectedLabel $selectedCount",
+                                        fontSize = 11.5.sp,
+                                        color = primary,
+                                    )
+                                    Text("  ▾", fontSize = 9.5.sp, color = secondary)
+                                }
+                                if (dropOpen) {
+                                    androidx.compose.ui.window.Popup(
+                                        alignment = Alignment.TopEnd,
+                                        onDismissRequest = { dropOpen = false },
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .width(170.dp)
+                                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                                .background(Color(0xFF1B1E27))
+                                                .padding(vertical = 6.dp),
+                                        ) {
+                                            DropdownRow(
+                                                label = stringResource(R.string.lx_source_all),
+                                                count = lx.size,
+                                                selected = lxSource == null,
+                                                primary = primary,
+                                                secondary = secondary,
+                                            ) {
+                                                lxSource = null
+                                                dropOpen = false
+                                            }
+                                            lxGroups.forEach { group ->
+                                                val name = com.catclaw.music.kt.lxmusic.LxSourceRegistry
+                                                    .byId(group.source)?.name ?: group.source
+                                                DropdownRow(
+                                                    label = name,
+                                                    count = group.songs.size,
+                                                    selected = lxSource == group.source,
+                                                    primary = primary,
+                                                    secondary = secondary,
+                                                ) {
+                                                    lxSource = group.source
+                                                    dropOpen = false
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    items(lxVisible, key = { "lx-${it.first}-${it.third.remoteId}" }) { entry ->
+                        val index = entry.first
+                        val sourceName = com.catclaw.music.kt.lxmusic.LxSourceRegistry.byId(entry.second)?.name
+                            ?: entry.second
+                        val song = entry.third
+                        RdSongRow(
+                            title = song.name,
+                            subtitle = listOf(song.singer, song.albumName, if (lxSource == null) sourceName else "")
+                                .filter { it.isNotBlank() }
+                                .joinToString(" · "),
+                            coverUrl = song.img,
+                            onClick = { onPlayLx(index) },
+                            onLongClick = {
+                                lxMenuIndex = index
+                                lxQualityOpen = false
+                            },
+                            modifier = Modifier.padding(horizontal = 18.dp),
+                            badgeText = com.catclaw.music.kt.lxmusic.LxQuality.badgeQuality(song.qualities)?.let { q ->
+                                when (q) {
+                                    com.catclaw.music.kt.lxmusic.LxQuality.FLAC24BIT -> "24bit"
+                                    com.catclaw.music.kt.lxmusic.LxQuality.FLAC -> "无损"
+                                    else -> "320K"
+                                }
+                            },
+                        )
+                    }
+                }
+}
+        }
+    }
+
+    lxMenuIndex?.let { menuIndex ->
+        val song = lx.getOrNull(menuIndex)
+        if (song != null) {
+            androidx.compose.ui.window.Dialog(onDismissRequest = { lxMenuIndex = null }) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+                        .background(androidx.compose.ui.graphics.Color(0xFF14161E))
+                        .padding(18.dp),
+                ) {
+                    Text(
+                        text = song.name,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = primary,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = song.singer,
+                        fontSize = 12.sp,
+                        color = secondary,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    LxMenuRow(text = "下一首播放", primary = primary) {
+                        onLxNext(menuIndex)
+                        lxMenuIndex = null
+                    }
+                    LxMenuRow(text = "下载", primary = primary, trailing = "选择音质 ›") {
+                        lxQualityOpen = true
+                    }
+                    LxMenuRow(text = "复制链接", primary = primary) {
+                        onLxCopyLink(menuIndex)
+                        lxMenuIndex = null
+                    }
+                    if (lxQualityOpen) {
+                        val available = com.catclaw.music.kt.lxmusic.LxQuality.parseTypes(song.typesJson)
+                            .filter { it in com.catclaw.music.kt.lxmusic.LxQuality.ORDER }
+                            .ifEmpty { listOf(com.catclaw.music.kt.lxmusic.LxQuality.K320) }
+                        Spacer(Modifier.height(6.dp))
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            available.forEach { q ->
+                                GlassChip(
+                                    label = com.catclaw.music.kt.lxmusic.LxQuality.displayName(q),
+                                    selected = false,
+                                    onClick = {
+                                        onLxDownload(menuIndex, q)
+                                        lxMenuIndex = null
+                                    },
+                                )
+                            }
+                            GlassChip(
+                                label = "默认",
+                                selected = false,
+                                onClick = {
+                                    onLxDownload(menuIndex, null)
+                                    lxMenuIndex = null
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun LxMenuRow(text: String, primary: Color, trailing: String? = null, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = text, fontSize = 14.5.sp, color = primary, modifier = Modifier.weight(1f))
+        if (trailing != null) {
+            Text(text = trailing, fontSize = 12.sp, color = primary.copy(alpha = 0.55f))
+        }
+    }
+}
+
+
+@Composable
+private fun DropdownRow(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    primary: Color,
+    secondary: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .background(if (selected) Color(0x22FFFFFF) else Color.Transparent)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.5.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) Color(0xFF7BE3C4) else primary,
+            modifier = Modifier.weight(1f),
+        )
+        Text(text = count.toString(), fontSize = 11.sp, color = secondary)
+        if (selected) Text("  ✓", fontSize = 11.sp, color = Color(0xFF7BE3C4))
     }
 }
 

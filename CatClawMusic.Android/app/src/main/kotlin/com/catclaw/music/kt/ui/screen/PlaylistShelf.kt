@@ -190,6 +190,8 @@ internal fun PlaylistRows(
     onCommitOrder: (List<Int>) -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    /** LX 导入过的本地歌单 id，卡片上挂来源角标 */
+    lxPlaylistIds: Set<Int> = emptySet(),
 ) {
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
@@ -218,6 +220,7 @@ internal fun PlaylistRows(
                     playlist = playlist,
                     cover = covers[playlist.id],
                     compact = compact,
+                    lxLinked = playlist.id in lxPlaylistIds,
                     // 手势的键里**不能**放列表本身：拖拽中每次换位都会重组，
                     // 键一变 pointerInput 就重启，手势当场断掉
                     modifier = Modifier

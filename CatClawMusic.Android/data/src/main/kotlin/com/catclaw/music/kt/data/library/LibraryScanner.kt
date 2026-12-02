@@ -42,6 +42,75 @@ class LibraryScanner @Inject constructor(
     private val fileScanner: FileMusicScanner,
 ) {
 
+    /**
+     * 单文件入库（下载完成 →「加入音乐库」，免整库扫描）。
+     * 写入逻辑与 [scanFull] 的写入段一致：拿/建歌手与专辑，再按路径 upsert 歌曲与关联。
+     */
+    suspend fun importFile(path: String): Int? = withContext(Dispatchers.IO) {
+        val track = fileScanner.scanFile(path) ?: return@withContext null
+        db.withTransaction {
+            val artistName = MediaScanRules.normalizeArtist(track.artistRaw)
+            val artistIds = dao.artistNames().associate { it.name to it.id }.toMutableMap()
+            val artistId = artistIds[artistName] ?: run {
+                val rowId = dao.insertArtist(ArtistEntity(name = artistName))
+                val id = if (rowId > 0) rowId.toInt() else dao.artistNames().firstOrNull { it.name == artistName }?.id ?: 0
+                artistIds[artistName] = id
+                id
+            }
+            val albumTitle = track.album.ifBlank { MediaScanRules.UNKNOWN_ALBUM }
+            val albumIds = dao.albumKeys().associate { (it.title to it.artistId) to it.id }.toMutableMap()
+            val albumId = albumIds[albumTitle to artistId] ?: run {
+                val id = dao.insertAlbums(
+                    listOf(
+                        AlbumEntity(
+                            title = albumTitle,
+                            name = albumTitle,
+                            artist = artistName,
+                            artistId = artistId,
+                            year = track.year,
+                            releaseYear = track.year,
+                        ),
+                    ),
+                ).firstOrNull()?.toInt() ?: 0
+                albumIds[albumTitle to artistId] = id
+                id
+            }
+            val existing = dao.allLocalSongs().firstOrNull { it.filePath == track.path }
+            val entity = SongEntity(
+                id = existing?.id ?: 0,
+                title = track.title.ifBlank { MediaScanRules.titleFromPath(track.path) },
+                artistId = artistId,
+                albumId = albumId,
+                durationSeconds = MediaScanRules.durationSeconds(track.durationMs),
+                filePath = track.path,
+                fileSize = track.size,
+                bitrate = track.bitrateKbps,
+                trackNumber = track.trackNumber,
+                year = track.year,
+                genre = track.genre,
+                dateAdded = existing?.dateAdded ?: (System.currentTimeMillis() / 1000L),
+                dateModified = track.dateModified,
+                coverArtPath = existing?.coverArtPath,
+                lyricsPath = existing?.lyricsPath,
+                source = SOURCE_LOCAL,
+                protocol = PROTOCOL_NONE,
+                mediaStoreId = track.mediaStoreId,
+            )
+            val songId = if (existing == null) {
+                val rowId = dao.insertSongs(listOf(entity)).firstOrNull() ?: 0L
+                if (rowId > 0) dao.upsertSongArtists(listOf(SongArtistEntity(songId = rowId.toInt(), artistId = artistId)))
+                rowId.toInt()
+            } else {
+                dao.upsertSong(entity)
+                dao.upsertSongArtists(listOf(SongArtistEntity(songId = entity.id, artistId = artistId)))
+                entity.id
+            }
+            songId.takeIf { it > 0 }
+        }.also { id ->
+            com.catclaw.music.kt.core.diagnostic.AppLog.d("LibraryScan", "importFile ok path=$path id=$id")
+        }
+    }
+
     suspend fun scanFull(): ScanResult = withContext(Dispatchers.IO) {
         val startedAt = System.currentTimeMillis()
         com.catclaw.music.kt.core.diagnostic.AppLog.d(

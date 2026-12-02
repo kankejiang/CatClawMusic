@@ -15,8 +15,8 @@ android {
         applicationId = "com.catclaw.music.kt"
         minSdk = 31
         targetSdk = 37
-        versionCode = 205
-        versionName = "2.0.5"
+        versionCode = 210
+        versionName = "2.1.0"
 
         // 清单原本只写 arm64-v8a；这里额外留 x86_64 是给 x86_64 安卓模拟器的安装路径，
         // 因为包里唯一的原生库（libandroidx.graphics.path.so）一旦只剩 arm64，
@@ -63,6 +63,8 @@ dependencies {
     // 从 Lyrico 移植的 TagLib 标签读写（原生 JNI）
     implementation(project(":lyrico-audiotag"))
     implementation(project(":lyrico"))
+    // 从 lx-music-mobile 移植的音乐源运行时
+    implementation(project(":lxmusic"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

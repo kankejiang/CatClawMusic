@@ -111,14 +111,15 @@ fun PlaylistScreen(
     val neteaseAccount by viewModel.neteaseAccount.collectAsStateWithLifecycle()
     val neteasePlaylists by viewModel.neteasePlaylists.collectAsStateWithLifecycle()
     // 登录发生在网易云页；从那里返回时本页会重新 START，借这个时机刷新歌单列表
-    LaunchedEffect(Unit) { viewModel.refreshNetease() }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.refreshNetease() }
+    LaunchedEffect(Unit) { viewModel.refreshNetease(); viewModel.refreshLxLinks() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.refreshNetease(); viewModel.refreshLxLinks() }
     val shown by detailViewModel.displayItems.collectAsStateWithLifecycle()
     val itemSort by detailViewModel.itemSort.collectAsStateWithLifecycle()
     val itemSortDescending by detailViewModel.itemSortDescending.collectAsStateWithLifecycle()
     val itemQuery by detailViewModel.itemQuery.collectAsStateWithLifecycle()
     val openId by detailViewModel.openId.collectAsStateWithLifecycle()
     val covers by viewModel.covers.collectAsStateWithLifecycle()
+    val lxPlaylistIds by viewModel.lxPlaylistIds.collectAsStateWithLifecycle()
     var draft by rememberSaveable { mutableStateOf("") }
     var creating by rememberSaveable { mutableStateOf(false) }
     /** 正在改名的歌单 id；同一时刻只有一行在编辑 */
@@ -228,6 +229,7 @@ fun PlaylistScreen(
             onCommitOrder = { viewModel.commitPlaylistOrder(it) },
             primary = primary,
             secondary = secondary,
+            lxPlaylistIds = lxPlaylistIds,
         )
     } else if (openId != null) {
         // 独立歌单详情页：一行调用，内部自己收集状态
@@ -410,6 +412,7 @@ fun PlaylistScreen(
                 },
                 onCommitOrder = { viewModel.commitPlaylistOrder(it) },
                 modifier = Modifier.fillMaxSize(),
+                lxPlaylistIds = lxPlaylistIds,
             )
         }
     }

@@ -121,6 +121,7 @@ internal fun LandscapePlaylistStage(
     onCommitOrder: (List<Int>) -> Unit,
     primary: Color,
     secondary: Color,
+    lxPlaylistIds: Set<Int> = emptySet(),
 ) {
     val palette = LocalCatClawPalette.current
     Column(Modifier.fillMaxSize()) {
@@ -221,6 +222,7 @@ internal fun LandscapePlaylistStage(
                         onStartRename = onStartRename,
                         onCommitOrder = onCommitOrder,
                         compact = true,
+                        lxPlaylistIds = lxPlaylistIds,
                         modifier = Modifier.fillMaxWidth().weight(1f),
                     )
                 }

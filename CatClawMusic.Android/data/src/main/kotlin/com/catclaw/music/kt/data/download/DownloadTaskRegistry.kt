@@ -37,4 +37,13 @@ class DownloadTaskRegistry(
     fun clear() {
         _tasks.value = emptyList()
     }
+
+    /** 启动时还原持久化的已完成任务（只回填展示用字段，不带续传语义） */
+    fun restore(tasks: List<DownloadTask>) {
+        if (tasks.isEmpty()) return
+        _tasks.update { existing ->
+            val ids = existing.mapTo(HashSet()) { it.songId }
+            existing + tasks.filterNot { it.songId in ids }
+        }
+    }
 }

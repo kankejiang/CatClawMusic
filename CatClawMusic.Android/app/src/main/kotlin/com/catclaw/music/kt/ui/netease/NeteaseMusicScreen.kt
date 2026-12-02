@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -118,8 +119,30 @@ fun NeteaseMusicScreen(
     var query by remember { mutableStateOf("") }
     var showLogin by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
+    var showCreatePlaylist by remember { mutableStateOf(false) }
+    var newPlaylistName by remember { mutableStateOf("") }
+
+    // 新版网易云 Hub：推荐 / 搜索 / 歌单 / 我的（对齐官方顶部 tab，去掉了排行榜/歌手独立页）
+    var hubTab by rememberSaveable { mutableIntStateOf(0) }
+    val dailySongs by viewModel.dailySongs.collectAsStateWithLifecycle()
+    val hotWords by viewModel.hotWords.collectAsStateWithLifecycle()
+    val likedSongs by viewModel.likedSongs.collectAsStateWithLifecycle()
+    val profileInfo by viewModel.profileInfo.collectAsStateWithLifecycle()
+    val weeklySongs by viewModel.weeklySongs.collectAsStateWithLifecycle()
+    val weeklyPlayTotal by viewModel.weeklyPlayTotal.collectAsStateWithLifecycle()
+    val artistDetail by viewModel.artistDetail.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { viewModel.loadHome() }
+    LaunchedEffect(hubTab) {
+        when (hubTab) {
+            0 -> viewModel.ensureRecommendLoaded()
+            1 -> if (home.toplists.isEmpty() && !home.loading) viewModel.loadHome()
+            2 -> if (topArtists.isEmpty()) viewModel.loadTopArtists()
+            3 -> viewModel.ensureHotWordsLoaded()
+            4 -> if (square.playlists.isEmpty() && !square.loading) viewModel.loadSquare()
+            5 -> viewModel.ensureProfileLoaded()
+        }
+    }
     LaunchedEffect(initialPlaylist?.id) {
         initialPlaylist?.let {
             viewModel.openPlaylist(it)
@@ -131,6 +154,7 @@ fun NeteaseMusicScreen(
     BackHandler(enabled = detail != null) {
         if (exitOnDetailClose) onBack() else viewModel.closeDetail()
     }
+    BackHandler(enabled = artistDetail != null) { viewModel.closeArtist() }
     BackHandler(enabled = showLogin) { showLogin = false }
     BackHandler(enabled = showImport) { showImport = false }
 
@@ -141,7 +165,18 @@ fun NeteaseMusicScreen(
     val detailDescending by viewModel.detailDescending.collectAsStateWithLifecycle()
     Box(modifier = Modifier.fillMaxSize()) {
         val currentDetail = detail
-        if (currentDetail != null) {
+        val currentArtist = artistDetail
+        if (currentArtist != null) {
+            ArtistDetailPage(
+                state = currentArtist,
+                onBack = viewModel::closeArtist,
+                onSelectTab = viewModel::setArtistTab,
+                onPlayTop = viewModel::playArtistTop,
+                onPlayAll = viewModel::playArtistAll,
+                onOpenAlbum = viewModel::openAlbum,
+                onOpenArtist = viewModel::openArtist,
+            )
+        } else if (currentDetail != null) {
             NeteasePlaylistDetail(
                 detail = currentDetail,
                 likedIds = likedIds,
@@ -161,58 +196,84 @@ fun NeteaseMusicScreen(
             Column(modifier = Modifier.fillMaxSize()) {
                 TopBar(
                     query = query,
-                    onQueryChange = {
-                        query = it
-                        viewModel.search(it)
-                    },
+                    onQueryChange = {},
                     accountName = account?.nickname,
                     quality = quality,
                     onCycleQuality = viewModel::cycleQuality,
                     onOpenLogin = { showLogin = true },
                     onBack = onBack,
+                    showSearch = false,
                 )
 
-                if (search.query.isNotBlank()) {
-                    SearchResults(
-                        search = search,
-                        likedIds = likedIds,
-                        onPlay = { index -> viewModel.playFrom(search.songs, index) },
+                HubTabsBar(selected = hubTab, onSelect = { hubTab = it })
+
+                when (hubTab) {
+                    1 -> RankGrid(
+                        toplists = home.toplists,
                         onOpenPlaylist = viewModel::openPlaylist,
-                        onLike = viewModel::like,
-                        onLoadMore = viewModel::loadMoreSearch,
                     )
-                } else {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        HomeTabsBar(selected = homeTab, onSelect = viewModel::selectHomeTab)
-                        when (homeTab) {
-                            // ① 歌单广场：官方分类 + 2 列网格 + 分页
-                            1 -> SquareList(
-                                square = square,
-                                onSelectCategory = { viewModel.loadSquare(it) },
+                    2 -> ArtistGrid(artists = topArtists, onOpenArtist = viewModel::openArtist)
+                    3 -> HubSearchTab(
+                        query = query,
+                        onQueryChange = {
+                            query = it
+                            viewModel.search(it)
+                        },
+                        hotWords = hotWords,
+                        onSearchWord = { word ->
+                            query = word
+                            viewModel.search(word)
+                        },
+                        onOpenArtists = { hubTab = 2 },
+                        onOpenSquare = { hubTab = 4 },
+                        results = {
+                            HubSearchResults(
+                                search = search,
+                                likedIds = likedIds,
+                                onPlay = { index -> viewModel.playFrom(search.songs, index) },
                                 onOpenPlaylist = viewModel::openPlaylist,
-                                onLoadMore = viewModel::loadMoreSquare,
+                                onOpenArtist = viewModel::openArtist,
+                                onLoadMore = viewModel::loadMoreSearch,
                             )
-                            // ② 排行榜：全量榜单卡片折行
-                            2 -> RankGrid(
-                                toplists = home.toplists,
-                                onOpenPlaylist = viewModel::openPlaylist,
-                            )
-                            // ③ 歌手：热门歌手网格
-                            3 -> ArtistGrid(artists = topArtists)
-                            // ④ 精选：原有推荐流
-                            else -> HomeList(
-                                home = home,
-                                myPlaylists = myPlaylists,
-                                loggedIn = account != null,
-                                onOpenPlaylist = viewModel::openPlaylist,
-                                onDaily = viewModel::openDaily,
-                                onPrivateFm = viewModel::playPrivateFm,
-                                onLiked = viewModel::openLiked,
-                                onImport = { showImport = true },
-                                onReload = viewModel::loadHome,
-                            )
-                        }
-                    }
+                        },
+                    )
+                    4 -> SquareList(
+                        square = square,
+                        onSelectCategory = { viewModel.loadSquare(it) },
+                        onOpenPlaylist = viewModel::openPlaylist,
+                        onLoadMore = viewModel::loadMoreSquare,
+                    )
+                    5 -> HubProfileTab(
+                        account = account?.let { HubAccount(it.nickname, it.avatarUrl) },
+                        profile = profileInfo,
+                        myPlaylists = myPlaylists,
+                        likedSongs = likedSongs,
+                        weeklySongs = weeklySongs,
+                        weeklyPlayTotal = weeklyPlayTotal,
+                        onLogin = { showLogin = true },
+                        onLogout = { viewModel.logout() },
+                        onOpenLiked = viewModel::openLikedFromHub,
+                        onOpenPlaylist = viewModel::openPlaylist,
+                        onOpenWeeklyRank = viewModel::openWeeklyRank,
+                        onCreatePlaylist = {
+                            newPlaylistName = ""
+                            showCreatePlaylist = true
+                        },
+                        onImportPlaylist = { showImport = true },
+                    )
+                    else -> RecommendTab(
+                        home = home,
+                        daily = dailySongs,
+                        artists = topArtists,
+                        loggedIn = account != null,
+                        onOpenDaily = viewModel::openDaily,
+                        onPrivateFm = viewModel::playPrivateFm,
+                        onOpenLiked = viewModel::openLiked,
+                        onOpenSquare = { hubTab = 4 },
+                        onOpenPlaylist = viewModel::openPlaylist,
+                        onPlayDaily = { index -> viewModel.playFrom(dailySongs, index) },
+                        onOpenArtist = viewModel::openArtist,
+                    )
                 }
             }
         }
@@ -225,6 +286,54 @@ fun NeteaseMusicScreen(
                 onReset = importViewModel::reset,
                 onDismiss = { showImport = false },
             )
+        }
+
+        if (showCreatePlaylist) {
+            androidx.compose.ui.window.Dialog(onDismissRequest = { showCreatePlaylist = false }) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color(0xFF14161E))
+                        .padding(20.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.netease_profile_new_playlist),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFF3F4F8),
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    GlassSearchField(
+                        query = newPlaylistName,
+                        onChange = { newPlaylistName = it },
+                        placeholder = stringResource(R.string.netease_new_playlist_hint),
+                        modifier = Modifier.fillMaxWidth(),
+                        compact = true,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        PillLabel(
+                            text = "取消",
+                            onClick = { showCreatePlaylist = false },
+                            filled = false,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        PillLabel(
+                            text = "创建",
+                            onClick = {
+                                viewModel.createPlaylist(newPlaylistName)
+                                showCreatePlaylist = false
+                            },
+                            enabled = newPlaylistName.isNotBlank(),
+                            filled = true,
+                        )
+                    }
+                }
+            }
         }
 
         if (showLogin) {

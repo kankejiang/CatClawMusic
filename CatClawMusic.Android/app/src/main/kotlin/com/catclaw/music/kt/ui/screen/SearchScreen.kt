@@ -138,7 +138,9 @@ fun SearchScreen(
     BackHandler(enabled = songDetailId != null && active) { songDetailId = null }
     // 点搜索进独立搜索页（与二级页同一套行为），不再原地展开
     var searchPage by rememberSaveable { mutableStateOf(false) }
-    // 独立搜索页整屏覆盖；返回键由页面自己接（见 DiscoverSearchPageHost，关闭时顺带清空输入）
+    // 独立搜索页整屏覆盖：页面自己也接了返回，这里再兜一层，
+    // 保证任何组合路径下按返回都是退出搜索页而不是退出应用
+    BackHandler(enabled = searchPage) { searchPage = false }
 
     LaunchedEffect(active) { if (active) viewModel.activate() }
 
@@ -348,6 +350,20 @@ private fun DiscoverSearchPageHost(
     val results by searchViewModel.results.collectAsStateWithLifecycle()
     val online by searchViewModel.onlineResults.collectAsStateWithLifecycle()
     val onlineLoading by searchViewModel.onlineLoading.collectAsStateWithLifecycle()
+    val lx by searchViewModel.lxResults.collectAsStateWithLifecycle()
+    val lxGroups by searchViewModel.lxGroups.collectAsStateWithLifecycle()
+    val lxLoading by searchViewModel.lxLoading.collectAsStateWithLifecycle()
+    val sourceFilter by searchViewModel.sourceFilter.collectAsStateWithLifecycle()
+    val hotWords by searchViewModel.hotWords.collectAsStateWithLifecycle()
+    val history by searchViewModel.history.collectAsStateWithLifecycle()
+    val lxNotice by searchViewModel.lxNotice.collectAsStateWithLifecycle()
+    val lxContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(lxNotice) {
+        lxNotice?.let {
+            android.widget.Toast.makeText(lxContext, it, android.widget.Toast.LENGTH_SHORT).show()
+            searchViewModel.consumeLxNotice()
+        }
+    }
     val close = {
         searchViewModel.setQuery("")
         onClose()
@@ -377,11 +393,23 @@ private fun DiscoverSearchPageHost(
             results = results,
             online = online,
             onlineLoading = onlineLoading,
+            lx = lx,
+            lxGroups = lxGroups,
+            lxLoading = lxLoading,
             onQueryChange = searchViewModel::setQuery,
             onClose = close,
             // 单击只播这一首：加入队列但不替换/清空已有播放列表
             onPlay = { searchViewModel.playOne(results, it) },
             onPlayOnline = { searchViewModel.playOnlineOne(online, it) },
+            onPlayLx = { searchViewModel.playLx(lx, it) },
+            onLxNext = { i -> lx.getOrNull(i)?.let(searchViewModel::playLxNext) },
+            onLxDownload = { i, q -> lx.getOrNull(i)?.let { searchViewModel.downloadLx(it, q) } },
+            onLxCopyLink = { i -> lx.getOrNull(i)?.let(searchViewModel::copyLxLink) },
+            sourceFilter = sourceFilter,
+            onSourceFilter = searchViewModel::setSourceFilter,
+            hotWords = hotWords,
+            history = history,
+            onClearHistory = searchViewModel::clearHistory,
             onLongPressLocal = { index ->
                 results.getOrNull(index)?.let {
                     menuIsLocal = true

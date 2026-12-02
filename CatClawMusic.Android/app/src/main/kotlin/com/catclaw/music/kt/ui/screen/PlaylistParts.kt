@@ -108,6 +108,8 @@ internal fun PlaylistCard(
     modifier: Modifier = Modifier,
     /** 横屏货架只有 ~230dp 高，行要压到 52dp 才露得出四五行 */
     compact: Boolean = false,
+    /** 从 LX 榜单/歌单导入的歌单：计数旁挂一个 LX 角标，说明来源 */
+    lxLinked: Boolean = false,
 ) {
     val palette = LocalCatClawPalette.current
     val primary = Color(palette.textPrimary)
@@ -152,7 +154,22 @@ internal fun PlaylistCard(
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(text = playlist.name, fontSize = if (compact) 13.5.sp else 15.sp, fontWeight = FontWeight.SemiBold, color = primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(text = stringResource(R.string.playlist_count, playlist.songCount), fontSize = if (compact) 10.5.sp else 12.sp, color = secondary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text = stringResource(R.string.playlist_count, playlist.songCount), fontSize = if (compact) 10.5.sp else 12.sp, color = secondary)
+                if (lxLinked) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "LX",
+                        fontSize = if (compact) 8.sp else 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(inkOn(palette.primary)),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color(palette.primary))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                    )
+                }
+            }
         }
         if (!playlist.isSystem) {
             // MAUI 是 ⋮ 菜单里两项（重命名 / 删除）；这里摊成两个 44dp 按钮，

@@ -136,6 +136,17 @@ internal fun GeneralSettingsScreen(onBack: () -> Unit, viewModel: SettingsViewMo
                 hint = stringResource(R.string.cache_dir, viewModel.downloadDirectory()),
                 onClick = { viewModel.clearCaches() },
             )
+            // 2.1.0 起下载统一落到公共目录；旧版本私有目录里的歌要能一键搬过去
+            ClickableRow(
+                title = stringResource(R.string.migrate_downloads),
+                value = "",
+                hint = stringResource(R.string.migrate_downloads_hint),
+                onClick = { viewModel.migrateLegacyDownloads() },
+            )
+            val migrateNotice by viewModel.migrateNotice.collectAsStateWithLifecycle()
+            migrateNotice?.let {
+                Text(it, fontSize = 12.sp, color = secondary, modifier = Modifier.padding(top = 6.dp))
+            }
         }
 
         Section(title = stringResource(R.string.DangerZone), color = secondary) {

@@ -134,6 +134,8 @@ fun LibraryScreen(
     onOpenDownloads: () -> Unit = {},
     /** 资料库卡里的「网易云音乐」：整页在线音乐（搜索 / 推荐 / 榜单 / 歌单） */
     onOpenNeteaseMusic: () -> Unit = {},
+    /** 资料库卡里的「LX音乐」：lx-music-mobile 的内置源（酷我/酷狗/QQ/网易/咪咕） */
+    onOpenLxMusic: () -> Unit = {},
     /** 发现页货架的「查看全部」：进来直接打开这个列表，消费一次即清空 */
     initialKind: LibraryKind? = null,
     onInitialKindConsumed: () -> Unit = {},
@@ -285,6 +287,12 @@ fun LibraryScreen(
             subtitle = stringResource(R.string.netease_music_entry_sub),
             tinted = false,
             onClick = onOpenNeteaseMusic,
+        ),
+        LibrarySourceRow(
+            iconRes = R.drawable.ic_library,
+            name = stringResource(R.string.lx_music_entry),
+            subtitle = stringResource(R.string.lx_music_entry_sub),
+            onClick = onOpenLxMusic,
         ),
         LibrarySourceRow(
             iconRes = R.drawable.ic_history,

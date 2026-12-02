@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -27,9 +29,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -224,9 +228,17 @@ fun GlassSearchField(
     compact: Boolean = false,
     /** 独立搜索页进入时自动聚焦并弹键盘 */
     focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
+    /** 键盘「搜索/回车」提交；null 时保持 IME 默认行为（不提交）。 */
+    onSearch: (() -> Unit)? = null,
 ) {
     val ink = Color(palette.textPrimary)
     val shape = RoundedCornerShape(22.dp)
+    val keyboard = LocalSoftwareKeyboardController.current
+    val imeAction = if (onSearch != null) ImeAction.Search else ImeAction.Done
+    val keyboardActions = KeyboardActions(onSearch = {
+        keyboard?.hide()
+        onSearch?.invoke()
+    })
     if (compact) {
         // 横屏信息列只有 208dp 宽、下面还要塞两组 chips。Material TextField 的 56dp 下限
         // 撑不住 —— 强制 42dp 高度会把 placeholder 整行裁掉（真机 OCR 扫不到文字），
@@ -237,6 +249,8 @@ fun GlassSearchField(
             singleLine = true,
             textStyle = TextStyle(color = ink, fontSize = 13.sp),
             cursorBrush = SolidColor(Color(palette.primary)),
+            keyboardOptions = KeyboardOptions(imeAction = imeAction),
+            keyboardActions = keyboardActions,
             modifier = (if (focusRequester != null) modifier.focusRequester(focusRequester) else modifier).fillMaxWidth(),
             decorationBox = { inner ->
                 Box(
@@ -278,6 +292,8 @@ fun GlassSearchField(
             )
         },
         singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = imeAction),
+        keyboardActions = keyboardActions,
         colors = TextFieldDefaults.colors(
             focusedContainerColor = ink.copy(alpha = 0.10f),
             unfocusedContainerColor = ink.copy(alpha = 0.08f),

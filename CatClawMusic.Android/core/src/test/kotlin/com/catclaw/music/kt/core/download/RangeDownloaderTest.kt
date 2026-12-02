@@ -68,6 +68,11 @@ class RangeDownloaderTest {
             exchange.sendResponseHeaders(if (start > 0) 206 else 200, length.toLong())
             exchange.responseBody.use { it.write(payload, start, length) }
         }
+        server.createContext("/redirect") { exchange ->
+            exchange.responseHeaders.add("Location", "/file")
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
+        }
         server.start()
         base = "http://127.0.0.1:${server.address.port}/file"
     }
@@ -147,6 +152,15 @@ class RangeDownloaderTest {
         assertTrue(results[0].isSuccess)
         assertTrue(results[1].isFailure)
         assertTrue(downloader.targetFile("a.bin").exists())
+    }
+
+    @Test
+    fun `下载跟随 301 302 重定向（音源脚本直链常见 http 到 https）`() = runTest {
+        val downloader = RangeDownloader(dir)
+        val redirectUrl = "http://127.0.0.1:${server.address.port}/redirect"
+        val outcome = downloader.download("song.bin", redirectUrl)
+        assertEquals(totalBytes.toLong(), outcome.file.length())
+        assertTrue("重定向后应下到完整文件", payload.contentEquals(outcome.file.readBytes()))
     }
 
     @Test

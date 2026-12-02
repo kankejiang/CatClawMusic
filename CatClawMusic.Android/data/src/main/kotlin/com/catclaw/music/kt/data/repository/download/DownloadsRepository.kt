@@ -64,4 +64,16 @@ class DownloadsRepository @Inject constructor(
     fun cancel(songId: Int) = downloader.cancel(songId)
 
     fun dismiss(songId: Int) = downloader.dismiss(songId)
+
+    /** 把已完成任务的文件登记进本地曲库（免扫描） */
+    suspend fun addToLibrary(songId: Int): Int? = downloader.addToLibrary(songId)
+
+    /** 删文件 + 撤 CachedSongs 记账（任务行由 downloader 一并移除） */
+    fun deleteFile(songId: Int) = downloader.deleteFile(songId)
+
+    /** 清空所有已下载文件（含媒体库扫描登记），任务表一起清空 */
+    suspend fun clearCache(): Snapshot = withContext(io) {
+        downloader.clearCache()
+        Snapshot(downloader.directoryPath(), downloader.directorySizeBytes())
+    }
 }

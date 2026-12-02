@@ -97,16 +97,8 @@ fun SettingsScreen(
 ) {
     val palette = LocalCatClawPalette.current
     var dest by remember { mutableStateOf(initialDest) }
-    // 歌词源插件（Lyrico 体系）单独一页，不走 SettingsDest（那套是 MAUI 插件）
-    var sourcePluginOpen by remember { mutableStateOf(false) }
     var lyricoSettingsOpen by remember { mutableStateOf(false) }
 
-    // 歌词源插件（Lyrico 体系）：独立一页，与上面 when(dest) 的 MAUI 插件页区分开
-    BackHandler(enabled = sourcePluginOpen) { sourcePluginOpen = false }
-    if (sourcePluginOpen) {
-        com.catclaw.music.kt.ui.lyrics.SourcePluginScreen(onBack = { sourcePluginOpen = false })
-        return
-    }
     // 歌词处理设置（清理规则/字段可见性/艺人拆分/字符映射）
     BackHandler(enabled = lyricoSettingsOpen) { lyricoSettingsOpen = false }
     if (lyricoSettingsOpen) {
@@ -236,16 +228,10 @@ fun SettingsScreen(
         }
     }
 
-    // 歌词增强（源插件 / 处理规则）与发现页 AI 都归「扩展」：
+    // 歌词处理规则与发现页 AI 都归「扩展」：
     // 它们不是曲库来源，跟着本地/远程音乐放会让「音源」这一组越滚越长。
     val extGroup: @Composable () -> Unit = {
         SettingsGroup(title = stringResource(R.string.settings_group_ext)) {
-            HubRow(
-                iconRes = R.drawable.ic_nav_lyrics,
-                title = stringResource(R.string.source_plugin_entry),
-                desc = stringResource(R.string.source_plugin_subtitle),
-                onClick = { sourcePluginOpen = true },
-            )
             HubRow(
                 iconRes = R.drawable.ic_nav_lyrics,
                 title = stringResource(R.string.lyrico_settings_entry),

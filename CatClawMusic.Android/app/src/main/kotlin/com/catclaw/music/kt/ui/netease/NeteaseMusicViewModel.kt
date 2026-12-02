@@ -161,6 +161,119 @@ class NeteaseMusicViewModel @Inject constructor(
         }
     }
 
+    // ── 新版网易云 Hub（推荐 / 搜索 / 歌单 / 我的 四个顶部 tab）────────
+    //
+    // 推荐 tab 需要的「每日推荐 + 热门歌手 + 推荐歌单」独立成状态，避免和详情页的
+    // Detail 抢生命周期（点开每日推荐仍然走 openDaily() 的详情）。
+    internal val _dailySongs = MutableStateFlow<List<OnlineSong>>(emptyList())
+    val dailySongs: StateFlow<List<OnlineSong>> = _dailySongs.asStateFlow()
+
+    internal val _hotWords = MutableStateFlow<List<String>>(emptyList())
+    val hotWords: StateFlow<List<String>> = _hotWords.asStateFlow()
+
+    /** 我的页头部资料（对齐官方个人主页：背景/等级/关注/粉丝/累计听歌） */
+    data class ProfileInfo(
+        val nickname: String = "",
+        val avatarUrl: String? = null,
+        val backgroundUrl: String? = null,
+        val signature: String? = null,
+        val vipType: Int = 0,
+        val level: Int = 0,
+        val listenSongs: Int = 0,
+        val follows: Int = 0,
+        val followeds: Int = 0,
+    )
+
+    internal val _profileInfo = MutableStateFlow<ProfileInfo?>(null)
+    val profileInfo: StateFlow<ProfileInfo?> = _profileInfo.asStateFlow()
+
+    /** 最近一周听歌排行（api/userRecord type=1） */
+    internal val _weeklySongs = MutableStateFlow<List<OnlineSong>>(emptyList())
+    val weeklySongs: StateFlow<List<OnlineSong>> = _weeklySongs.asStateFlow()
+    internal val _weeklyPlayTotal = MutableStateFlow(0)
+    val weeklyPlayTotal: StateFlow<Int> = _weeklyPlayTotal.asStateFlow()
+
+    internal val _likedSongs = MutableStateFlow<List<OnlineSong>>(emptyList())
+    val likedSongs: StateFlow<List<OnlineSong>> = _likedSongs.asStateFlow()
+
+    private var hubDailyLoaded = false
+    private var hubHotLoaded = false
+    private var hubProfileLoaded = false
+
+    /** 推荐 tab 首次展示时拉一次：每日推荐（给三首预览）+ 歌单/榜单/歌手复用 loadHome/loadTopArtists */
+    fun ensureRecommendLoaded() {
+        if (_home.value.recommend.isEmpty() && !_home.value.loading) loadHome()
+        if (_topArtists.value.isEmpty()) loadTopArtists()
+        if (hubDailyLoaded || !accountRepo.loggedIn.value) return
+        hubDailyLoaded = true
+        viewModelScope.launch {
+            _dailySongs.value = runCatching { api.dailyRecommend(9) }.getOrDefault(emptyList())
+        }
+    }
+
+    /** 搜索 tab 空态的热搜词 */
+    fun ensureHotWordsLoaded() {
+        if (hubHotLoaded) return
+        hubHotLoaded = true
+        viewModelScope.launch {
+            _hotWords.value = runCatching { api.hotSearch(12) }.getOrDefault(emptyList())
+        }
+    }
+
+    /** 我的 tab：登录信息 + 我的歌单 + 我喜欢的音乐（只读） */
+    fun ensureProfileLoaded() {
+        accountRepo.refresh()
+        if (hubProfileLoaded) return
+        hubProfileLoaded = true
+        if (!accountRepo.loggedIn.value) return
+        viewModelScope.launch {
+            val profile = runCatching { api.userProfile() }.getOrNull()
+            _profileInfo.value = profile?.let {
+                ProfileInfo(
+                    nickname = it.nickname,
+                    avatarUrl = it.avatarUrl,
+                    backgroundUrl = it.backgroundUrl,
+                    signature = it.signature,
+                    vipType = it.vipType,
+                    level = it.level,
+                    listenSongs = it.listenSongs,
+                    follows = it.follows,
+                    followeds = it.followeds,
+                )
+            }
+            _likedSongs.value = runCatching { api.likedSongs() }.getOrDefault(emptyList())
+            val weekly = runCatching { api.userRecord(1) }.getOrDefault(emptyList())
+            _weeklySongs.value = weekly.map { it.first }
+            _weeklyPlayTotal.value = weekly.sumOf { it.second }
+        }
+    }
+
+    /** 听歌排行卡：一周排行直接开成详情页，复用歌单详情 UI */
+    fun openWeeklyRank() {
+        val songs = _weeklySongs.value
+        if (songs.isEmpty()) return
+        _detail.value = Detail(
+            playlist = OnlinePlaylist(id = "weekly", name = "听歌排行", coverUrl = songs.firstOrNull()?.coverUrl),
+            songs = songs,
+            loading = false,
+        )
+    }
+
+    /** 我的 tab 里点「我喜欢的音乐」：沿用详情页那条路，不复制数据逻辑 */
+    fun openLikedFromHub() = openLiked()
+
+    /** 我的页「新建歌单」：调 weapi 创建成功后刷新我的歌单列表 */
+    fun createPlaylist(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) return
+        viewModelScope.launch {
+            val ok = runCatching { api.createPlaylist(trimmed) }.getOrDefault(false)
+            _toast.value = if (ok) "歌单「$trimmed」已创建" else "创建歌单失败"
+            if (ok) accountRepo.refresh(force = true)
+        }
+    }
+
+
     internal val _home = MutableStateFlow(Home())
     val home: StateFlow<Home> = _home.asStateFlow()
 
@@ -360,6 +473,81 @@ class NeteaseMusicViewModel @Inject constructor(
             )
             likes.adopt(songs.map { it.id }.toSet())
             if (songs.isEmpty()) _toast.value = "还没有红心歌曲，或未登录"
+        }
+    }
+
+    // ── 歌手详情（音乐 / 专辑 / 更多艺人）──────────────────────────
+
+    data class ArtistDetailState(
+        val artist: NeteaseArtist? = null,
+        val songs: List<OnlineSong> = emptyList(),
+        val albums: List<com.catclaw.music.kt.data.netease.NeteaseAlbum> = emptyList(),
+        val similar: List<NeteaseArtist> = emptyList(),
+        val bio: String? = null,
+        val fansCount: Long = 0L,
+        val loading: Boolean = false,
+        val tab: Int = 0,
+    )
+
+    internal val _artistDetail = MutableStateFlow<ArtistDetailState?>(null)
+    val artistDetail: StateFlow<ArtistDetailState?> = _artistDetail.asStateFlow()
+
+    fun openArtist(artist: NeteaseArtist) {
+        viewModelScope.launch {
+            _artistDetail.value = ArtistDetailState(artist = artist, loading = true)
+            val songs = runCatching { api.artistTopSongs(artist.id) }.getOrDefault(emptyList())
+            val albums = runCatching { api.artistAlbums(artist.id, 30) }.getOrDefault(emptyList())
+            val bio = runCatching { api.artistBio(artist.id) }.getOrNull()
+            val similar = runCatching { api.similarArtists(artist.id) }
+                .getOrDefault(emptyList())
+                .filter { it.id != artist.id }
+                .ifEmpty {
+                    runCatching { api.topArtists(30) }.getOrDefault(emptyList())
+                        .filter { it.id != artist.id }
+                        .take(10)
+                }
+            _artistDetail.value = ArtistDetailState(
+                artist = artist,
+                songs = songs,
+                albums = albums,
+                similar = similar,
+                bio = bio?.briefDesc ?: bio?.introText,
+                fansCount = bio?.fansCount ?: 0L,
+                loading = false,
+            )
+        }
+    }
+
+    fun closeArtist() { _artistDetail.value = null }
+
+    fun setArtistTab(tab: Int) {
+        _artistDetail.value = _artistDetail.value?.copy(tab = tab)
+    }
+
+    fun playArtistTop(index: Int) {
+        val songs = _artistDetail.value?.songs.orEmpty()
+        if (songs.isNotEmpty()) playFrom(songs, index)
+    }
+
+    fun playArtistAll(shuffled: Boolean) {
+        val songs = _artistDetail.value?.songs.orEmpty()
+        if (songs.isEmpty()) return
+        playFrom(if (shuffled) songs.shuffled() else songs, 0)
+    }
+
+    /** 专辑卡点开：复用歌单详情页（虚拟歌单 + albumSongs），不另写一套列表 */
+    fun openAlbum(album: com.catclaw.music.kt.data.netease.NeteaseAlbum) {
+        viewModelScope.launch {
+            val virtual = OnlinePlaylist(
+                id = album.id,
+                name = album.name,
+                coverUrl = album.picUrl,
+                description = album.artistName,
+                songCount = album.songCount,
+            )
+            _detail.value = Detail(playlist = virtual, loading = true)
+            val songs = runCatching { api.albumSongs(album.id) }.getOrDefault(emptyList())
+            _detail.value = Detail(playlist = virtual, songs = songs, loading = false)
         }
     }
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Box
@@ -234,11 +235,13 @@ internal fun IconButton40(
     description: String,
     tint: Color,
     onClick: () -> Unit,
+    /** 私人漫游下长按打开漫游模式面板（单击仍是切播放模式） */
+    onLongClick: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier
             .size(44.dp)
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(imageVector = icon, contentDescription = description, tint = tint, modifier = Modifier.size(22.dp))
@@ -460,6 +463,8 @@ internal fun LandscapeNowPlaying(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onCycleMode: () -> Unit,
+    /** 私人漫游时长按模式按钮打开漫游模式面板；非 FM 传 null。 */
+    onOpenFmPicker: (() -> Unit)? = null,
     onSeek: (Long) -> Unit,
     onToggleFavorite: () -> Unit,
     onOpenQueue: () -> Unit,
@@ -658,6 +663,7 @@ internal fun LandscapeNowPlaying(
                     description = stringResource(R.string.mode_change) + "：" + stringResource(modeLabelRes(mode, isFmMode)),
                     palette = palette,
                     onClick = onCycleMode,
+                    onLongClick = onOpenFmPicker,
                 )
                 LandscapeIconButton(PlayerIcons.More, stringResource(R.string.playing_more), palette, onMore)
             }
@@ -672,6 +678,7 @@ internal fun LandscapeIconButton(
     description: String,
     palette: com.catclaw.music.kt.core.theme.CatClawPalette,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Icon(
         imageVector = icon,
@@ -680,7 +687,7 @@ internal fun LandscapeIconButton(
         modifier = Modifier
             .size(44.dp)
             .clip(CircleShape)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(10.dp),
     )
 }

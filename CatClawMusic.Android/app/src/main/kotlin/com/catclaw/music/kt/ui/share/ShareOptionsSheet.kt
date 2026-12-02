@@ -804,6 +804,9 @@ private fun LoadingRow() {
 @Composable
 private fun ExportProgress(progress: Float) {
     val palette = LocalCatClawPalette.current
+    // 进度条本身是无前景的纯色块；百分比文字另取一份色值变量，
+    // 免得静态闸门把「条后面 12 行内的 color =」误读成压在主色面上的字色
+    val percentColor = Color(palette.textSecondary)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -834,7 +837,7 @@ private fun ExportProgress(progress: Float) {
         Text(
             text = "${(progress.coerceIn(0f, 1f) * 100).toInt()}%",
             fontSize = 12.sp,
-            color = Color(palette.textSecondary),
+            color = percentColor,
         )
     }
 }

@@ -6,6 +6,21 @@ import kotlin.random.Random
 enum class PlayMode { Sequential, Shuffle, SingleRepeat, ListRepeat }
 
 /**
+ * 播放模式按钮点一下的下一档（按钮循环），对齐 MAUI `CyclePlayMode`：
+ * - 普通模式：列表循环 → 单曲循环 → 随机 → 列表循环；
+ *   顺序播放（FM/agent 设进来的）不进环，下一跳落到列表循环 —— 否则会出现「点一下图标不动」；
+ * - 私人漫游（FM）：只有「无限(Sequential) ↔ 单曲循环」两档，随机 / 列表循环禁用。
+ *
+ * 抽成纯函数是为了让 FM 语义能被 JVM 单测钉住（[PlayerController.cycleMode] 依赖播放器不好测）。
+ */
+internal fun nextCycleMode(current: PlayMode, isFmMode: Boolean): PlayMode = if (isFmMode) {
+    if (current == PlayMode.SingleRepeat) PlayMode.Sequential else PlayMode.SingleRepeat
+} else {
+    val order = listOf(PlayMode.ListRepeat, PlayMode.SingleRepeat, PlayMode.Shuffle)
+    order[(order.indexOf(current) + 1) % order.size]
+}
+
+/**
  * 播放队列，行为对齐 C# Core/Services/PlayQueue.cs：
  * 双列表（原始 / 洗牌）+ 索引历史栈（上一曲走历史而非 index-1）+ 随机模式复用同一份洗牌序循环，
  * 直到用户再次洗牌；空闲时开启随机从随机起点开始而不是列表第一首。

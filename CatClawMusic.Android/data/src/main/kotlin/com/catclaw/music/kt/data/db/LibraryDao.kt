@@ -253,6 +253,10 @@ interface LibraryDao {
     @Query("SELECT * FROM CachedSongs ORDER BY CachedAt DESC")
     suspend fun cachedSongs(): List<CachedSongEntity>
 
+    /** 私有目录迁移到公共目录后同步记账路径。 */
+    @Query("UPDATE CachedSongs SET LocalPath = :newPath WHERE LocalPath = :oldPath")
+    suspend fun updateCachedPath(oldPath: String, newPath: String)
+
     @Query("SELECT SongId FROM CachedSongs")
     fun observeCachedSongIds(): Flow<List<Int>>
 

@@ -369,6 +369,10 @@ class PlayerController(
         } else {
             syncPlayerList(resumeAtMs = 0)
         }
+        // 只追加不会触发 READY，不在这里预取的话，新一批歌会带着 outer 占位地址
+        // 一直等到播到它才解析 —— 私人漫游每次换批恰好卡在边界（解析没完成就 prepare outer，
+        // 直接报 parsing 错）。这里趁当前曲还在播，把后面几首的直链先换好。
+        upgradeUpcoming()
         save()
     }
 
@@ -419,9 +423,8 @@ class PlayerController(
     fun playSongAt(index: Int) {
         val picked = queue.songs().getOrNull(index) ?: return
         val refresher = uriRefresher
-        val isNetease = picked.remoteId?.startsWith("netease:") == true &&
-            picked.filePath.startsWith("http", ignoreCase = true)
-        if (refresher == null || !isNetease) {
+        val isResolvable = isOnlineResolvable(picked)
+        if (refresher == null || !isResolvable) {
             startAt(index)
             return
         }
@@ -520,16 +523,10 @@ class PlayerController(
     /** 按钮循环对齐 MAUI：列表循环 → 单曲循环 → 随机 → 列表循环。
      *  顺序播放不进这个环——它和列表循环共用同一颗 repeat_all 图标，排进来会出现
      *  「点一下图标纹丝不动」的档位（真机反馈 2026-10-01）；MAUI 也只在 FM 电台模式下用顺序播放。
-     *  当前若是顺序播放（agent / FM 设进来的），下一跳落到列表循环。 */
+     *  当前若是顺序播放（agent / FM 设进来的），下一跳落到列表循环。
+     *  私人漫游：只有「无限(Sequential) ↔ 单曲循环」两档，规则在 [nextCycleMode]。 */
     fun cycleMode() {
-        if (queue.isFmMode) {
-            // 私人漫游：只有「无限(Sequential) ↔ 单曲循环」两档，随机 / 列表循环禁用
-            // （MAUI NowPlayingViewModel.CyclePlayMode 同规则）
-            setMode(if (queue.playMode == PlayMode.SingleRepeat) PlayMode.Sequential else PlayMode.SingleRepeat)
-        } else {
-            val order = listOf(PlayMode.ListRepeat, PlayMode.SingleRepeat, PlayMode.Shuffle)
-            setMode(order[(order.indexOf(queue.playMode) + 1) % order.size])
-        }
+        setMode(nextCycleMode(queue.playMode, queue.isFmMode))
     }
 
     override fun addToQueue(song: Song, nextUp: Boolean) {
@@ -685,6 +682,9 @@ class PlayerController(
                 if (better.isNullOrBlank()) {
                     // 取不到直链：退回队列里的原地址（总比没声音强）
                     player.seekTo(idx, resumeAtMs)
+                    // 上一首刚报错时播放器处于 IDLE：只改 playWhenReady 不会触发加载，
+                    // 这里必须显式 prepare，否则队列走到下一首却停住，用户再点播放才响
+                    if (player.playbackState == Player.STATE_IDLE) player.prepare()
                     player.playWhenReady = true
                     publish(song)
                     return@launch
@@ -694,6 +694,8 @@ class PlayerController(
                 markResolved(song.id)
                 player.replaceMediaItem(idx, buildMediaItem(upgraded))
                 player.seekTo(idx, 0)
+                // 同上：报错后的 IDLE 状态换 item 不会自己 prepare
+                if (player.playbackState == Player.STATE_IDLE) player.prepare()
                 player.playWhenReady = true
                 publish(upgraded)
             }
@@ -787,15 +789,21 @@ class PlayerController(
      */
     private val resolvedAt = java.util.concurrent.ConcurrentHashMap<Int, Long>()
 
-    /** 该曲的播放链接是否需要（重新）解析：outer 外链、或直链已超过安全时长 */
+    /** 该曲的播放链接是否需要（重新）解析：outer 外链、lx 占位、或直链已超过安全时长 */
     private fun needsResolve(song: Song): Boolean {
-        // 只处理网易云在线曲；WebDAV/SMB 等远程源的 URL 是稳定的，不能重取
-        if (song.remoteId?.startsWith("netease:") != true) return false
+        // 只处理在线可解析曲；WebDAV/SMB 等远程源的 URL 是稳定的，不能重取
+        if (!isOnlineResolvable(song)) return false
         val path = song.filePath
-        if (!path.startsWith("http", ignoreCase = true)) return false
-        if (path.contains("outer/url")) return true
+        if (!path.startsWith("http", ignoreCase = true)) return true
+        if (song.remoteId?.startsWith("netease:") == true && path.contains("outer/url")) return true
         val at = resolvedAt[song.id] ?: return true
         return System.currentTimeMillis() - at > URL_TTL_MS
+    }
+
+    /** 网易云与 LX 的直链都会过期，需要走 [uriUpgrader]/[uriRefresher] 重新解析。 */
+    private fun isOnlineResolvable(song: Song): Boolean {
+        val remoteId = song.remoteId ?: return false
+        return remoteId.startsWith("netease:") || remoteId.startsWith("lx:")
     }
 
     private fun markResolved(songId: Int) {
@@ -1204,8 +1212,8 @@ class PlayerController(
             // 用户看到的就是「切歌不播」）。每首只修一次，防止和 next() 形成循环。
             val song = queue.currentSong
             val canRefresh = uriRefresher != null || uriUpgrader != null
-            val isNetease = song?.remoteId?.startsWith("netease:") == true
-            if (song != null && isNetease && canRefresh && repairedSongId != song.id && isSourceError(error)) {
+            val isResolvable = song != null && isOnlineResolvable(song)
+            if (song != null && isResolvable && canRefresh && repairedSongId != song.id && isSourceError(error)) {
                 repairedSongId = song.id
                 AppLog.w(TAG, "onPlayerError ${error.errorCodeName} → 强制刷新直链 song=${song.title}")
                 scope.launch {
@@ -1249,6 +1257,9 @@ class PlayerController(
         if (queue.currentSong?.id != song.id) {
             queue.selectSong(song.id)
             preBufferedForId = -1
+            // 卡缓冲重试次数是"每首"的预算，不随切歌归零的话前 3 次用完后
+            // 后面所有歌都不再兜底
+            stallRetryCount = 0
             publish(song)
             save()
         }

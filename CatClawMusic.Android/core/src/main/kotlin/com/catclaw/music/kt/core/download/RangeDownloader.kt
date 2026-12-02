@@ -24,30 +24,46 @@ fun interface DownloadTransport {
 
 /** Range 续传的真机实现。GET 是标准方法，HttpURLConnection 够用（不像 PROPFIND 那样被拒） */
 object UrlRangeTransport : DownloadTransport {
+    private const val MAX_REDIRECTS = 5
+
     override fun open(url: String, rangeFrom: Long): DownloadStream {
         val (cleanUrl, authorization) = UrlCredentials.split(url)
-        val conn = (URL(cleanUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-            requestMethod = "GET"
-            if (rangeFrom > 0) setRequestProperty("Range", "bytes=$rangeFrom-")
-            authorization?.let { setRequestProperty("Authorization", it) }
+        var current = cleanUrl
+        var redirects = 0
+        while (true) {
+            val conn = (URL(current).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                instanceFollowRedirects = false
+                requestMethod = "GET"
+                if (rangeFrom > 0) setRequestProperty("Range", "bytes=$rangeFrom-")
+                authorization?.let { setRequestProperty("Authorization", it) }
+            }
+            val status = conn.responseCode
+            // HttpURLConnection 默认不跨协议跟随 301/302（http→https 常见于音源脚本 API），
+            // 手动跟；相对 Location 用当前 URL 解析。
+            if (status in 300..399 && redirects < MAX_REDIRECTS) {
+                val location = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (location.isNullOrBlank()) return DownloadStream(status, -1L, java.io.ByteArrayInputStream(ByteArray(0)))
+                current = URL(URL(current), location).toString()
+                redirects++
+                continue
+            }
+            if (status !in 200..299) {
+                // 非 2xx 不去碰 inputStream（JDK 对 4xx 直接抛 FileNotFoundException），
+                // 让调用方按状态码给出明确错误
+                return DownloadStream(status, -1L, java.io.ByteArrayInputStream(ByteArray(0)))
+            }
+            val total = if (status == 206) {
+                // Content-Range: bytes 100-299/300 → 取 '/' 后面的全长
+                conn.getHeaderField("Content-Range")?.substringAfterLast('/', "")?.toLongOrNull()
+                    ?: conn.contentLengthLong.coerceAtLeast(rangeFrom)
+            } else {
+                conn.contentLengthLong
+            }
+            return DownloadStream(status, total, conn.inputStream)
         }
-        val status = conn.responseCode
-        if (status !in 200..299) {
-            // 非 2xx 不去碰 inputStream（JDK 对 4xx 直接抛 FileNotFoundException），
-            // 让调用方按状态码给出明确错误
-            return DownloadStream(status, -1L, java.io.ByteArrayInputStream(ByteArray(0)))
-        }
-        val total = if (status == 206) {
-            // Content-Range: bytes 100-299/300 → 取 '/' 后面的全长
-            conn.getHeaderField("Content-Range")?.substringAfterLast('/', "")?.toLongOrNull()
-                ?: conn.contentLengthLong.coerceAtLeast(rangeFrom)
-        } else {
-            conn.contentLengthLong
-        }
-        return DownloadStream(status, total, conn.inputStream)
     }
 }
 

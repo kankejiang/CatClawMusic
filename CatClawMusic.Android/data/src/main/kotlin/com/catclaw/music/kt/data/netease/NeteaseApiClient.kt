@@ -32,6 +32,7 @@ class NeteaseApiClient @Inject constructor(
     private val eapi: NeteaseEapiChannel,
     private val session: NeteaseSession,
     private val playlistClient: NeteasePlaylistClient,
+    private val weapi: NeteaseWeapi,
 ) {
 
     // ── 搜索 ───────────────────────────────────────────────────
@@ -202,6 +203,55 @@ class NeteaseApiClient @Inject constructor(
         return songs.mapNotNull { parseSong(it as? JsonObject) }
     }
 
+    /** 歌手百科：简介 / 粉丝数（api-enhanced 的 artist_desc / artist_follow_count，weapi 通道） */
+    data class ArtistBio(
+        val briefDesc: String?,
+        val introText: String?,
+        val fansCount: Long,
+    )
+
+    suspend fun artistBio(artistId: String): ArtistBio? {
+        if (artistId.isBlank()) return null
+        val cookie = session.cookie
+        val introBody = runCatching {
+            weapi.call("/api/artist/introduction", mapOf("id" to artistId), cookie).body
+        }.getOrNull()
+        val brief = introBody?.get("briefDesc")?.jsonPrimitive?.contentOrNull
+        val blocks = (introBody?.get("introduction") as? JsonArray)?.mapNotNull { element ->
+            (element as? JsonObject)?.get("txt")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        }.orEmpty()
+        val countBody = runCatching {
+            weapi.call("/api/artist/follow/count/get", mapOf("id" to artistId), cookie).body
+        }.getOrNull()
+        val fans = countBody?.get("fansCount")?.jsonPrimitive?.longOrNull
+            ?: countBody?.get("followCount")?.jsonPrimitive?.longOrNull
+            ?: 0L
+        return ArtistBio(
+            briefDesc = brief?.takeIf { it.isNotBlank() },
+            introText = blocks.joinToString("\n\n").takeIf { it.isNotBlank() },
+            fansCount = fans,
+        )
+    }
+
+    /** 相似歌手（api-enhanced 的 simi_artist：/api/discovery/simiArtist） */
+    suspend fun similarArtists(artistId: String): List<NeteaseArtist> {
+        val body = runCatching {
+            weapi.call("/api/discovery/simiArtist", mapOf("artistid" to artistId), session.cookie).body
+        }.getOrNull() ?: return emptyList()
+        val list = body["artists"] as? JsonArray ?: return emptyList()
+        return list.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val id = obj["id"]?.jsonPrimitive?.longOrNull?.toString() ?: return@mapNotNull null
+            NeteaseArtist(
+                id = id,
+                name = obj["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                picUrl = cover(toHttps(obj["picUrl"]?.jsonPrimitive?.contentOrNull), 300),
+                songCount = obj["musicSize"]?.jsonPrimitive?.intOrNull ?: 0,
+                albumCount = obj["albumSize"]?.jsonPrimitive?.intOrNull ?: 0,
+            )
+        }
+    }
+
     suspend fun artistAlbums(artistId: String, limit: Int = 50): List<NeteaseAlbum> {
         val root = getJson("$ARTIST_ALBUM_API/$artistId?limit=$limit&offset=0") ?: return emptyList()
         val list = (root["hotAlbums"] as? JsonArray) ?: return emptyList()
@@ -263,25 +313,80 @@ class NeteaseApiClient @Inject constructor(
         session.clear()
     }
 
+    /** 创建歌单（api-enhanced 的 playlist_create：/api/playlist/create，weapi 通道） */
+    suspend fun createPlaylist(name: String): Boolean {
+        if (name.isBlank() || !session.isLoggedIn) return false
+        val body = runCatching {
+            weapi.call("/api/playlist/create", mapOf("name" to name), session.cookie).body
+        }.getOrNull() ?: return false
+        return body["code"]?.jsonPrimitive?.intOrNull == 200
+    }
+
+    /** 账号资料（对齐 api-enhanced 的 /api/v1/user/detail/{uid}：等级/累计听歌/关注/粉丝/主页背景） */
+    data class UserProfile(
+        val userId: String,
+        val nickname: String,
+        val avatarUrl: String?,
+        val backgroundUrl: String?,
+        val signature: String?,
+        val vipType: Int,
+        val level: Int,
+        val listenSongs: Int,
+        val follows: Int,
+        val followeds: Int,
+    )
+
+    suspend fun userProfile(): UserProfile? {
+        if (!session.isLoggedIn) return null
+        val uid = session.userId ?: account()?.userId ?: return null
+        val root = getJson("$USER_DETAIL_API/$uid?all=true") ?: return null
+        val profile = root["profile"] as? JsonObject ?: return null
+        return UserProfile(
+            userId = profile["userId"]?.jsonPrimitive?.longOrNull?.toString() ?: uid,
+            nickname = profile["nickname"]?.jsonPrimitive?.contentOrNull ?: session.nickname.orEmpty(),
+            avatarUrl = toHttps(profile["avatarUrl"]?.jsonPrimitive?.contentOrNull),
+            backgroundUrl = toHttps(profile["backgroundUrl"]?.jsonPrimitive?.contentOrNull),
+            signature = profile["signature"]?.jsonPrimitive?.contentOrNull,
+            vipType = profile["vipType"]?.jsonPrimitive?.intOrNull ?: 0,
+            level = root["level"]?.jsonPrimitive?.intOrNull ?: 0,
+            listenSongs = root["listenSongs"]?.jsonPrimitive?.intOrNull ?: 0,
+            follows = profile["follows"]?.jsonPrimitive?.intOrNull ?: 0,
+            followeds = profile["followeds"]?.jsonPrimitive?.intOrNull ?: 0,
+        )
+    }
+
+    /**
+     * 听歌排行（api-enhanced 的 /api/v1/play/record）：
+     * [type] 1 = 最近一周，0 = 所有时间。返回歌曲 + 播放次数。
+     */
+    suspend fun userRecord(type: Int = 1): List<Pair<OnlineSong, Int>> {
+        val uid = session.userId?.toLongOrNull() ?: return emptyList()
+        val form = mapOf("uid" to uid.toString(), "type" to type.toString())
+        val root = postForm("$USER_RECORD_API", form) ?: return emptyList()
+        val key = if (type == 1) "weekData" else "allData"
+        val list = (root[key] as? JsonArray) ?: return emptyList()
+        return list.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val song = parseSong(obj["song"] as? JsonObject) ?: return@mapNotNull null
+            val count = obj["playCount"]?.jsonPrimitive?.intOrNull ?: 0
+            song to count
+        }
+    }
+
     /** 我的歌单（含「我喜欢的音乐」与收藏；需登录） */
     suspend fun userPlaylists(): List<OnlinePlaylist> {
         val uid = session.userId?.toLongOrNull() ?: account()?.userId?.toLongOrNull() ?: return emptyList()
         val root = getJson("$USER_PLAYLIST_API?uid=$uid&offset=0&limit=200") ?: return emptyList()
         val list = (root["playlist"] as? JsonArray) ?: return emptyList()
+        // 接口返回的第 0 个固定是「我喜欢的音乐」，它由红心入口单独展示，这里只返回真正的用户歌单
         return list.mapIndexedNotNull { index, element ->
+            if (index == 0) return@mapIndexedNotNull null
             val obj = element as? JsonObject ?: return@mapIndexedNotNull null
             val item = parsePlaylist(obj) ?: return@mapIndexedNotNull null
             val subscribed = obj["subscribed"]?.toString() == "true"
-            item.copy(
-                description = when {
-                    index == 0 -> "我喜欢的音乐"
-                    subscribed -> "收藏的歌单"
-                    else -> "创建的歌单"
-                },
-            )
+            item.copy(description = if (subscribed) "收藏的歌单" else "创建的歌单")
         }
     }
-
     /** 「我喜欢的音乐」歌曲（需登录；走 eapi 全量歌单接口，超 1000 首也能拿全） */
     suspend fun likedSongs(): List<OnlineSong> {
         // 走带缓存的 likedPlaylistId()：红心刷新与页面打开共用一次 id 查询，
@@ -457,6 +562,23 @@ class NeteaseApiClient @Inject constructor(
         )
     }
 
+    /**
+     * 只走官方 `/api/song/lyric`（不经过 eapi）：给「匹配歌词」落 .lrc 用。
+     * eapi 通道对部分歌曲只返回纯音乐标记或加密/逐字格式，写进 .lrc 会是坏文件。
+     */
+    suspend fun officialLyrics(songId: String): NeteaseLyrics? {
+        val root = getJson("$LYRIC_API?id=$songId&lv=-1&tv=-1&rv=-1") ?: return null
+        val lrc = (root["lrc"] as? JsonObject)?.get("lyric")?.jsonPrimitive?.contentOrNull
+        if (lrc.isNullOrBlank()) return null
+        return NeteaseLyrics(
+            lrc = lrc,
+            translation = (root["tlyric"] as? JsonObject)?.get("lyric")?.jsonPrimitive?.contentOrNull
+                ?.takeIf { it.isNotBlank() },
+            roma = (root["romalrc"] as? JsonObject)?.get("lyric")?.jsonPrimitive?.contentOrNull
+                ?.takeIf { it.isNotBlank() },
+        )
+    }
+
     /** 播放直链：eapi 优先（登录可到无损），失败退免登录外链 */
     suspend fun playUrl(songId: String, quality: NeteasePlaylistClient.Quality = NeteasePlaylistClient.Quality.Exhigh): String? {
         val id = songId.toLongOrNull() ?: return null
@@ -600,6 +722,7 @@ class NeteaseApiClient @Inject constructor(
         private const val ACCOUNT_API = "https://music.163.com/api/nuser/account/get"
         private const val USER_DETAIL_API = "https://music.163.com/api/v1/user/detail"
         private const val USER_PLAYLIST_API = "https://music.163.com/api/user/playlist"
+        private const val USER_RECORD_API = "https://music.163.com/api/v1/play/record"
         private const val LIKE_API = "https://music.163.com/api/playlist/manipulate/tracks"
         private const val RADIO_API = "https://music.163.com/api/v1/radio/get"
 

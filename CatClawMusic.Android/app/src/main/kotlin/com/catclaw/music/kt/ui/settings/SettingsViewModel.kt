@@ -138,6 +138,24 @@ class SettingsViewModel @Inject constructor(
 
     fun downloadDirectory(): String = downloader.directoryPath()
 
+    /** 「迁移旧下载」的结果提示；null 表示本次进入页面还没点过 */
+    private val _migrateNotice = MutableStateFlow<String?>(null)
+    val migrateNotice: StateFlow<String?> = _migrateNotice.asStateFlow()
+
+    /** 把旧版私有目录里的下载搬到公共目录（迁移期间不阻塞 UI），完成后刷新占用并给出结果 */
+    fun migrateLegacyDownloads() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val (moved, failed) = downloader.migrateLegacyDownloads()
+            val notice = if (moved == 0 && failed == 0) {
+                context.getString(com.catclaw.music.kt.R.string.migrate_downloads_none)
+            } else {
+                context.getString(com.catclaw.music.kt.R.string.migrate_downloads_done, moved, failed)
+            }
+            withContext(Dispatchers.Main) { _migrateNotice.value = notice }
+            _cacheUsage.value = cacheDirBytes() + downloader.directorySizeBytes()
+        }
+    }
+
     val startupIndex: StateFlow<Int> = appearance.startupIndex
     val monetEnabled: StateFlow<Boolean> = appearance.monetEnabled
     val frostedBgEnabled: StateFlow<Boolean> = appearance.frostedBgEnabled

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  仪器化测试 APK 的明文网络策略：
+
+  LX 内置源的酷我搜索/歌词仍走 http://（如 http://search.kuwo.cn/r.s），
+  正式 :app 通过 res/xml/network_security_config.xml 的
+  <base-config cleartextTrafficPermitted="true"> 放行明文；
+  但 library 的 androidTest APK 不会合并 :app 的这份配置，
+  Android 9+ 默认禁止 cleartext，会让 LxEngineSmokeTest 的 kw 搜索静默返回空结果
+  （OkHttp 抛 CLEARTEXT communication not permitted，被 lx-core 当成网络失败吞掉）。
+
+  这里只给测试 APK 放行明文，不影响发布包策略。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true" />
+</manifest>

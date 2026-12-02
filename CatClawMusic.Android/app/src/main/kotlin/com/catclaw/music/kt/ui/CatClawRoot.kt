@@ -139,6 +139,9 @@ private const val ROUTE_TABS = "tabs"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_REMOTE = "remote"
 private const val ROUTE_NETEASE = "netease"
+private const val ROUTE_LX = "lx"
+private const val ROUTE_LX_SCRIPTS = "lx/scripts"
+private const val ROUTE_LX_SETTINGS = "lx/settings"
 
 /**
  * TabBar 的一格 —— 对应 MAUI 的 `TabItem{i}`：选中态是 accent 色 α .28 的圆角 12 胶囊（`TabBg{i}` margin 4/3），
@@ -230,6 +233,7 @@ fun CatClawRoot() {
                 },
                 onOpenRemote = { rootNavController.navigate(ROUTE_REMOTE) },
                 onOpenNeteaseMusic = { rootNavController.navigate(ROUTE_NETEASE) },
+                onOpenLxMusic = { rootNavController.navigate(ROUTE_LX) },
                 onOpenNeteasePlaylist = { playlist ->
                     pendingNeteasePlaylist = playlist
                     neteaseDeepLink = true
@@ -270,6 +274,25 @@ fun CatClawRoot() {
                 )
             }
         }
+        composable(ROUTE_LX) {
+            ThemedSurface {
+                com.catclaw.music.kt.ui.lx.LxMusicScreen(
+                    onBack = { rootNavController.popBackStack() },
+                    onOpenScripts = { rootNavController.navigate(ROUTE_LX_SCRIPTS) },
+                    onOpenSettings = { rootNavController.navigate(ROUTE_LX_SETTINGS) },
+                )
+            }
+        }
+        composable(ROUTE_LX_SCRIPTS) {
+            ThemedSurface {
+                com.catclaw.music.kt.ui.lx.LxScriptsScreen(onBack = { rootNavController.popBackStack() })
+            }
+        }
+        composable(ROUTE_LX_SETTINGS) {
+            ThemedSurface {
+                com.catclaw.music.kt.ui.lx.LxSettingsScreen(onBack = { rootNavController.popBackStack() })
+            }
+        }
     }
 }
 
@@ -308,6 +331,8 @@ private fun TabsHost(
     onOpenRemote: () -> Unit,
     // 网易云在线音乐：整页路由，资料库里那一行点进来
     onOpenNeteaseMusic: () -> Unit,
+    // LX 音乐：整页路由（lx 内置源搜索/榜单/歌单）
+    onOpenLxMusic: () -> Unit,
     // 歌单 tab 的「网易云歌单」货架：点某个歌单后直接打开它的详情
     onOpenNeteasePlaylist: (OnlinePlaylist) -> Unit,
     onOpenDownloads: () -> Unit,
@@ -561,6 +586,7 @@ private fun TabsHost(
                                     onOpenRemote = onOpenRemote,
                                     onOpenDownloads = onOpenDownloads,
                                     onOpenNeteaseMusic = onOpenNeteaseMusic,
+                                    onOpenLxMusic = onOpenLxMusic,
                                     initialKind = pendingLibraryKind,
                                     onInitialKindConsumed = { pendingLibraryKind = null },
                                     onSubPageOpenChange = { librarySubPageOpen = it },

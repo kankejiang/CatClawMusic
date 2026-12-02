@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 
 /**
  * 自研文件夹管理器配套的扫描器：**真实文件路径**遍历（不再走 SAF 树 URI）。
@@ -49,6 +50,13 @@ class FileMusicScanner @Inject constructor() {
         files.chunked(chunkSize).map { chunk ->
             async(Dispatchers.IO) { chunk.map { toTrack(it) } }
         }.awaitAll().flatten()
+    }
+
+    /** 单文件扫描：下载完成后「加入音乐库」按路径直接入库，不整目录重扫 */
+    suspend fun scanFile(path: String): ScanTrack? = withContext(Dispatchers.IO) {
+        val file = File(path)
+        if (!file.isFile || !MediaScanRules.isAudioFile(file.name)) return@withContext null
+        runCatching { toTrack(file) }.getOrNull()
     }
 
     private fun toTrack(file: File): ScanTrack {

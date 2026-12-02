@@ -7,10 +7,13 @@ import com.catclaw.music.kt.data.netease.NeteaseApiClient
 import com.catclaw.music.kt.data.netease.OnlinePlaylist
 import com.catclaw.music.kt.data.repository.netease.NeteaseAccountRepository
 import com.catclaw.music.kt.data.repository.playlist.PlaylistRepository
+import com.catclaw.music.kt.lxmusic.store.LxPlaylistLinkStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -25,7 +28,26 @@ import kotlinx.coroutines.launch
 class PlaylistViewModel @Inject constructor(
     private val repo: PlaylistRepository,
     private val accountRepo: NeteaseAccountRepository,
+    private val lxLinks: LxPlaylistLinkStore,
 ) : ViewModel() {
+
+    /**
+     * LX 导入过的本地歌单 id。歌单表本身不能加列（要与 MAUI 线上库逐列一致），
+     * 来源标记存在 lx.db 的 `lx_playlist_link` 里，这里只把它翻成一份 id 集合给列表打角标。
+     */
+    private val _lxPlaylistIds = MutableStateFlow<Set<Int>>(emptySet())
+    val lxPlaylistIds: StateFlow<Set<Int>> = _lxPlaylistIds.asStateFlow()
+
+    init {
+        refreshLxLinks()
+    }
+
+    /** 导入发生在 LX 页，回到歌单页（ON_START）时再拉一次，新导入的歌单立即带角标 */
+    fun refreshLxLinks() {
+        viewModelScope.launch {
+            _lxPlaylistIds.value = lxLinks.all().map { it.localPlaylistId }.toSet()
+        }
+    }
 
     /**
      * 网易云账号里的歌单（含「我喜欢的音乐」）：唯一源在 NeteaseAccountRepository，
@@ -74,7 +96,12 @@ class PlaylistViewModel @Inject constructor(
 
     /** 内置歌单（收藏 / 最近播放）删不掉：DAO 的 DELETE 带 IsSystem = 0 */
     fun delete(id: Int) {
-        viewModelScope.launch { repo.delete(id) }
+        viewModelScope.launch {
+            repo.delete(id)
+            // 歌单没了，来源标记也一起清掉，免得留下悬空的 lx_playlist_link 行
+            lxLinks.delete(id)
+            refreshLxLinks()
+        }
     }
 
     /**

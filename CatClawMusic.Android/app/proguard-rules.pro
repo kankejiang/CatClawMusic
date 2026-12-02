@@ -41,6 +41,21 @@
 -keep interface com.catclaw.music.kt.lyrico.plugin.LyricoHostApi { *; }
 -keep class * implements com.catclaw.music.kt.lyrico.plugin.LyricoHostApi { *; }
 
+# LX 音乐宿主桥（seven332 quickjs 版）：接口方法按名字反射调用，
+# 单实现接口被 R8 合并成 class 后同样会丢方法名：
+#  - __lxHost   : 内置源的 HTTP/MD5/AES/base64 宿主能力
+#  - __lxNative : 用户音源脚本的事件通道（request/response/定时器）
+-keep interface com.catclaw.music.kt.lxmusic.runtime.LxHostApi { *; }
+-keep class * implements com.catclaw.music.kt.lxmusic.runtime.LxHostApi { *; }
+-keep interface com.catclaw.music.kt.lxmusic.scripts.LxNativeBridge { *; }
+-keep class * implements com.catclaw.music.kt.lxmusic.scripts.LxNativeBridge { *; }
+
 # QuickJS 自身：JNI 按类名/方法名反射调用，混淆后必崩
 -keep class app.cash.quickjs.** { *; }
 -dontwarn app.cash.quickjs.**
+
+# LX 用的 seven332 打包（executePendingJob 泵用户脚本微任务），同样是 JNI + 反射
+-keep class com.hippo.quickjs.android.** { *; }
+-dontwarn com.hippo.quickjs.android.**
+-keep interface com.hippo.quickjs.android.JSFunctionCallback { *; }
+-keep class * implements com.hippo.quickjs.android.JSFunctionCallback { *; }

@@ -67,14 +67,31 @@ object ThirdPartyNotices {
             version = "0.9.2",
             license = "Apache-2.0",
             url = "https://github.com/cashapp/quickjs-java",
-            usage = "QuickJS 的 Android 绑定与原生库",
+            usage = "Lyrico 歌词源插件用的 QuickJS Android 绑定与原生库",
+        ),
+        ThirdPartyComponent(
+            name = "seven332 quickjs-android",
+            version = "20a00380ed",
+            license = "Apache-2.0",
+            url = "https://github.com/seven332/quickjs-android",
+            usage = "LX 用户音源脚本运行时（暴露 executePendingJob，用于推进 async/await 微任务）",
+        ),
+        ThirdPartyComponent(
+            name = "lx-music-mobile",
+            version = "1.9.4",
+            license = "Apache-2.0",
+            url = "https://github.com/lyswhut/lx-music-mobile",
+            usage = "内置音源搜索/榜单/歌单/歌词/封面与用户音源脚本协议（打包为 lx-core.js）",
+            modified = true,
         ),
     )
 
     /** 本项目对移植代码的改动说明（Apache-2.0 §4(b) 要求） */
     const val MODIFICATION_NOTE: String =
         "Lyrico 代码已按本项目适配：NDK/CMake 版本、ABI 范围、移除 Parcelable、" +
-            "构建脚本去掉二次裁剪、业务层改为 Hilt 注入与独立数据表。"
+            "构建脚本去掉二次裁剪、业务层改为 Hilt 注入与独立数据表。" +
+            "lx-music-mobile 的 JS 源实现经 esbuild 打包为 lx-core.js（request/定时器/MD5/加密等宿主能力替换为同步实现），" +
+            "用户脚本 preload 仅改写原生函数入口以适配 seven332 quickjs-android；不做任何内置音源脚本分发。"
 
     const val NOTICE_LOCATION: String =
         "完整许可文本随安装包内的 lyrico-audiotag/NOTICE.md 提供。"

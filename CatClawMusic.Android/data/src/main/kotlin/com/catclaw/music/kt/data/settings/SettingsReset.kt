@@ -41,6 +41,7 @@ class SettingsReset @Inject constructor(
             "equalizer",
             "catclaw_state",
             "catclaw_music_sources",
+            "catclaw_download_tasks",
             "app_locale",
             // 网易云 eapi 的桌面客户端设备指纹。它不是"用户设置"，但重置后重新生成即可，
             // 功能不受影响（账号态在天关网那边，本端还没有登录态）。
@@ -52,6 +53,7 @@ class SettingsReset @Inject constructor(
             // 网易云游客令牌（MUSIC_A）的设备指纹。重置后重新注册即可，功能不受影响。
             "netease_anon",
             "netease_fm",
-        )
+        "unified_search",
+    )
     }
 }

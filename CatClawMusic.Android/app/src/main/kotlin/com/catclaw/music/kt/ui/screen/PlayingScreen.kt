@@ -300,7 +300,8 @@ fun PlayingScreen(
                 onToggle = { viewModel.toggle() },
                 onNext = { viewModel.next() },
                 onPrevious = { viewModel.previous() },
-                onCycleMode = { if (state.isFmMode) fmPickerOpen = true else viewModel.cycleMode() },
+                onCycleMode = { viewModel.cycleMode() },
+                onOpenFmPicker = if (state.isFmMode) ({ fmPickerOpen = true }) else null,
                 onSeek = { viewModel.seekTo(it) },
                 onToggleFavorite = { toggleFavoriteOf(state.currentSong?.remoteId, state.currentSong?.id) },
                 onOpenQueue = onOpenQueue,
@@ -472,7 +473,10 @@ fun PlayingScreen(
                     icon = modeIcon(state.mode, state.isFmMode),
                     description = stringResource(R.string.mode_change) + "：" + stringResource(modeLabelRes(state.mode, state.isFmMode)),
                     tint = Color(palette.textSecondary),
-                    onClick = { if (state.isFmMode) fmPickerOpen = true else viewModel.cycleMode() },
+                    // 私人漫游下这颗 ∞ 也是**切播放模式**（无限 ↔ 单曲循环），不是打开漫游模式面板；
+                    // 面板入口：歌名下方「私人漫游 · 当前模式 ⌄」，或长按这颗按钮（2026-12-01 用户反馈）。
+                    onClick = { viewModel.cycleMode() },
+                    onLongClick = if (state.isFmMode) ({ fmPickerOpen = true }) else null,
                 )
             }
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {

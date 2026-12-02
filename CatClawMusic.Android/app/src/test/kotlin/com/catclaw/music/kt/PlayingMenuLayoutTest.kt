@@ -34,28 +34,32 @@ class PlayingMenuLayoutTest {
     }
 
     /**
-     * 2026-11-22：播放页「更多」从**列表**改成了**图标网格**（[PlayingMoreSheet]）。
+     * 「更多」已改成复用歌曲长按菜单（`SongMenuFor`），播放页专属四项作为「播放设置」一节塞进去。
      *
-     * 这条断言随之改到网格文件上，检查的仍是同一件事：那四颗图标必须还在「更多」里。
+     * 这条断言检查的仍是同一件事：那四颗图标必须还在「更多」里。
      * 保留这条防护的理由没变 —— 它们放回进度条右上角不会报错，只是角上多四颗图标，
      * 而「开关状态看不出来」这个当初收进菜单的原因在代码里也看不出来。
      */
     @Test
     fun `四颗图标的入口都在更多面板里`() {
-        val sheet = source("app/src/main/kotlin/com/catclaw/music/kt/ui/screen/PlayingMoreSheet.kt")
         val playing = source("app/src/main/kotlin/com/catclaw/music/kt/ui/screen/PlayingScreen.kt")
-        // 面板被播放页真正调用（不是写完就闲置）
-        assertTrue("播放页没有调用 PlayingMoreSheet", playing.contains("PlayingMoreSheet("))
+        // 「更多」由共享菜单承载（不是写完就闲置的独立面板）
+        assertTrue("播放页没有打开共享菜单 SongMenuFor", playing.contains("SongMenuFor("))
         listOf(
             "R.string.sleep_timer_title" to "定时停止播放",
             "R.string.soundfx_title" to "音效",
             "R.string.PageTitleDesktopLyric" to "桌面歌词",
             "R.string.playing_rotate" to "横竖屏切换",
         ).forEach { (key, name) ->
-            assertTrue("更多面板里少了「$name」", playing.contains(key) || sheet.contains(key))
+            assertTrue("更多面板里少了「$name」", playing.contains(key))
         }
-        // 面板必须是图标网格，不能退回一列平铺
-        assertTrue("更多面板没有使用图标网格", sheet.contains("MenuTileGrid("))
+        // 四项必须收在「播放设置」一节里，而不是又铺回进度条角上
+        assertTrue(
+            "缺少「播放设置」分节",
+            playing.contains("R.string.song_menu_section_playback"),
+        )
+        // 开关类项要有状态值（菜单里没有「点亮」这种表达）
+        assertTrue("桌面歌词/横竖屏没带状态值", playing.contains("value = if (sleep.running)") || playing.contains("value = if ("))
     }
 
     @Test

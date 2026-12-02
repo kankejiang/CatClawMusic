@@ -48,10 +48,19 @@ class LyricsReader @Inject constructor(
 
                 // 在线曲没有本地文件可读：先问平台歌词源，拿到就顺手落库（下次离线可复用）
                 if (song.isRemote) {
-                    val fetched = runCatching { onlineLyrics.lyricsFor(song) }
+                    val streams = runCatching { onlineLyrics.lyricStreamsFor(song) }
                         .onFailure { AppLog.w(TAG, "online lyrics failed", it) }
                         .getOrNull()
-                    AppLog.d(TAG, "online fetched=${fetched?.length ?: -1}")
+                    AppLog.d(
+                        TAG,
+                        "online fetched lrc=${streams?.lrc?.length ?: -1} " +
+                            "t=${streams?.translation?.length ?: -1} r=${streams?.roma?.length ?: -1}",
+                    )
+                    if (streams != null && !streams.isEmpty) {
+                        parseStreams(song, streams)?.let { parsed -> return@withContext parsed }
+                    }
+                    // 三流解析失败时退回旧路径：只落原文 LRC
+                    val fetched = streams?.lrc?.takeIf { it.isNotBlank() }
                     if (!fetched.isNullOrBlank()) {
                         saveText(song.id, fetched)
                         (LrcParser.parse(fetched) ?: LyricsEncoding.parseContent(fetched))
@@ -167,6 +176,32 @@ class LyricsReader @Inject constructor(
                 LyricsEncoding.parseContent(LyricsEncoding.decode(file.readBytes()))
             }
         }.onFailure { AppLog.w(TAG, "歌词解析失败 $path", it) }.getOrNull()
+    }
+
+    /**
+     * 三流歌词：解析主 LRC，再把译文/罗马音按时间戳并回主行；
+     * 缓存只落「原文 + 同时间戳译文行」（离线仍有译文，罗马音仅本次会话可见）。
+     */
+    private suspend fun parseStreams(song: Song, streams: OnlineLyricsSource.LyricsStreams): Lyrics? {
+        val mainText = streams.lrc?.takeIf { it.isNotBlank() }
+            ?: streams.translation?.takeIf { it.isNotBlank() }
+            ?: return null
+        val lyrics = (LrcParser.parse(mainText) ?: LyricsEncoding.parseContent(mainText)) ?: return null
+        streams.translation?.takeIf { it.isNotBlank() }?.let { tlrc ->
+            LrcParser.parse(tlrc)?.lines?.let { lyrics.translationLines = it }
+        }
+        streams.roma?.takeIf { it.isNotBlank() }?.let { rlrc ->
+            LrcParser.parse(rlrc)?.lines?.let { lyrics.romaLines = it }
+        }
+        LrcParser.mergeExtendedStreams(lyrics)
+        runCatching {
+            val cached = buildString {
+                append(mainText)
+                streams.translation?.takeIf { it.isNotBlank() }?.let { append('\n').append(it) }
+            }
+            saveText(song.id, cached)
+        }
+        return lyrics
     }
 
     private companion object {

@@ -91,6 +91,8 @@ internal fun TopBar(
     onCycleQuality: () -> Unit,
     onOpenLogin: () -> Unit,
     onBack: () -> Unit,
+    /** Hub 版式里搜索是独立 tab，顶部不再重复放搜索框 */
+    showSearch: Boolean = true,
 ) {
     val palette = LocalCatClawPalette.current
     val primary = Color(palette.textPrimary)
@@ -161,13 +163,17 @@ internal fun TopBar(
                 fontWeight = FontWeight.Bold,
                 color = primary,
             )
-            GlassSearchField(
-                query = query,
-                onChange = onQueryChange,
-                placeholder = stringResource(R.string.netease_search_hint),
-                modifier = Modifier.weight(1f),
-                compact = true,
-            )
+            if (showSearch) {
+                GlassSearchField(
+                    query = query,
+                    onChange = onQueryChange,
+                    placeholder = stringResource(R.string.netease_search_hint),
+                    modifier = Modifier.weight(1f),
+                    compact = true,
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             qualitySlot()
             accountSlot()
         }
@@ -194,13 +200,15 @@ internal fun TopBar(
                 qualitySlot()
                 accountSlot()
             }
-            GlassSearchField(
-                query = query,
-                onChange = onQueryChange,
-                placeholder = stringResource(R.string.netease_search_hint),
-                modifier = Modifier.fillMaxWidth(),
-                compact = true,
-            )
+            if (showSearch) {
+                GlassSearchField(
+                    query = query,
+                    onChange = onQueryChange,
+                    placeholder = stringResource(R.string.netease_search_hint),
+                    modifier = Modifier.fillMaxWidth(),
+                    compact = true,
+                )
+            }
         }
     }
 }
@@ -352,7 +360,7 @@ internal fun RankGrid(toplists: List<OnlinePlaylist>, onOpenPlaylist: (OnlinePla
 
 /** 歌手：热门歌手三列圆形头像 */
 @Composable
-internal fun ArtistGrid(artists: List<NeteaseArtist>) {
+internal fun ArtistGrid(artists: List<NeteaseArtist>, onOpenArtist: (NeteaseArtist) -> Unit = {}) {
     val palette = LocalCatClawPalette.current
     val primary = Color(palette.textPrimary)
     val secondary = Color(palette.textSecondary)
@@ -365,7 +373,10 @@ internal fun ArtistGrid(artists: List<NeteaseArtist>) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 rows[rowIndex].forEach { artist ->
                     Column(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onOpenArtist(artist) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         CoverTile(
