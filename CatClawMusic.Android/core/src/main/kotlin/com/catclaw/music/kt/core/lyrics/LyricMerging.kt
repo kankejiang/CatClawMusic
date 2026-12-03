@@ -115,7 +115,20 @@ object LyricMerging {
                 continue
             }
 
-            if (main.translation.isNullOrEmpty()) {
+            val extras = group.filter {
+                it !== main && it.wordTimestamps.isNullOrEmpty() &&
+                    !isLyricsMetadataLine(it.text) && it.text.trim() != main.text.trim()
+            }
+            if (extras.size >= 2 && main.translation.isNullOrEmpty() && main.roma.isNullOrEmpty()) {
+                // 本地/下载的合并 LRC 常见「原文 + 罗马音 + 译文」三行同一时间戳：
+                // 只按两行配对会吞掉第三行，这里按书写系统把罗马音与译文分开
+                val romaCandidate = extras.firstOrNull { isRomanizedLine(it.text) }
+                val translationCandidate = extras.firstOrNull {
+                    it !== romaCandidate && isTranslationPair(main.text, it.text)
+                } ?: extras.firstOrNull { it !== romaCandidate }
+                if (romaCandidate != null) main.roma = romaCandidate.text
+                if (translationCandidate != null) main.translation = translationCandidate.text
+            } else if (main.translation.isNullOrEmpty()) {
                 for (g in group) {
                     if (g === main) continue
                     if (!g.wordTimestamps.isNullOrEmpty()) continue
@@ -142,4 +155,11 @@ object LyricMerging {
             lyrics.lines.any { it.alignment != 1 || it.secondaryText != null }
         mergeTranslationLines(lyrics)
     }
+}
+
+
+/** 纯拉丁字母行（罗马音 / 拼音）：用于本地合并 LRC 的三行分组。 */
+internal fun isRomanizedLine(text: String): Boolean {
+    val scripts = TextScripts.of(text)
+    return scripts.isNotEmpty() && scripts.all { it == "Latin" }
 }

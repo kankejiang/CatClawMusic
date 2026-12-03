@@ -153,9 +153,17 @@ class ListeningStatsRulesTest {
         assertTrue(r.bars.all { it.playsRatio == 0f && it.msRatio == 0f })
         assertEquals(0, r.streakCurrent)
         assertEquals(0, r.streakBest)
-        assertEquals("陪伴天数最少算 1 天", 1, ListeningStatsRules.companionDays(ListeningStatsRules.EPOCH))
-        assertEquals("纪元之前不该出现负数", 1, ListeningStatsRules.companionDays(LocalDate.of(2020, 1, 1)))
-        assertTrue(ListeningStatsRules.companionDays(today) > 700)
+        assertEquals("陪伴天数最少算 1 天", 1, ListeningStatsRules.companionDays(today, today))
+        assertEquals("起点晚于今天也不该出现负数", 1, ListeningStatsRules.companionDays(today.plusDays(3), today))
+        assertEquals("按首次使用日算", 30, ListeningStatsRules.companionDays(today.minusDays(30), today))
+        assertEquals(
+            "summarize 要把 firstDay 传进来",
+            9,
+            ListeningStatsRules.summarize(
+                emptyList(), emptyList(), 0, ListeningStatsRules.Range.WEEK, today,
+                firstDay = today.minusDays(9),
+            ).companionDays,
+        )
     }
 
     @Test

@@ -83,16 +83,9 @@ object LrcParser {
 
     /** 把译文流/罗马音流按时间戳并入主行（容差 300 ms） */
     fun mergeExtendedStreams(lyrics: Lyrics) {
-        lyrics.translationLines?.forEach { t ->
-            findLineAt(lyrics, t.startMs)?.takeIf { it.translation.isNullOrEmpty() }?.translation = t.text
-        }
-        lyrics.romaLines?.forEach { r ->
-            findLineAt(lyrics, r.startMs)?.takeIf { it.roma.isNullOrEmpty() }?.roma = r.text
-        }
+        LyricStreamMerger.merge(lyrics.lines, lyrics.translationLines, isTranslation = true)
+        LyricStreamMerger.merge(lyrics.lines, lyrics.romaLines, isTranslation = false)
     }
-
-    private fun findLineAt(lyrics: Lyrics, ts: Long): LyricLine? =
-        lyrics.lines.firstOrNull { kotlin.math.abs(it.startMs - ts) < MERGE_TOLERANCE_MS }
 
     /** 同时间戳组内配对：见 [LyricMerging.mergeTranslationLines] */
     internal fun mergeTranslationLines(lyrics: Lyrics) = LyricMerging.mergeTranslationLines(lyrics)

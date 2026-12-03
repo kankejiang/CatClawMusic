@@ -18,8 +18,6 @@ import kotlin.math.roundToInt
  */
 object ListeningStatsRules {
 
-    /** 项目的"第 0 天"。改了它，页面上的陪伴天数会当场跳一截，所以钉在这里 */
-    val EPOCH: LocalDate = LocalDate.of(2024, 1, 1)
 
     /** 时间范围。[days] = 0 表示不限 —— 与 DAO 那对"空串=不限"的范围参数同一个含义 */
     enum class Range(val days: Int) {
@@ -102,6 +100,8 @@ object ListeningStatsRules {
         range: Range,
         today: LocalDate,
         prevDays: List<Day> = emptyList(),
+        /** 第一次使用 App 的那天（来自 UsageCompanionStore）；默认今天 = 至少 1 天 */
+        firstDay: LocalDate = today,
     ): Result {
         val totalPlays = days.sumOf { it.plays }
         val totalMs = days.sumOf { it.ms }
@@ -114,7 +114,7 @@ object ListeningStatsRules {
             totalPlays = totalPlays,
             songsHeard = songsHeard,
             listeningDays = listeningDays,
-            companionDays = companionDays(today),
+            companionDays = companionDays(firstDay, today),
             totalMs = totalMs,
             // 日均的分母是"真的听过歌的天数"，不是范围天数：拿 30 当分母的话，
             // 同一份数据从"全部"切到"近 30 天"会把日均凭空砍掉一大截。
@@ -139,9 +139,12 @@ object ListeningStatsRules {
         )
     }
 
-    /** 陪伴了多少天。最少算 1 天：今天刚装上也该显示 1，而不是 0 */
-    fun companionDays(today: LocalDate): Int =
-        max(1, ChronoUnit.DAYS.between(EPOCH, today).toInt())
+    /**
+     * 陪伴了多少天 = 从第一次使用那天到今天跨过的日历天。最少 1 天（今天刚装上显示 1）。
+     * 以前写死 epoch=2024-01-01，2026 年装机的新用户会看到 1000+ 天，比项目存在时间还长。
+     */
+    fun companionDays(firstDay: LocalDate, today: LocalDate): Int =
+        max(1, ChronoUnit.DAYS.between(firstDay, today).toInt())
 
     /**
      * 趋势柱。7/30 是**逐日**并补齐缺失的日子（不补的话横轴会随数据稀疏而错位、

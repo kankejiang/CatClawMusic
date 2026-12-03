@@ -3,10 +3,6 @@ package com.catclaw.music.kt.lyrico.di
 import android.content.Context
 import com.catclaw.music.kt.data.lyrics.LyricsReader
 import com.catclaw.music.kt.data.db.LibraryDao
-import com.catclaw.music.kt.lyrico.batch.BatchProcessors
-import com.catclaw.music.kt.lyrico.batch.BatchRunner
-import com.catclaw.music.kt.lyrico.db.BatchItemDao
-import com.catclaw.music.kt.lyrico.db.BatchTaskDao
 import com.catclaw.music.kt.lyrico.db.LyricoSourcePluginDao
 import com.catclaw.music.kt.lyrico.plugin.PluginCatalogClient
 import com.catclaw.music.kt.lyrico.settings.LyricoSettingsStore
@@ -138,35 +134,6 @@ object LyricoModule {
         dao: LibraryDao,
         refreshBus: com.catclaw.music.kt.lyrico.write.SongMetadataRefreshBus,
     ): TagSyncService = TagSyncService(dao, refreshBus)
-
-    @Provides
-    @Singleton
-    fun provideBatchProcessors(
-        searchService: LyricsSearchService,
-        lyricsWriter: LyricsWriter,
-        coverSearch: CoverSearchService,
-        coverWriter: CoverWriter,
-        tagEditor: TagEditor,
-        tagSync: TagSyncService,
-        pluginSources: LyricoPluginSources,
-    ): BatchProcessors = BatchProcessors(
-        lyricsSearch = searchService,
-        lyricsWriter = lyricsWriter,
-        coverSearch = coverSearch,
-        coverWriter = coverWriter,
-        tagEditor = tagEditor,
-        tagSync = tagSync,
-        pluginSources = pluginSources,
-    )
-
-    @Provides
-    @Singleton
-    fun provideBatchRunner(
-        taskDao: BatchTaskDao,
-        itemDao: BatchItemDao,
-        libraryDao: LibraryDao,
-        processors: BatchProcessors,
-    ): BatchRunner = BatchRunner(taskDao, itemDao, libraryDao, processors)
 
     @Provides
     @Singleton

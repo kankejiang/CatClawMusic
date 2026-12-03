@@ -103,15 +103,11 @@ internal fun LyricsSettingsPanel(
     alignment: Int,
     fontSizeSp: Float,
     removeEmpty: Boolean,
-    translation: Boolean,
-    roma: Boolean,
     onLineMode: () -> Unit,
     onSource: (com.catclaw.music.kt.data.lyrics.LyricsSourceMode) -> Unit,
     onAlignment: (Int) -> Unit,
     onFontSize: (Float) -> Unit,
     onRemoveEmpty: (Boolean) -> Unit,
-    onTranslation: (Boolean) -> Unit,
-    onRoma: (Boolean) -> Unit,
     onClose: () -> Unit,
 ) {
     val palette = LocalCatClawPalette.current
@@ -216,8 +212,6 @@ internal fun LyricsSettingsPanel(
                 onChecked = onRemoveEmpty,
                 description = stringResource(R.string.lyric_remove_empty_desc),
             )
-            ToggleRow(stringResource(R.string.lyric_show_translation), translation, onTranslation)
-            ToggleRow(stringResource(R.string.lyric_show_roma), roma, onRoma)
         }
     }
 }

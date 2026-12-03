@@ -35,6 +35,7 @@ class ListeningStatsViewModel @Inject constructor(
     private val dao: LibraryDao,
     private val controller: PlayerController,
     private val session: PlaybackSessionStarter,
+    private val usageStore: com.catclaw.music.kt.data.settings.UsageCompanionStore,
 ) : ViewModel() {
 
     /** 页面一次渲染要的全部东西。榜单和汇总放在一起，UI 就不会把两者画成不同时刻的数据 */
@@ -86,6 +87,7 @@ class ListeningStatsViewModel @Inject constructor(
                 val hourly = dao.hourlyHoursRange(start, end)
                     .map { ListeningStatsRules.HourBucket(it.hour, it.plays, it.ms) }
                 val heard = dao.songsHeardRange(start, end)
+                val firstDay = usageStore.firstDay()
                 val stats = ListeningStatsRules.summarize(
                     days = daily,
                     hours = hourly,
@@ -97,6 +99,7 @@ class ListeningStatsViewModel @Inject constructor(
                     } else {
                         dao.dailyStatsRange(prevBounds.first, prevBounds.second).toRules()
                     },
+                    firstDay = firstDay,
                 )
                 _view.value = View(
                     range = range,

@@ -2,6 +2,9 @@ package com.catclaw.music.kt.lyrico.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.catclaw.music.kt.data.library.LibraryFileRenamer
+import com.catclaw.music.kt.data.netease.OnlineSong
+import com.catclaw.music.kt.data.repository.netease.NeteaseCatalogRepository
 import com.catclaw.music.kt.lyrico.write.EditableTags
 import com.catclaw.music.kt.lyrico.write.TagEditor
 import com.catclaw.music.kt.lyrico.write.TagReadOutcome
@@ -27,6 +30,14 @@ data class MetadataEditUiState(
     val currentYear: Int = 0,
     val currentTrack: Int = 0,
     val supported: Boolean = true,
+    /** 联网搜索弹层 */
+    val searchOpen: Boolean = false,
+    val searchQuery: String = "",
+    val searching: Boolean = false,
+    val searchResults: List<OnlineSong> = emptyList(),
+    /** 是否已经点过搜索：避免刚打开弹层就显示“没有找到匹配结果” */
+    val searchAttempted: Boolean = false,
+    val renaming: Boolean = false,
 ) {
     val dirty: Boolean get() = original != null && original != edited
 }
@@ -35,6 +46,8 @@ data class MetadataEditUiState(
 class MetadataEditViewModel @Inject constructor(
     private val tagEditor: TagEditor,
     private val tagSync: TagSyncService,
+    private val catalog: NeteaseCatalogRepository,
+    private val fileRenamer: LibraryFileRenamer,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MetadataEditUiState())
@@ -72,6 +85,95 @@ class MetadataEditViewModel @Inject constructor(
     }
 
     fun consumeMessage() = _state.update { it.copy(message = null) }
+
+    // ── 联网搜索歌曲信息 ──────────────────────────────────────────────
+
+    fun openSearch() = _state.update {
+        val seed = listOf(it.edited.title, it.edited.artist)
+            .filter { part -> part.isNotBlank() }
+            .ifEmpty { listOf(it.target?.title.orEmpty(), it.target?.artist.orEmpty()) }
+            .filter { part -> part.isNotBlank() }
+            .joinToString(" ")
+        it.copy(
+            searchOpen = true,
+            searchQuery = seed,
+            searchResults = emptyList(),
+            searchAttempted = false,
+            message = null,
+        )
+    }
+
+    fun closeSearch() = _state.update { it.copy(searchOpen = false, searching = false) }
+
+    fun updateSearchQuery(query: String) =
+        _state.update { it.copy(searchQuery = query, searchAttempted = false) }
+
+    fun runSearch() {
+        val query = _state.value.searchQuery.trim()
+        if (query.isEmpty() || _state.value.searching) return
+        viewModelScope.launch {
+            _state.update { it.copy(searching = true, message = null) }
+            val results = runCatching { catalog.searchSongs(query, pageSize = 10) }.getOrNull()
+            _state.update {
+                it.copy(
+                    searching = false,
+                    searchAttempted = true,
+                    searchResults = results.orEmpty(),
+                    message = when {
+                        results == null -> "搜索失败，检查网络"
+                        results.isEmpty() -> "没有找到匹配结果"
+                        else -> null
+                    },
+                )
+            }
+        }
+    }
+
+    /** 选中一条在线结果：填标题/歌手/专辑/专辑艺人，其余字段不动 */
+    fun applySearchResult(song: OnlineSong) = _state.update {
+        it.copy(
+            edited = it.edited.copy(
+                title = song.title,
+                artist = song.artist,
+                album = song.album.ifBlank { it.edited.album },
+                albumArtist = it.edited.albumArtist.ifBlank { song.artist },
+            ),
+            searchOpen = false,
+            message = "已填入：${song.title} - ${song.artist}",
+        )
+    }
+
+    // ── 把标签写进文件名 ─────────────────────────────────────────────
+
+    fun writeFilename() {
+        val s = _state.value
+        val target = s.target ?: return
+        if (s.renaming) return
+        viewModelScope.launch {
+            _state.update { it.copy(renaming = true, message = null) }
+            when (val outcome = fileRenamer.renameToTags(
+                songId = target.songId,
+                filePath = target.filePath,
+                title = s.edited.title,
+                artist = s.edited.artist,
+            )) {
+                is LibraryFileRenamer.Result.Success -> _state.update {
+                    it.copy(
+                        renaming = false,
+                        target = it.target?.copy(filePath = outcome.newPath),
+                        message = if (outcome.changed) {
+                            "已重命名为 ${outcome.newName}"
+                        } else {
+                            "文件名已符合「歌手 - 歌名」格式"
+                        },
+                    )
+                }
+                is LibraryFileRenamer.Result.Failure -> _state.update {
+                    it.copy(renaming = false, message = "重命名失败：${outcome.reason}")
+                }
+            }
+        }
+    }
 
     fun save() {
         val s = _state.value

@@ -29,4 +29,11 @@ interface OnlineLyricsSource {
      */
     suspend fun lyricStreamsFor(song: Song): LyricsStreams? =
         lyricsFor(song)?.takeIf { it.isNotBlank() }?.let { LyricsStreams(lrc = it) }
+
+    /**
+     * 本地曲按「歌名 + 歌手」联网匹配三流歌词（译文/罗马音）。
+     * 本地 LRC 往往只有译文甚至只有原文，罗马音本地基本拿不到 —— 联网补齐；
+     * 返回 null（无网/没匹配到）时调用方保持本地歌词原样，歌词页也就不显示「译/音」按钮。
+     */
+    suspend fun searchStreams(title: String, artist: String): LyricsStreams? = null
 }

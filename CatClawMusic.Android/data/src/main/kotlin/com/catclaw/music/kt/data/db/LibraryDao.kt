@@ -298,6 +298,16 @@ interface LibraryDao {
     @Query("UPDATE Songs SET LyricsPath = :path WHERE Id = :id")
     suspend fun setLyricsPath(id: Int, path: String?)
 
+    @Query("UPDATE Songs SET FilePath = :path WHERE Id = :id")
+    suspend fun setFilePath(id: Int, path: String)
+
+    /** 最早一条播放记录（秒级时间戳）：老用户升级时用来推断「陪伴天数」起点 */
+    @Query("SELECT MIN(PlayedAt) FROM PlayHistory")
+    suspend fun earliestHistorySeconds(): Long?
+
+    @Query("SELECT MIN(PlayedAt) FROM PlaySession")
+    suspend fun earliestSessionSeconds(): Long?
+
     /** 文件已消失的歌曲：整行删掉并清掉关联，与 C# RemoveStaleSongs 同语义 */
     @Query("DELETE FROM Songs WHERE FilePath IN (:paths)")
     suspend fun deleteSongsByPath(paths: List<String>)

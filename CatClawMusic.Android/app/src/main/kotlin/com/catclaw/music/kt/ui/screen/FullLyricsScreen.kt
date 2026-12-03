@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -152,12 +153,40 @@ fun FullLyricsScreen(onClose: () -> Unit, visible: Boolean, viewModel: LyricsVie
     val positionMsState = viewModel.positionMs.collectAsStateWithLifecycle()
     val fontSize by viewModel.fontSizeSp.collectAsStateWithLifecycle()
     val alignment by viewModel.alignment.collectAsStateWithLifecycle()
-    val showTranslation by viewModel.showTranslation.collectAsStateWithLifecycle()
-    val showRoma by viewModel.showRoma.collectAsStateWithLifecycle()
     var panelOpen by remember { mutableStateOf(false) }
 
     val shown = viewModel.visibleLyrics()
     val lines = shown?.lines.orEmpty()
+    // 「译/音」按钮：按歌词流是否真的存在决定显示，默认开翻译（见 LyricExtraToggle）
+    val hasTranslation = lines.any { it.translation?.isNotBlank() == true }
+    val hasRoma = lines.any { it.roma?.isNotBlank() == true }
+    // 注意：不能把 `shown` 当 remember key —— 在线歌开了「智能删除空行」时
+    // visibleLyrics() 每次重组都会返回新对象，点击按钮设置的模式会被立刻重置（真机 bug：按钮没反应）。
+    // 用歌曲 id + 两路可用性做 key，切歌时重置、同一首歌内保持用户选择。
+    val songKey = viewModel.currentSong()?.id ?: -1
+    var extraMode by remember(songKey, hasTranslation, hasRoma) {
+        mutableStateOf(
+            when {
+                hasTranslation -> LyricExtraMode.Translation
+                hasRoma -> LyricExtraMode.Roma
+                else -> LyricExtraMode.Off
+            },
+        )
+    }
+    val showTranslation = extraMode == LyricExtraMode.Translation
+    val showRoma = extraMode == LyricExtraMode.Roma
+    val cycleExtra: () -> Unit = {
+        extraMode = when {
+            hasTranslation && hasRoma -> when (extraMode) {
+                LyricExtraMode.Translation -> LyricExtraMode.Roma
+                LyricExtraMode.Roma -> LyricExtraMode.Off
+                LyricExtraMode.Off -> LyricExtraMode.Translation
+            }
+            hasTranslation -> if (extraMode == LyricExtraMode.Translation) LyricExtraMode.Off else LyricExtraMode.Translation
+            hasRoma -> if (extraMode == LyricExtraMode.Roma) LyricExtraMode.Off else LyricExtraMode.Roma
+            else -> LyricExtraMode.Off
+        }
+    }
     // currentIndex 用 derivedStateOf 现算：位置每 16ms 变一次，但只有换句才让屏幕重组
     val currentIndex by remember(shown, lineMode) {
         androidx.compose.runtime.derivedStateOf {
@@ -572,6 +601,20 @@ fun FullLyricsScreen(onClose: () -> Unit, visible: Boolean, viewModel: LyricsVie
                 }
             }
 
+            // 「译/音」开关固定在右下角（用户 2026-12-03 要求），竖屏/横屏共用
+            if (hasTranslation || hasRoma) {
+                LyricExtraToggle(
+                    mode = extraMode,
+                    hasTranslation = hasTranslation,
+                    hasRoma = hasRoma,
+                    onClick = cycleExtra,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 20.dp, bottom = 24.dp)
+                        .navigationBarsPadding(),
+                )
+            }
+
             if (panelOpen) {
                 LyricsSettingsPanel(
                     lineMode = lineMode,
@@ -579,15 +622,11 @@ fun FullLyricsScreen(onClose: () -> Unit, visible: Boolean, viewModel: LyricsVie
                     alignment = alignment,
                     fontSizeSp = fontSize,
                     removeEmpty = viewModel.removeEmptyLines.collectAsStateWithLifecycle().value,
-                    translation = showTranslation,
-                    roma = showRoma,
                     onLineMode = { viewModel.toggleLineMode() },
                     onSource = viewModel::setSourceMode,
                     onAlignment = viewModel::setAlignment,
                     onFontSize = viewModel::setFontSize,
                     onRemoveEmpty = viewModel::setRemoveEmptyLines,
-                    onTranslation = viewModel::setShowTranslation,
-                    onRoma = viewModel::setShowRoma,
                     onClose = { panelOpen = false },
                 )
             }
@@ -804,3 +843,54 @@ internal fun CoverTileOrb(
 }
 
 /** 全屏歌词页的设置面板：档位与默认值对齐 MAUI `LyricsSettingsService` */
+
+
+/** 「译/音」按钮的显示模式：外语歌两路都可用时按 翻译 → 罗马字 → 关闭 循环 */
+internal enum class LyricExtraMode { Translation, Roma, Off }
+
+/**
+ * 歌词页右上「译/音」开关（用户 2026-12-03 需求）：
+ * - 外语歌（网易云同时返回译文与罗马音）：译/音 二合一按钮，点击循环 翻译 → 罗马字 → 关闭；
+ * - 只有一路（如国内方言只返回单路）：显示单个「译」或「音」，点击开/关；
+ * - 两路都没有（纯中文歌词）：不显示按钮。
+ * 选中态用白色加粗，未选中态白色半透明，避免主色压在玻璃底上过不了可读性闸门。
+ */
+@Composable
+private fun LyricExtraToggle(
+    mode: LyricExtraMode,
+    hasTranslation: Boolean,
+    hasRoma: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val activeColor = Color.White
+    val idleColor = Color.White.copy(alpha = 0.55f)
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.White.copy(alpha = 0.14f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (hasTranslation) {
+            Text(
+                text = "译",
+                fontSize = 10.sp,
+                fontWeight = if (mode == LyricExtraMode.Translation) FontWeight.Bold else FontWeight.Normal,
+                color = if (mode == LyricExtraMode.Translation) activeColor else idleColor,
+            )
+        }
+        if (hasTranslation && hasRoma) {
+            Text(text = "/", fontSize = 10.sp, color = Color.White.copy(alpha = 0.4f))
+        }
+        if (hasRoma) {
+            Text(
+                text = "音",
+                fontSize = 10.sp,
+                fontWeight = if (mode == LyricExtraMode.Roma) FontWeight.Bold else FontWeight.Normal,
+                color = if (mode == LyricExtraMode.Roma) activeColor else idleColor,
+            )
+        }
+    }
+}

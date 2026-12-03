@@ -1,13 +1,17 @@
 package com.catclaw.music.kt.ui.lyrics
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -36,6 +40,7 @@ import com.catclaw.music.kt.ui.theme.BackTile
 import com.catclaw.music.kt.ui.theme.GlassSearchField
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.PillLabel
+import com.catclaw.music.kt.ui.theme.glassCard
 import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
 
 /**
@@ -101,6 +106,25 @@ fun MetadataEditScreen(
                     enabled = !state.saving && state.supported,
                 )
             }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PillLabel(
+                text = stringResource(R.string.tag_edit_action_search),
+                onClick = viewModel::openSearch,
+                filled = false,
+                enabled = !state.saving,
+            )
+            PillLabel(
+                text = stringResource(R.string.tag_edit_action_filename),
+                onClick = viewModel::writeFilename,
+                filled = false,
+                enabled = !state.saving && !state.renaming && state.supported,
+            )
         }
 
         state.message?.let { msg ->
@@ -217,6 +241,151 @@ fun MetadataEditScreen(
                 color = dim,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
             )
+        }
+
+        if (state.searchOpen) {
+            OnlineSearchDialog(
+                query = state.searchQuery,
+                searching = state.searching,
+                searched = state.searchAttempted,
+                results = state.searchResults,
+                onQuery = viewModel::updateSearchQuery,
+                onSearch = viewModel::runSearch,
+                onClose = viewModel::closeSearch,
+                onPick = viewModel::applySearchResult,
+            )
+        }
+    }
+}
+
+/** 联网搜索歌曲信息：输入歌名/歌手 → 选一条结果填入标题/歌手/专辑/专辑艺人 */
+@Composable
+private fun OnlineSearchDialog(
+    query: String,
+    searching: Boolean,
+    searched: Boolean,
+    results: List<com.catclaw.music.kt.data.netease.OnlineSong>,
+    onQuery: (String) -> Unit,
+    onSearch: () -> Unit,
+    onClose: () -> Unit,
+    onPick: (com.catclaw.music.kt.data.netease.OnlineSong) -> Unit,
+) {
+    val palette = LocalCatClawPalette.current
+    val ink = Color(palette.textPrimary)
+    val dim = Color(palette.textSecondary)
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable(
+                    interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(),
+                    indication = null,
+                    onClick = onClose,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                // 玻璃卡本身是半透明：先垫一层页面底色，避免编辑页文字透出来叠字
+                .background(
+                    Color(palette.backgroundStops.last().argb).copy(alpha = 0.94f),
+                    RoundedCornerShape(26.dp),
+                )
+                .glassCard(palette)
+                .clickable(
+                    interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(),
+                    indication = null,
+                    onClick = {},
+                )
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.tag_edit_search_title),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ink,
+                    modifier = Modifier.weight(1f),
+                )
+                PillLabel(
+                    text = stringResource(R.string.song_menu_close),
+                    onClick = onClose,
+                    filled = false,
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f)) {
+                    GlassSearchField(
+                        query = query,
+                        onChange = onQuery,
+                        placeholder = stringResource(R.string.tag_edit_search_placeholder),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                PillLabel(
+                    text = stringResource(R.string.tag_edit_search_go),
+                    onClick = onSearch,
+                    filled = true,
+                    enabled = !searching && query.isNotBlank(),
+                )
+            }
+            if (searching) {
+                Text(
+                    text = stringResource(R.string.tag_edit_search_go) + "…",
+                    fontSize = 12.sp,
+                    color = dim,
+                )
+            } else if (searched && results.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.tag_edit_search_empty),
+                    fontSize = 12.sp,
+                    color = dim,
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                results.forEach { song ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(ink.copy(alpha = 0.08f))
+                            .clickable { onPick(song) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Text(text = song.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
+                        Text(
+                            text = listOf(song.artist, song.album).filter { it.isNotBlank() }.joinToString(" · "),
+                            fontSize = 11.sp,
+                            color = dim,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
         }
     }
 }

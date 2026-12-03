@@ -171,12 +171,10 @@ fun LibraryScreen(
     var songDetailId by remember { mutableStateOf<Int?>(null) }
     // 听歌统计此前只藏在发现页的统计格里；音乐库这页是看曲库的地方，入口也该在这
     var statsOpen by remember { mutableStateOf(false) }
-    var batchOpen by remember { mutableStateOf(false) }
     // 页内整屏层（统计 / 批量处理 / 列表 / 详情）打开时通知外壳锁住 Pager：
     // 否则左右一滑就切走页签，而这一层还留在库里，切回来还是它，很突兀
-    val subPageOpen = statsOpen || batchOpen || opened != null || detail != null || songDetailId != null
+    val subPageOpen = statsOpen || opened != null || detail != null || songDetailId != null
     LaunchedEffect(subPageOpen) { onSubPageOpenChange(subPageOpen) }
-    LaunchedEffect(batchOpen) { onImmersiveChange(batchOpen) }
     DisposableEffect(Unit) {
         onDispose {
             onSubPageOpenChange(false)
@@ -191,11 +189,6 @@ fun LibraryScreen(
     BackHandler(enabled = statsOpen) { statsOpen = false }
     if (statsOpen) {
         ListeningStatsScreen(onBack = { statsOpen = false })
-        return
-    }
-    BackHandler(enabled = batchOpen) { batchOpen = false }
-    if (batchOpen) {
-        com.catclaw.music.kt.ui.lyrics.BatchScreen(onBack = { batchOpen = false })
         return
     }
     songDetailId?.let { id ->
@@ -376,7 +369,7 @@ fun LibraryScreen(
 
         // 工具：听歌统计与扫描从顶栏下移；远程音乐服务与批量处理从别处收进来 —— 都是低频维护动作
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
-            GroupHead(stringResource(R.string.lib_tools_title), 5, palette)
+            GroupHead(stringResource(R.string.lib_tools_title), 4, palette)
             SourceRow(
                 R.drawable.ic_stats,
                 stringResource(R.string.lib_open_stats),
@@ -399,13 +392,6 @@ fun LibraryScreen(
                 stringResource(R.string.lib_tools_scan_hint),
                 palette,
             ) { viewModel.scan() }
-            // 批量处理：原来在顶栏右侧菜单里，独占一个按钮只为一项功能；挪到工具组后顶栏只剩标题
-            SourceRow(
-                R.drawable.ic_edit,
-                stringResource(R.string.batch_entry),
-                stringResource(R.string.lib_tools_batch_hint),
-                palette,
-            ) { batchOpen = true }
         }
 
         // 最近添加 —— MAUI `LibraryPage.xaml:197-216` 那张横滑卡（标题 + 「本周」徽标 + 横滑卡片）。

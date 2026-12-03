@@ -27,5 +27,20 @@ object LyricsSourceModule {
     ): OnlineLyricsSource = object : OnlineLyricsSource {
         override suspend fun lyricsFor(song: Song): String? =
             if (song.remoteId?.startsWith("lx:") == true) lx.lyricsFor(song) else netease.lyricsFor(song)
+
+        /**
+         * 三流（原文/译文/罗马音）必须转给具体实现：默认实现只把 [lyricsFor] 的合并文本当原文，
+         * 歌词页就拿不到 line.translation/roma，「译/音」按钮不会出现。
+         */
+        override suspend fun lyricStreamsFor(song: Song): OnlineLyricsSource.LyricsStreams? =
+            if (song.remoteId?.startsWith("lx:") == true) {
+                lx.lyricStreamsFor(song)
+            } else {
+                netease.lyricStreamsFor(song)
+            }
+
+        /** 本地曲的译文/罗马音靠网易云按歌名+歌手联网补齐（无网返回 null，保持本地歌词） */
+        override suspend fun searchStreams(title: String, artist: String): OnlineLyricsSource.LyricsStreams? =
+            netease.searchStreams(title, artist)
     }
 }

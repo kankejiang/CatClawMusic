@@ -40,6 +40,7 @@ class SettingsReset @Inject constructor(
             "desktop_lyric",
             "equalizer",
             "catclaw_state",
+            "catclaw_usage",
             "catclaw_music_sources",
             "catclaw_download_tasks",
             "app_locale",

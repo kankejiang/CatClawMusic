@@ -19,6 +19,7 @@ import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * 歌词读取：先查 DB 缓存，再按来源档取词 ——
@@ -42,12 +43,18 @@ class LyricsReader @Inject constructor(
         withContext(Dispatchers.IO) {
             AppLog.d(TAG, "load '${song.title}' id=${song.id} remote=${song.isRemote} rid=${song.remoteId}")
             if (sourceMode != LyricsSourceMode.Embedded) {
-                dao.lyricsContent(song.id)?.let { cached ->
-                    LrcParser.parse(cached) ?: LyricsEncoding.parseContent(cached)
-                }?.let { return@withContext it }
+                val cachedText = dao.lyricsContent(song.id)
+                if (cachedText != null) {
+                    val cachedStreams = decodeStreams(cachedText)
+                    if (cachedStreams != null) {
+                        parseStreams(song, cachedStreams, persist = false)?.let { return@withContext it }
+                    }
+                    // 旧版「原文+译文合并」缓存没有 translation/roma 字段（「译/音」按钮会消失），
+                    // 一律忽略并重新解析；在线曲重取三流、本地曲重新读内嵌/侧车
+                }
 
                 // 在线曲没有本地文件可读：先问平台歌词源，拿到就顺手落库（下次离线可复用）
-                if (song.isRemote) {
+                if (isOnlineSong(song)) {
                     val streams = runCatching { onlineLyrics.lyricStreamsFor(song) }
                         .onFailure { AppLog.w(TAG, "online lyrics failed", it) }
                         .getOrNull()
@@ -85,13 +92,14 @@ class LyricsReader @Inject constructor(
                 // 理由：内嵌的是跟着文件走的、与整理出的 .lrc 可能不同步；侧车作为兜底。
                 // 「仅外挂」档跳过这一段直接看侧车。
                 if (sourceMode != LyricsSourceMode.External) {
-                    parseEmbedded(path)?.let { return@withContext it }
+                    parseEmbedded(path)?.let { return@withContext enrichLocalStreams(song, it) }
                 }
                 readSidecar(path)?.also { found ->
                     // 命中后回写 LrcPath，下次免去目录枚举
                     runCatching { dao.setLyricsPath(song.id, found) }
-                }?.let { parseFile(it) }?.let { return@withContext it }
-                null
+                }?.let { parseFile(it) }?.let { return@withContext enrichLocalStreams(song, it) }
+                // 本地没有歌词（下载的 mp3 常见）：联网按歌名 + 歌手取一份；没网/没匹配到就是 null
+                onlineLyricsForLocal(song)
             } else {
                 // 「仅内嵌」也要先还原真实路径：本地曲库里 content://（SAF 导入）很常见，
                 // 直接拿 URI 进不了标签解析，表现就是「内嵌歌词永远读不到」。
@@ -179,10 +187,42 @@ class LyricsReader @Inject constructor(
     }
 
     /**
+     * 本地曲补充「译文 / 罗马音」：本地 LRC 通常只有原文甚至只有译文，罗马音本地几乎拿不到。
+     * 联网按歌名 + 歌手搜网易云词库，拿到 tlyric / romalrc 后按时间戳并回本地行；
+     * 无网或没匹配到时原样返回（歌词页的「译/音」按钮自然不出现）。
+     */
+    private suspend fun enrichLocalStreams(song: Song, lyrics: Lyrics): Lyrics {
+        val streams = runCatching {
+            withTimeoutOrNull(LOCAL_STREAM_TIMEOUT_MS) { onlineLyrics.searchStreams(song.title, song.artist) }
+        }.onFailure { AppLog.w(TAG, "local streams failed", it) }.getOrNull()
+        if (streams == null || streams.isEmpty) return lyrics
+        val translation = streams.translation?.let { LrcParser.parse(it)?.lines }.orEmpty()
+        val roma = streams.roma?.let { LrcParser.parse(it)?.lines }.orEmpty()
+        if (translation.isEmpty() && roma.isEmpty()) return lyrics
+        com.catclaw.music.kt.core.lyrics.LyricStreamMerger.merge(lyrics.lines, translation, isTranslation = true)
+        com.catclaw.music.kt.core.lyrics.LyricStreamMerger.merge(lyrics.lines, roma, isTranslation = false)
+        AppLog.d(TAG, "local streams merged '${song.title}' t=${translation.size} r=${roma.size}")
+        return lyrics
+    }
+
+    /** 本地曲完全没歌词时，直接拿联网三流解析一份（不落缓存：无网时不显示） */
+    private suspend fun onlineLyricsForLocal(song: Song): Lyrics? {
+        val streams = runCatching {
+            withTimeoutOrNull(LOCAL_STREAM_TIMEOUT_MS) { onlineLyrics.searchStreams(song.title, song.artist) }
+        }.getOrNull()
+        if (streams == null || streams.isEmpty) return null
+        return parseStreams(song, streams, persist = false)
+    }
+
+    /**
      * 三流歌词：解析主 LRC，再把译文/罗马音按时间戳并回主行；
      * 缓存只落「原文 + 同时间戳译文行」（离线仍有译文，罗马音仅本次会话可见）。
      */
-    private suspend fun parseStreams(song: Song, streams: OnlineLyricsSource.LyricsStreams): Lyrics? {
+    private suspend fun parseStreams(
+        song: Song,
+        streams: OnlineLyricsSource.LyricsStreams,
+        persist: Boolean = true,
+    ): Lyrics? {
         val mainText = streams.lrc?.takeIf { it.isNotBlank() }
             ?: streams.translation?.takeIf { it.isNotBlank() }
             ?: return null
@@ -194,17 +234,41 @@ class LyricsReader @Inject constructor(
             LrcParser.parse(rlrc)?.lines?.let { lyrics.romaLines = it }
         }
         LrcParser.mergeExtendedStreams(lyrics)
-        runCatching {
-            val cached = buildString {
-                append(mainText)
-                streams.translation?.takeIf { it.isNotBlank() }?.let { append('\n').append(it) }
-            }
-            saveText(song.id, cached)
+        if (persist) {
+            runCatching { saveText(song.id, encodeStreams(mainText, streams.translation, streams.roma)) }
         }
         return lyrics
     }
 
+    /**
+     * 在线曲判定：网易云映射出来的 Song 有的既不置 isRemote、也没有 remoteId，
+     * 只有 filePath 是 http(s) 外链 —— 只看 isRemote/remoteId 会把它们当成纯本地曲，
+     * 旧版「原文+译文合并」缓存于是被直接解析（没有 translation/roma 字段，「译/音」按钮不出现）。
+     */
+    private fun isOnlineSong(song: Song): Boolean =
+        song.isRemote || !song.remoteId.isNullOrBlank() ||
+            song.filePath.startsWith("http", ignoreCase = true)
+
+    /** 三流缓存编码：`标记\n原文\0译文\0罗马音`（旧版无标记的缓存会被在线曲忽略并重新拉取） */
+    private fun encodeStreams(lrc: String, translation: String?, roma: String?): String =
+        STREAM_CACHE_MARKER + "\n" + lrc + "\u0000" + translation.orEmpty() + "\u0000" + roma.orEmpty()
+
+    private fun decodeStreams(content: String): OnlineLyricsSource.LyricsStreams? {
+        if (!content.startsWith(STREAM_CACHE_MARKER)) return null
+        val body = content.substringAfter('\n')
+        val parts = body.split('\u0000')
+        if (parts.size < 3) return null
+        return OnlineLyricsSource.LyricsStreams(
+            lrc = parts[0].takeIf { it.isNotBlank() },
+            translation = parts[1].takeIf { it.isNotBlank() },
+            roma = parts[2].takeIf { it.isNotBlank() },
+        )
+    }
+
     private companion object {
         const val TAG = "CatClawLyrics"
+        const val STREAM_CACHE_MARKER = "#CATCLAW_LYRICS_V3"
+        const val LOCAL_STREAM_TIMEOUT_MS = 6_000L
+        const val STREAM_MATCH_TOLERANCE_MS = 300L
     }
 }
