@@ -1,6 +1,6 @@
 # 更新日志
 
-## 2.2.0（2026-12-06）
+## 2.1.2（2026-12-06）
 
 ### 新功能
 
@@ -34,7 +34,7 @@
 
 ### 工程
 
-- 版本号 2.2.0（versionCode 220）。
+- 版本号 2.1.2（versionCode 212）。
 - 新增 `EdgeGec`、`EdgeTtsEngine`、`SystemTtsEngine`、`TtsSettingsStore`、
   `TtsSettingsViewModel` 与通话/系统 TTS 单测。
 - JVM 测试 **107 项全绿**（含 Edge 令牌对拍、设置重置名单、语言一致性、视觉语言、
@@ -43,8 +43,8 @@
 
 ### 交付
 
-- `catclaw.music-2.2.0-arm64.apk`（arm64-v8a，release 签名）
-- SHA-256：`77F4269B5AE0B1A989190BDAD94B08D4BC2799219238D4F4054CA5FDAD74A12D`
+- `catclaw.music-2.1.2-arm64.apk`（arm64-v8a，release 签名）
+- SHA-256：`7B91DD5E718B8B651BF34F9085A9471777FDD84F4A884643143E571D2BE45B2B`
 
 ## 2.1.1（2026-12-03）
 （2026-12-03）
