@@ -59,3 +59,10 @@
 -dontwarn com.hippo.quickjs.android.**
 -keep interface com.hippo.quickjs.android.JSFunctionCallback { *; }
 -keep class * implements com.hippo.quickjs.android.JSFunctionCallback { *; }
+
+# sherpa-onnx：JNI 用 GetFieldID 按名字读配置对象（OnlineRecognizerConfig /
+# OnlineModelConfig / FeatureConfig ...），R8 混淆字段名会报
+# "Failed to get field ID for decodingMethod"。所以整包按原名保留。
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-keepclassmembers class com.k2fsa.sherpa.onnx.** { *; }
+-dontwarn com.k2fsa.sherpa.onnx.**

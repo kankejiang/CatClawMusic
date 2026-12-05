@@ -54,6 +54,12 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // 安装包体积：native 库（尤其 sherpa 的 onnxruntime 24.6MB）默认不压缩，
+        // APK 会从 28MB 直接翻到 59MB。改成安装时解压，下载/传输体积能降回 ~33MB；
+        // 代价是安装时多一步解压、占用空间略增，运行方式不变。
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 }
 
@@ -80,6 +86,8 @@ dependencies {
     implementation(libs.backdrop)
     // 背景模糊现成方案：替代自研的 RenderEffect 图层方案（后者真机不生效）
     implementation(libs.haze.android)
+    // 离线语音输入：sherpa-onnx（与 DSH Go 同一套引擎；模型首次使用时下载，不进 APK）
+    implementation("com.bihe0832.android:lib-sherpa-onnx:8.6.10")
     // Halcyon 的液态玻璃：miuix-blur + 搬来的 liquid 效果包
     implementation(libs.miuix.blur.android)
     implementation(libs.androidx.compose.ui.tooling.preview)

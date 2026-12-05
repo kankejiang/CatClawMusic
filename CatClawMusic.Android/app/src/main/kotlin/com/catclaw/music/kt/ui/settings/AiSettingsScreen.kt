@@ -45,7 +45,10 @@ import com.catclaw.music.kt.core.theme.CatClawPalette
 import com.catclaw.music.kt.ui.theme.BackTile
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.PillLabel
+import com.catclaw.music.kt.ui.chat.voice.VoiceModelManager
+import com.catclaw.music.kt.ui.chat.voice.VoiceModelViewModel
 import com.catclaw.music.kt.ui.theme.glassCard
+import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
 
 /**
  * AI 设置（2026-11-07 重设计）：**填一个 Key 就能用**。
@@ -73,6 +76,7 @@ fun AiSettingsPanel(viewModel: SettingsViewModel = hiltViewModel()) {
     }
     var apiKey by remember(current?.apiKey) { mutableStateOf(current?.apiKey.orEmpty()) }
     var model by remember(current?.model) { mutableStateOf(current?.model.orEmpty()) }
+    var imageModel by remember(current?.imageModel) { mutableStateOf(current?.imageModel.orEmpty()) }
 
     var providerOpen by remember { mutableStateOf(false) }
     var modelOpen by remember { mutableStateOf(false) }
@@ -121,6 +125,7 @@ fun AiSettingsPanel(viewModel: SettingsViewModel = hiltViewModel()) {
                             // 换服务商 = 换一家账号体系：Key 与模型都要重来
                             apiKey = ""
                             model = p.defaultModel
+                            imageModel = ""
                             fetched = null
                             statusOk = null
                         },
@@ -187,6 +192,7 @@ fun AiSettingsPanel(viewModel: SettingsViewModel = hiltViewModel()) {
                         apiUrl = provider.defaultApiUrl,
                         apiKey = apiKey.trim(),
                         model = model.ifBlank { provider.defaultModel },
+                        imageModel = imageModel.trim(),
                         enabled = true,
                     )
                     viewModel.fetchModels(draft) { list ->
@@ -282,7 +288,37 @@ fun AiSettingsPanel(viewModel: SettingsViewModel = hiltViewModel()) {
         }
     }
 
-    // ④ 长期记忆
+    // ④ 图片生成模型（＋ 面板的「生成」使用；留空则回落到当前对话模型）
+    AiCard {
+        AiLabel(stringResource(R.string.ai_image_model), sub)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(ink.copy(alpha = 0.05f))
+                .border(1.dp, ink.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicTextField(
+                value = imageModel,
+                onValueChange = { imageModel = it },
+                singleLine = true,
+                textStyle = TextStyle(color = ink, fontSize = 14.sp),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.ai_image_model_hint),
+            fontSize = 11.sp,
+            lineHeight = 16.sp,
+            color = sub.copy(alpha = 0.7f),
+        )
+    }
+
+    // ⑤ 长期记忆
     AiCard {
         Row(
             modifier = Modifier.fillMaxWidth().clickable { memoryOpen = !memoryOpen },
@@ -526,6 +562,135 @@ fun AiSettingsScreen(
             modifier = Modifier.padding(bottom = 14.dp),
         )
         AiSettingsPanel(viewModel)
+        VoiceInputCard()
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/**
+ * 语音输入设置卡（抄 DSH Go 的 `设置 › 语音 › 语音模型的下载`）：
+ * 模型不进 APK，首次使用下载；这里显示状态、进度、下载/取消/删除。
+ */
+@Composable
+private fun VoiceInputCard(viewModel: VoiceModelViewModel = hiltViewModel()) {
+    val palette = LocalCatClawPalette.current
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val ink = Color(palette.textPrimary)
+    val sub = Color(palette.textSecondary)
+    val accentInk = Color(highlightOnGlassCard(palette))
+
+    AiCard {
+        AiLabel(stringResource(R.string.voice_input_title), sub)
+        Text(
+            text = stringResource(R.string.voice_input_desc),
+            fontSize = 12.sp,
+            lineHeight = 18.sp,
+            color = sub.copy(alpha = 0.85f),
+            modifier = Modifier.padding(bottom = 12.dp),
+        )
+        when (state.status) {
+            VoiceModelManager.Status.READY -> {
+                Text(
+                    text = stringResource(R.string.voice_model_ready),
+                    fontSize = 13.sp,
+                    color = accentInk,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AiMiniButton(
+                        label = stringResource(R.string.voice_model_delete),
+                        ink = sub,
+                        onClick = { viewModel.delete() },
+                    )
+                }
+            }
+
+            VoiceModelManager.Status.DOWNLOADING -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(ink.copy(alpha = 0.10f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(state.progress)
+                            .height(6.dp)
+                            .background(Color(palette.primary).copy(alpha = 0.85f)),
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.voice_model_downloading,
+                            (state.progress * 100).toInt(),
+                        ),
+                        fontSize = 12.sp,
+                        color = sub,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    AiMiniButton(
+                        label = stringResource(R.string.voice_model_cancel),
+                        ink = sub,
+                        onClick = { viewModel.cancelDownload() },
+                    )
+                }
+            }
+
+            VoiceModelManager.Status.FAILED -> {
+                Text(
+                    text = stringResource(
+                        R.string.voice_model_failed,
+                        state.error.orEmpty(),
+                    ),
+                    fontSize = 12.sp,
+                    color = sub,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+                AiMiniButton(
+                    label = stringResource(R.string.voice_model_retry),
+                    ink = accentInk,
+                    onClick = { viewModel.download() },
+                )
+            }
+
+            VoiceModelManager.Status.MISSING -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.voice_model_missing),
+                        fontSize = 12.sp,
+                        color = sub,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    AiMiniButton(
+                        label = stringResource(R.string.voice_model_download),
+                        ink = accentInk,
+                        onClick = { viewModel.download() },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiMiniButton(label: String, ink: Color, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .border(1.dp, ink.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+    ) {
+        Text(text = label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = ink)
     }
 }

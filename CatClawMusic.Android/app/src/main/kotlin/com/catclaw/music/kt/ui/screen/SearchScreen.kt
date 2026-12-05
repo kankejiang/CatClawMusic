@@ -269,7 +269,7 @@ fun SearchScreen(
         }
 
         // 聊天是盖在发现页上的一层（MAUI 同为 overlay 而非独立路由），退出后搜索结果原样保留
-        if (chatMode) ChatScreen(onBack = { chatMode = false }, bottomReserve = chatBottomReserve)
+        if (chatMode) ChatScreen(onBack = { chatMode = false })
 
         // 歌手/专辑下钻与歌曲详情：与统计页同一写法 —— 这一层自己铺背景并接管状态栏留白。
         // 少铺一层底，真机上就是两页文字直接叠在一起（队列页/音效页都踩过同一个坑）。
