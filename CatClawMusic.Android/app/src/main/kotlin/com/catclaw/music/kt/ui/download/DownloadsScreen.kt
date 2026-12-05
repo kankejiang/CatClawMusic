@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,10 +47,15 @@ import com.catclaw.music.kt.R
 import com.catclaw.music.kt.core.model.SongDetailFormat
 import com.catclaw.music.kt.data.download.DownloadState
 import com.catclaw.music.kt.data.download.DownloadTask
+import com.catclaw.music.kt.ui.components.FadeUpPage
+import com.catclaw.music.kt.ui.components.SecondaryLayer
+import com.catclaw.music.kt.ui.components.SecondaryPageStack
+import com.catclaw.music.kt.ui.components.rememberLastNonNull
 import com.catclaw.music.kt.ui.player.CoverTile
 import com.catclaw.music.kt.ui.song.SongDetailScreen
 import com.catclaw.music.kt.ui.theme.BackTile
 import com.catclaw.music.kt.ui.theme.GlassChip
+import com.catclaw.music.kt.ui.theme.catClawBackground
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.PillLabel
 import com.catclaw.music.kt.ui.theme.glassCard
@@ -90,16 +96,24 @@ fun DownloadsScreen(onBack: () -> Unit, viewModel: DownloadsViewModel = hiltView
         }
     }
 
-    // 歌曲信息直接复用曲库/播放页那套详情页（标签编辑、歌词匹配、封面匹配都在里面）
-    if (songInfoId != null) {
-        SongDetailScreen(
-            songId = songInfoId!!,
-            load = { viewModel.songDetail(it) },
-            loadLyrics = { viewModel.lyricsFor(it) },
-            onPlay = { viewModel.playSongById(it) },
-            onBack = { viewModel.closeSongInfo() },
+    // 歌曲信息直接复用曲库/播放页那套详情页（标签编辑、歌词匹配、封面匹配都在里面）。
+    // 以前是 `if (songInfoId != null) { SongDetailScreen(); return }` 的瞬间切换，现在改成推入层；
+    // 退场动画期间 songInfoId 已清空，所以层内容用 rememberLastNonNull 留住最后一次的 id。
+    val shownSongId = rememberLastNonNull(songInfoId)
+
+    // 推入层共用的整页底：层内容不自己铺主题背景会透出下面被压暗的下载列表；
+    // 同时挡一层命中测试 —— 子页没铺满的空白处（如横屏详情的空栏）点击不该落到下层任务卡上。
+    val layerBackdrop: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                    .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        // 只参与命中测试、不消费事件
+                        while (true) awaitPointerEvent()
+                    }
+                },
         )
-        return
     }
 
     val shown = tasks.filter {
@@ -111,491 +125,513 @@ fun DownloadsScreen(onBack: () -> Unit, viewModel: DownloadsViewModel = hiltView
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = if (multiSelect) 104.dp else 28.dp),
-        ) {
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (multiSelect) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(secondary.copy(alpha = 0.10f))
-                            .clickable { viewModel.exitMultiSelect() },
-                        contentAlignment = Alignment.Center,
-                    ) { Text("✕", fontSize = 16.sp, color = primary) }
-                } else {
-                    BackTile(onBack = onBack, description = stringResource(R.string.GoBack))
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (multiSelect) {
-                            stringResource(R.string.downloads_selected_count, selected.size)
-                        } else {
-                            stringResource(R.string.downloads_title)
-                        },
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = primary,
-                    )
-                    Text(
-                        text = if (multiSelect) {
-                            stringResource(R.string.downloads_multi_sub)
-                        } else {
-                            stringResource(R.string.downloads_subtitle)
-                        },
-                        fontSize = 12.sp,
-                        color = secondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (multiSelect) {
-                    Text(
-                        text = stringResource(R.string.downloads_select_all),
-                        fontSize = 12.sp,
-                        color = secondary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .clickable { viewModel.selectAll() }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(secondary.copy(alpha = 0.10f))
-                            .clickable { viewModel.toggleSettings() },
-                        contentAlignment = Alignment.Center,
-                    ) { Text("☰", fontSize = 17.sp, color = secondary) }
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-
-            if (!multiSelect) {
-                // ① 统计
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .glassCard(palette = palette, corner = 22)
-                        .padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    StatCell(tasks.size.toString(), stringResource(R.string.downloads_stat_tasks), primary, secondary, Modifier.weight(1f))
-                    VerticalHairline(secondary)
-                    StatCell(
-                        tasks.count { it.state == DownloadState.Running || it.state == DownloadState.Queued }.toString(),
-                        stringResource(R.string.downloads_stat_running), primary, secondary, Modifier.weight(1f),
-                    )
-                    VerticalHairline(secondary)
-                    StatCell(
-                        tasks.count { it.state == DownloadState.Done }.toString(),
-                        stringResource(R.string.downloads_stat_done), primary, secondary, Modifier.weight(1f),
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-
-                // ② 存储
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .glassCard(palette = palette, corner = 22)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.downloads_used), fontSize = 12.5.sp, color = secondary)
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = SongDetailFormat.bytes(snapshot.directoryBytes).ifBlank { stringResource(R.string.downloads_zero) },
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = primary,
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    val usedFraction = if (tasks.any { it.total > 0 }) {
-                        (tasks.sumOf { it.downloaded }.toFloat() / tasks.sumOf { it.total }.coerceAtLeast(1)).coerceIn(0f, 1f)
-                    } else 0f
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(7.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(secondary.copy(alpha = 0.16f)),
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(usedFraction)
-                                .height(7.dp)
-                                .background(Color(palette.primaryDark)),
-                        )
-                    }
-                    Spacer(Modifier.height(7.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = snapshot.directoryPath,
-                            fontSize = 10.5.sp,
-                            color = secondary.copy(alpha = 0.75f),
-                            maxLines = 1,
-                            overflow = TextOverflow.MiddleEllipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = stringResource(R.string.downloads_clear_cache),
-                            fontSize = 10.5.sp,
-                            color = Color(highlightOnGlassCard(palette)),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable { viewModel.clearCache() }
-                                .padding(start = 10.dp, top = 4.dp, bottom = 4.dp),
+    SecondaryPageStack(
+            // 全面屏：背景铺满整屏，内容让出状态栏
+            contentInsetTop = false,
+        layers = listOf(
+            SecondaryLayer("downloads-song-detail", visible = songInfoId != null) {
+                shownSongId?.let { id ->
+                    Box(Modifier.fillMaxSize()) {
+                        layerBackdrop()
+                        SongDetailScreen(
+                            songId = id,
+                            load = { viewModel.songDetail(it) },
+                            loadLyrics = { viewModel.lyricsFor(it) },
+                            onPlay = { viewModel.playSongById(it) },
+                            onBack = { viewModel.closeSongInfo() },
                         )
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-
-                // ③ 筛选
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val chips = listOf(
-                        DownloadsViewModel.Filter.All to stringResource(R.string.downloads_filter_all) to tasks.size,
-                        DownloadsViewModel.Filter.Running to stringResource(R.string.downloads_filter_running) to
-                            tasks.count { it.state == DownloadState.Running || it.state == DownloadState.Queued || it.state == DownloadState.Paused },
-                        DownloadsViewModel.Filter.Done to stringResource(R.string.downloads_filter_done) to
-                            tasks.count { it.state == DownloadState.Done },
-                        DownloadsViewModel.Filter.Failed to stringResource(R.string.downloads_filter_failed) to
-                            tasks.count { it.state == DownloadState.Failed },
-                    )
-                    chips.forEach { (pair, count) ->
-                        val (f, label) = pair
-                        GlassChip(
-                            label = if (count > 0) "$label $count" else label,
-                            selected = filter == f,
-                            onClick = { viewModel.setFilter(f) },
-                            palette = palette,
-                            compact = true,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                if (tasks.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.downloads_long_press_hint),
-                        fontSize = 10.sp,
-                        color = secondary.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-            }
-
-            // ④ 任务列表 / 空态
-            if (shown.isEmpty()) {
-                EmptyDownloads(primary = primary, secondary = secondary, hasTasks = tasks.isNotEmpty())
-            } else {
-                shown.forEach { task ->
-                    TaskCard(
-                        task = task,
-                        selected = task.songId in selected,
-                        multiSelect = multiSelect,
-                        speed = speeds[task.songId] ?: 0L,
-                        onOpenMenu = { menuTask = task },
-                        onLongPress = { viewModel.enterMultiSelect(task.songId) },
-                        onToggleSelect = { viewModel.toggleSelected(task.songId) },
-                        onPause = { viewModel.pause(task.songId) },
-                        onResume = { viewModel.resume(task.songId) },
-                        onCancel = { viewModel.cancel(task.songId) },
-                        onDelete = { viewModel.requestDelete(task.songId) },
-                        onAddToLibrary = { viewModel.addToLibrary(task.songId) },
-                    )
-                    Spacer(Modifier.height(9.dp))
-                }
-            }
-        }
-
-        // 设置抽屉
-        if (showSettings) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.5f))
-                    .clickable { viewModel.toggleSettings() },
-            )
-            Row(modifier = Modifier.fillMaxSize()) {
-                Spacer(Modifier.weight(0.14f))
+            },
+        ),
+        base = {
+            Box(Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .weight(0.86f)
-                        .background(Color(0xFF14161E))
-                        .padding(horizontal = 18.dp, vertical = 28.dp),
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = if (multiSelect) 104.dp else 28.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (multiSelect) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(secondary.copy(alpha = 0.10f))
+                                    .clickable { viewModel.exitMultiSelect() },
+                                contentAlignment = Alignment.Center,
+                            ) { Text("✕", fontSize = 16.sp, color = primary) }
+                        } else {
+                            BackTile(onBack = onBack, description = stringResource(R.string.GoBack))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = stringResource(R.string.downloads_settings),
-                                fontSize = 17.sp,
+                                text = if (multiSelect) {
+                                    stringResource(R.string.downloads_selected_count, selected.size)
+                                } else {
+                                    stringResource(R.string.downloads_title)
+                                },
+                                fontSize = 24.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = primary,
                             )
                             Text(
-                                text = snapshot.directoryPath,
-                                fontSize = 10.sp,
-                                color = secondary.copy(alpha = 0.75f),
+                                text = if (multiSelect) {
+                                    stringResource(R.string.downloads_multi_sub)
+                                } else {
+                                    stringResource(R.string.downloads_subtitle)
+                                },
+                                fontSize = 12.sp,
+                                color = secondary,
                                 maxLines = 1,
-                                overflow = TextOverflow.MiddleEllipsis,
-                                modifier = Modifier.padding(top = 3.dp),
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Box(
+                        if (multiSelect) {
+                            Text(
+                                text = stringResource(R.string.downloads_select_all),
+                                fontSize = 12.sp,
+                                color = secondary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable { viewModel.selectAll() }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(secondary.copy(alpha = 0.10f))
+                                    .clickable { viewModel.toggleSettings() },
+                                contentAlignment = Alignment.Center,
+                            ) { Text("☰", fontSize = 17.sp, color = secondary) }
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+
+                    if (!multiSelect) {
+                        // ① 统计
+                        Row(
                             modifier = Modifier
-                                .size(30.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(secondary.copy(alpha = 0.12f))
-                                .clickable { viewModel.toggleSettings() },
-                            contentAlignment = Alignment.Center,
-                        ) { Text("✕", fontSize = 13.sp, color = secondary) }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    DrawerRow(
-                        label = stringResource(R.string.downloads_dir),
-                        value = snapshot.directoryPath,
-                        primary = primary,
-                        secondary = secondary,
-                    )
-                    DrawerRow(
-                        label = stringResource(R.string.downloads_speed_limit),
-                        value = if (speedKbps > 0) "$speedKbps KB/s" else stringResource(R.string.downloads_speed_unlimited),
-                        primary = primary,
-                        secondary = secondary,
-                        onClick = viewModel::cycleSpeedLimit,
-                    )
-                    DrawerRow(
-                        label = stringResource(R.string.downloads_concurrency),
-                        value = concurrent.toString(),
-                        primary = primary,
-                        secondary = secondary,
-                        onClick = viewModel::cycleConcurrent,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        text = stringResource(R.string.downloads_more),
-                        fontSize = 10.sp,
-                        color = secondary.copy(alpha = 0.6f),
-                        modifier = Modifier.padding(bottom = 2.dp),
-                    )
-                    DrawerRow(
-                        label = stringResource(R.string.downloads_clear_completed),
-                        value = "",
-                        primary = primary,
-                        secondary = secondary,
-                        onClick = { viewModel.clearCompleted(); viewModel.toggleSettings() },
-                    )
-                    DrawerRow(
-                        label = stringResource(R.string.downloads_clear_all),
-                        value = "",
-                        primary = primary,
-                        secondary = secondary,
-                        onClick = { viewModel.clearAll(); viewModel.toggleSettings() },
-                    )
-                    DrawerRow(
-                        label = stringResource(R.string.downloads_clear_cache),
-                        value = SongDetailFormat.bytes(snapshot.directoryBytes).ifBlank { stringResource(R.string.downloads_zero) },
-                        primary = primary,
-                        secondary = secondary,
-                        onClick = { viewModel.clearCache(); viewModel.toggleSettings() },
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = stringResource(R.string.downloads_empty),
-                        fontSize = 10.sp,
-                        color = secondary.copy(alpha = 0.55f),
-                        lineHeight = 15.sp,
-                    )
-                }
-            }
-        }
+                                .fillMaxWidth()
+                                .glassCard(palette = palette, corner = 22)
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            StatCell(tasks.size.toString(), stringResource(R.string.downloads_stat_tasks), primary, secondary, Modifier.weight(1f))
+                            VerticalHairline(secondary)
+                            StatCell(
+                                tasks.count { it.state == DownloadState.Running || it.state == DownloadState.Queued }.toString(),
+                                stringResource(R.string.downloads_stat_running), primary, secondary, Modifier.weight(1f),
+                            )
+                            VerticalHairline(secondary)
+                            StatCell(
+                                tasks.count { it.state == DownloadState.Done }.toString(),
+                                stringResource(R.string.downloads_stat_done), primary, secondary, Modifier.weight(1f),
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
 
-        // 多选底部操作栏
-        if (multiSelect) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 14.dp)
-                    .glassCard(palette = palette, corner = 22)
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                    .navigationBarsPadding(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                BatchButton(stringResource(R.string.downloads_pause), primary, secondary) { viewModel.pauseSelected() }
-                BatchButton(stringResource(R.string.downloads_resume), primary, secondary) { viewModel.resumeSelected() }
-                BatchButton(stringResource(R.string.download_cancel), primary, secondary) { viewModel.cancelSelected() }
-                Spacer(Modifier.weight(1f))
-                BatchButton(
-                    text = stringResource(R.string.Delete),
-                    primary = Color(0xFFFFB4B4),
-                    secondary = secondary,
-                    danger = true,
-                ) { viewModel.requestDeleteSelected() }
-            }
-        }
+                        // ② 存储
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .glassCard(palette = palette, corner = 22)
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(R.string.downloads_used), fontSize = 12.5.sp, color = secondary)
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    text = SongDetailFormat.bytes(snapshot.directoryBytes).ifBlank { stringResource(R.string.downloads_zero) },
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = primary,
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            val usedFraction = if (tasks.any { it.total > 0 }) {
+                                (tasks.sumOf { it.downloaded }.toFloat() / tasks.sumOf { it.total }.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            } else 0f
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(7.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(secondary.copy(alpha = 0.16f)),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth(usedFraction)
+                                        .height(7.dp)
+                                        .background(Color(palette.primaryDark)),
+                                )
+                            }
+                            Spacer(Modifier.height(7.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = snapshot.directoryPath,
+                                    fontSize = 10.5.sp,
+                                    color = secondary.copy(alpha = 0.75f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.MiddleEllipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = stringResource(R.string.downloads_clear_cache),
+                                    fontSize = 10.5.sp,
+                                    color = Color(highlightOnGlassCard(palette)),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable { viewModel.clearCache() }
+                                        .padding(start = 10.dp, top = 4.dp, bottom = 4.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
 
-        // 更多菜单
-        menuTask?.let { task ->
-            Dialog(onDismissRequest = { menuTask = null }) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0xFF171A22))
-                        .padding(18.dp),
-                ) {
-                    Text(task.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        text = listOf(task.artist, task.format, formatBytes(task.total)).filter { it.isNotBlank() }.joinToString(" · "),
-                        fontSize = 11.sp,
-                        color = secondary,
-                        modifier = Modifier.padding(top = 3.dp, bottom = 10.dp),
-                    )
-                    if (task.state == DownloadState.Done) {
-                        MenuRow(stringResource(R.string.downloads_song_info), primary) {
-                            menuTask = null
-                            viewModel.openSongInfo(task.songId)
+                        // ③ 筛选
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val chips = listOf(
+                                DownloadsViewModel.Filter.All to stringResource(R.string.downloads_filter_all) to tasks.size,
+                                DownloadsViewModel.Filter.Running to stringResource(R.string.downloads_filter_running) to
+                                    tasks.count { it.state == DownloadState.Running || it.state == DownloadState.Queued || it.state == DownloadState.Paused },
+                                DownloadsViewModel.Filter.Done to stringResource(R.string.downloads_filter_done) to
+                                    tasks.count { it.state == DownloadState.Done },
+                                DownloadsViewModel.Filter.Failed to stringResource(R.string.downloads_filter_failed) to
+                                    tasks.count { it.state == DownloadState.Failed },
+                            )
+                            chips.forEach { (pair, count) ->
+                                val (f, label) = pair
+                                GlassChip(
+                                    label = if (count > 0) "$label $count" else label,
+                                    selected = filter == f,
+                                    onClick = { viewModel.setFilter(f) },
+                                    palette = palette,
+                                    compact = true,
+                                )
+                            }
                         }
-                        MenuRow(stringResource(R.string.downloads_add_to_library), Color(0xFF7BE3C4)) {
-                            viewModel.addToLibrary(task.songId)
-                            menuTask = null
+                        Spacer(Modifier.height(6.dp))
+                        if (tasks.isNotEmpty()) {
+                            Text(
+                                text = stringResource(R.string.downloads_long_press_hint),
+                                fontSize = 10.sp,
+                                color = secondary.copy(alpha = 0.7f),
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                            )
                         }
+                        Spacer(Modifier.height(4.dp))
                     }
-                    when (task.state) {
-                        DownloadState.Running, DownloadState.Queued -> MenuRow("暂停", primary) {
-                            viewModel.pause(task.songId); menuTask = null
+
+                    // ④ 任务列表 / 空态
+                    if (shown.isEmpty()) {
+                        EmptyDownloads(primary = primary, secondary = secondary, hasTasks = tasks.isNotEmpty())
+                    } else {
+                        shown.forEach { task ->
+                            TaskCard(
+                                task = task,
+                                selected = task.songId in selected,
+                                multiSelect = multiSelect,
+                                speed = speeds[task.songId] ?: 0L,
+                                onOpenMenu = { menuTask = task },
+                                onLongPress = { viewModel.enterMultiSelect(task.songId) },
+                                onToggleSelect = { viewModel.toggleSelected(task.songId) },
+                                onPause = { viewModel.pause(task.songId) },
+                                onResume = { viewModel.resume(task.songId) },
+                                onCancel = { viewModel.cancel(task.songId) },
+                                onDelete = { viewModel.requestDelete(task.songId) },
+                                onAddToLibrary = { viewModel.addToLibrary(task.songId) },
+                            )
+                            Spacer(Modifier.height(9.dp))
                         }
-                        DownloadState.Paused, DownloadState.Failed -> MenuRow(
-                            if (task.state == DownloadState.Failed) stringResource(R.string.downloads_retry) else stringResource(R.string.downloads_resume),
-                            primary,
-                        ) { viewModel.resume(task.songId); menuTask = null }
-                        DownloadState.Done -> Unit
-                    }
-                    if (task.state != DownloadState.Done) {
-                        MenuRow(stringResource(R.string.download_cancel), primary) {
-                            viewModel.cancel(task.songId); menuTask = null
-                        }
-                    }
-                    MenuRow(
-                        text = stringResource(if (task.state == DownloadState.Done) R.string.downloads_delete_file else R.string.Delete),
-                        color = Color(0xFFFFB4B4),
-                    ) {
-                        menuTask = null
-                        viewModel.requestDelete(task.songId)
                     }
                 }
-            }
-        }
 
-        // 删除确认（可选连文件一起删）
-        if (deleteRequest.ids.isNotEmpty()) {
-            var deleteFiles by remember { mutableStateOf(true) }
-            Dialog(onDismissRequest = { viewModel.dismissDeleteDialog() }) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0xFF171A22))
-                        .padding(18.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.downloads_delete_title, deleteRequest.ids.size),
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = primary,
+                // 设置抽屉（右侧覆盖面板）：统一走淡入上浮，不参与整页推入的层级
+                FadeUpPage(visible = showSettings) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.5f))
+                            .clickable { viewModel.toggleSettings() },
                     )
-                    if (deleteRequest.doneCount + deleteRequest.runningCount > 0) {
-                        Text(
-                            text = stringResource(
-                                R.string.downloads_delete_sub,
-                                deleteRequest.doneCount,
-                                deleteRequest.runningCount,
-                            ),
-                            fontSize = 11.sp,
-                            color = secondary,
-                            modifier = Modifier.padding(top = 3.dp),
-                        )
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        Spacer(Modifier.weight(0.14f))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .weight(0.86f)
+                                .background(Color(0xFF14161E))
+                                .padding(horizontal = 18.dp, vertical = 28.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.downloads_settings),
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = primary,
+                                    )
+                                    Text(
+                                        text = snapshot.directoryPath,
+                                        fontSize = 10.sp,
+                                        color = secondary.copy(alpha = 0.75f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.MiddleEllipsis,
+                                        modifier = Modifier.padding(top = 3.dp),
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(secondary.copy(alpha = 0.12f))
+                                        .clickable { viewModel.toggleSettings() },
+                                    contentAlignment = Alignment.Center,
+                                ) { Text("✕", fontSize = 13.sp, color = secondary) }
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            DrawerRow(
+                                label = stringResource(R.string.downloads_dir),
+                                value = snapshot.directoryPath,
+                                primary = primary,
+                                secondary = secondary,
+                            )
+                            DrawerRow(
+                                label = stringResource(R.string.downloads_speed_limit),
+                                value = if (speedKbps > 0) "$speedKbps KB/s" else stringResource(R.string.downloads_speed_unlimited),
+                                primary = primary,
+                                secondary = secondary,
+                                onClick = viewModel::cycleSpeedLimit,
+                            )
+                            DrawerRow(
+                                label = stringResource(R.string.downloads_concurrency),
+                                value = concurrent.toString(),
+                                primary = primary,
+                                secondary = secondary,
+                                onClick = viewModel::cycleConcurrent,
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Text(
+                                text = stringResource(R.string.downloads_more),
+                                fontSize = 10.sp,
+                                color = secondary.copy(alpha = 0.6f),
+                                modifier = Modifier.padding(bottom = 2.dp),
+                            )
+                            DrawerRow(
+                                label = stringResource(R.string.downloads_clear_completed),
+                                value = "",
+                                primary = primary,
+                                secondary = secondary,
+                                onClick = { viewModel.clearCompleted(); viewModel.toggleSettings() },
+                            )
+                            DrawerRow(
+                                label = stringResource(R.string.downloads_clear_all),
+                                value = "",
+                                primary = primary,
+                                secondary = secondary,
+                                onClick = { viewModel.clearAll(); viewModel.toggleSettings() },
+                            )
+                            DrawerRow(
+                                label = stringResource(R.string.downloads_clear_cache),
+                                value = SongDetailFormat.bytes(snapshot.directoryBytes).ifBlank { stringResource(R.string.downloads_zero) },
+                                primary = primary,
+                                secondary = secondary,
+                                onClick = { viewModel.clearCache(); viewModel.toggleSettings() },
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = stringResource(R.string.downloads_empty),
+                                fontSize = 10.sp,
+                                color = secondary.copy(alpha = 0.55f),
+                                lineHeight = 15.sp,
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(12.dp))
+                }
+
+                // 多选底部操作栏
+                if (multiSelect) {
                     Row(
                         modifier = Modifier
+                            .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(secondary.copy(alpha = 0.07f))
-                            .clickable { deleteFiles = !deleteFiles }
-                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                            .padding(horizontal = 14.dp, vertical = 14.dp)
+                            .glassCard(palette = palette, corner = 22)
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .navigationBarsPadding(),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Box(
+                        BatchButton(stringResource(R.string.downloads_pause), primary, secondary) { viewModel.pauseSelected() }
+                        BatchButton(stringResource(R.string.downloads_resume), primary, secondary) { viewModel.resumeSelected() }
+                        BatchButton(stringResource(R.string.download_cancel), primary, secondary) { viewModel.cancelSelected() }
+                        Spacer(Modifier.weight(1f))
+                        BatchButton(
+                            text = stringResource(R.string.Delete),
+                            primary = Color(0xFFFFB4B4),
+                            secondary = secondary,
+                            danger = true,
+                        ) { viewModel.requestDeleteSelected() }
+                    }
+                }
+
+                // 更多菜单
+                menuTask?.let { task ->
+                    Dialog(onDismissRequest = { menuTask = null }) {
+                        Column(
                             modifier = Modifier
-                                .size(20.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(if (deleteFiles) Color(palette.primaryDark) else secondary.copy(alpha = 0.25f)),
-                            contentAlignment = Alignment.Center,
-                        ) { if (deleteFiles) Text("✓", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold) }
-                        Spacer(Modifier.width(11.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.downloads_delete_with_file), fontSize = 13.sp, color = primary)
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(Color(0xFF171A22))
+                                .padding(18.dp),
+                        ) {
+                            Text(task.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                text = stringResource(R.string.downloads_delete_with_file_sub, formatBytes(deleteRequest.bytes)),
-                                fontSize = 10.sp,
-                                color = secondary.copy(alpha = 0.75f),
-                                modifier = Modifier.padding(top = 2.dp),
+                                text = listOf(task.artist, task.format, formatBytes(task.total)).filter { it.isNotBlank() }.joinToString(" · "),
+                                fontSize = 11.sp,
+                                color = secondary,
+                                modifier = Modifier.padding(top = 3.dp, bottom = 10.dp),
                             )
+                            if (task.state == DownloadState.Done) {
+                                MenuRow(stringResource(R.string.downloads_song_info), primary) {
+                                    menuTask = null
+                                    viewModel.openSongInfo(task.songId)
+                                }
+                                MenuRow(stringResource(R.string.downloads_add_to_library), Color(0xFF7BE3C4)) {
+                                    viewModel.addToLibrary(task.songId)
+                                    menuTask = null
+                                }
+                            }
+                            when (task.state) {
+                                DownloadState.Running, DownloadState.Queued -> MenuRow("暂停", primary) {
+                                    viewModel.pause(task.songId); menuTask = null
+                                }
+                                DownloadState.Paused, DownloadState.Failed -> MenuRow(
+                                    if (task.state == DownloadState.Failed) stringResource(R.string.downloads_retry) else stringResource(R.string.downloads_resume),
+                                    primary,
+                                ) { viewModel.resume(task.songId); menuTask = null }
+                                DownloadState.Done -> Unit
+                            }
+                            if (task.state != DownloadState.Done) {
+                                MenuRow(stringResource(R.string.download_cancel), primary) {
+                                    viewModel.cancel(task.songId); menuTask = null
+                                }
+                            }
+                            MenuRow(
+                                text = stringResource(if (task.state == DownloadState.Done) R.string.downloads_delete_file else R.string.Delete),
+                                color = Color(0xFFFFB4B4),
+                            ) {
+                                menuTask = null
+                                viewModel.requestDelete(task.songId)
+                            }
                         }
                     }
-                    Text(
-                        text = stringResource(R.string.downloads_delete_record_only),
-                        fontSize = 10.sp,
-                        color = secondary.copy(alpha = 0.65f),
-                        lineHeight = 15.sp,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = stringResource(R.string.Cancel),
-                            fontSize = 13.sp,
-                            color = primary,
-                            textAlign = TextAlign.Center,
+                }
+
+                // 删除确认（可选连文件一起删）
+                if (deleteRequest.ids.isNotEmpty()) {
+                    var deleteFiles by remember { mutableStateOf(true) }
+                    Dialog(onDismissRequest = { viewModel.dismissDeleteDialog() }) {
+                        Column(
                             modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(secondary.copy(alpha = 0.10f))
-                                .clickable { viewModel.dismissDeleteDialog() }
-                                .padding(vertical = 12.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.downloads_delete_title, deleteRequest.ids.size),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1A0F0F),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFFFF8E8E))
-                                .clickable { viewModel.confirmDelete(deleteFiles) }
-                                .padding(vertical = 12.dp),
-                        )
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(Color(0xFF171A22))
+                                .padding(18.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.downloads_delete_title, deleteRequest.ids.size),
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primary,
+                            )
+                            if (deleteRequest.doneCount + deleteRequest.runningCount > 0) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.downloads_delete_sub,
+                                        deleteRequest.doneCount,
+                                        deleteRequest.runningCount,
+                                    ),
+                                    fontSize = 11.sp,
+                                    color = secondary,
+                                    modifier = Modifier.padding(top = 3.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(secondary.copy(alpha = 0.07f))
+                                    .clickable { deleteFiles = !deleteFiles }
+                                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (deleteFiles) Color(palette.primaryDark) else secondary.copy(alpha = 0.25f)),
+                                    contentAlignment = Alignment.Center,
+                                ) { if (deleteFiles) Text("✓", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold) }
+                                Spacer(Modifier.width(11.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.downloads_delete_with_file), fontSize = 13.sp, color = primary)
+                                    Text(
+                                        text = stringResource(R.string.downloads_delete_with_file_sub, formatBytes(deleteRequest.bytes)),
+                                        fontSize = 10.sp,
+                                        color = secondary.copy(alpha = 0.75f),
+                                        modifier = Modifier.padding(top = 2.dp),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = stringResource(R.string.downloads_delete_record_only),
+                                fontSize = 10.sp,
+                                color = secondary.copy(alpha = 0.65f),
+                                lineHeight = 15.sp,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    text = stringResource(R.string.Cancel),
+                                    fontSize = 13.sp,
+                                    color = primary,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(secondary.copy(alpha = 0.10f))
+                                        .clickable { viewModel.dismissDeleteDialog() }
+                                        .padding(vertical = 12.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.downloads_delete_title, deleteRequest.ids.size),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF1A0F0F),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color(0xFFFF8E8E))
+                                        .clickable { viewModel.confirmDelete(deleteFiles) }
+                                        .padding(vertical = 12.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable

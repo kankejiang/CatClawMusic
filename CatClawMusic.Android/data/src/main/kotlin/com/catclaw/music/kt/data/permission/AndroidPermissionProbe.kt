@@ -1,6 +1,8 @@
 package com.catclaw.music.kt.data.permission
 
 import android.Manifest
+import android.app.AppOpsManager
+import android.os.Process
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -27,6 +29,7 @@ class AndroidPermissionProbe @Inject constructor(
 ) {
 
     fun snapshot(): PermissionSnapshot = PermissionSnapshot(
+        recordAudio = granted(Manifest.permission.RECORD_AUDIO) && recordAudioAppOpAllowed(),
         audio = granted(audioPermission()),
         manageStorage = Environment.isExternalStorageManager(),
         overlay = OverlayPermission.granted(appContext),
@@ -47,11 +50,15 @@ class AndroidPermissionProbe @Inject constructor(
             .putExtra(Settings.EXTRA_APP_PACKAGE, appContext.packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         PermissionKind.Audio -> null
+        PermissionKind.RecordAudio -> null
     }
 
     /** 需要走运行时弹窗的项（目前只有音频读取） */
-    fun runtimePermissions(kind: PermissionKind): Array<String> =
-        if (kind == PermissionKind.Audio) arrayOf(audioPermission()) else emptyArray()
+    fun runtimePermissions(kind: PermissionKind): Array<String> = when (kind) {
+        PermissionKind.RecordAudio -> arrayOf(Manifest.permission.RECORD_AUDIO)
+        PermissionKind.Audio -> arrayOf(audioPermission())
+        else -> emptyArray()
+    }
 
     fun appSettingsIntent(): Intent = Intent(
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -65,6 +72,17 @@ class AndroidPermissionProbe @Inject constructor(
     private fun audioPermission(): String =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO
         else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    /** MIUI 有时框架权限已授但 AppOps 还是 ignore；权限页要反映真正能不能录音 */
+    private fun recordAudioAppOpAllowed(): Boolean {
+        val appOps = appContext.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return true
+        val mode = appOps.unsafeCheckOpNoThrow(
+            AppOpsManager.OPSTR_RECORD_AUDIO,
+            Process.myUid(),
+            appContext.packageName,
+        )
+        return mode == AppOpsManager.MODE_ALLOWED || mode == AppOpsManager.MODE_DEFAULT
+    }
 
     private fun granted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(appContext, permission) == PackageManager.PERMISSION_GRANTED

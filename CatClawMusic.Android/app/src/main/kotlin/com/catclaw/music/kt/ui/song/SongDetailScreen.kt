@@ -29,6 +29,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import com.catclaw.music.kt.ui.components.FadeUpPage
+import com.catclaw.music.kt.ui.components.rememberLastNonNull
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -150,52 +152,11 @@ fun SongDetailScreen(
     var lyricsMatchTarget by remember {
         mutableStateOf<com.catclaw.music.kt.lyrico.ui.LyricsMatchTarget?>(null)
     }
-    lyricsMatchTarget?.let { target ->
-        com.catclaw.music.kt.ui.lyrics.LyricsMatchScreen(
-            target = target,
-            onBack = { lyricsMatchTarget = null },
-        )
-        return
-    }
     // 封面匹配覆盖层（与歌词匹配并列入口）
     var coverMatchOpen by remember { mutableStateOf(false) }
     // 标签编辑覆盖层
     var tagEditOpen by remember { mutableStateOf(false) }
-    if (tagEditOpen) {
-        detail?.let { d ->
-            com.catclaw.music.kt.ui.lyrics.MetadataEditScreen(
-                target = com.catclaw.music.kt.lyrico.ui.LyricsMatchTarget(
-                    songId = d.id,
-                    title = d.title,
-                    artist = d.artist,
-                    album = d.album,
-                    durationMs = d.durationSeconds * 1000L,
-                    filePath = d.filePath,
-                ),
-                currentGenre = d.genre,
-                currentYear = d.year,
-                currentTrack = d.trackNumber,
-                onBack = { tagEditOpen = false },
-            )
-            return
-        }
-    }
-    if (coverMatchOpen) {
-        detail?.let { d ->
-            com.catclaw.music.kt.ui.lyrics.CoverMatchScreen(
-                target = com.catclaw.music.kt.lyrico.ui.LyricsMatchTarget(
-                    songId = d.id,
-                    title = d.title,
-                    artist = d.artist,
-                    album = d.album,
-                    durationMs = d.durationSeconds * 1000L,
-                    filePath = d.filePath,
-                ),
-                onBack = { coverMatchOpen = false },
-            )
-            return
-        }
-    }
+    Box(modifier = Modifier.fillMaxSize()) {
     // 复制路径的回执：这一页没有 Toast，给一行会自己消失的提示（与诊断日志页同一做法）
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) {
@@ -476,6 +437,53 @@ fun SongDetailScreen(
             },
             onDismiss = { menuOpen = false },
         )
+    }
+
+        // ── 工具型模态：淡入 + 上浮（方案 A 的浅层级补充，不横推） ──
+        val shownLyricsMatch = rememberLastNonNull(lyricsMatchTarget)
+        FadeUpPage(visible = lyricsMatchTarget != null) {
+            shownLyricsMatch?.let { target ->
+                com.catclaw.music.kt.ui.lyrics.LyricsMatchScreen(
+                    target = target,
+                    onBack = { lyricsMatchTarget = null },
+                )
+            }
+        }
+        val shownTagDetail = rememberLastNonNull(detail)
+        FadeUpPage(visible = tagEditOpen && shownTagDetail != null) {
+            shownTagDetail?.let { d ->
+                com.catclaw.music.kt.ui.lyrics.MetadataEditScreen(
+                    target = com.catclaw.music.kt.lyrico.ui.LyricsMatchTarget(
+                        songId = d.id,
+                        title = d.title,
+                        artist = d.artist,
+                        album = d.album,
+                        durationMs = d.durationSeconds * 1000L,
+                        filePath = d.filePath,
+                    ),
+                    currentGenre = d.genre,
+                    currentYear = d.year,
+                    currentTrack = d.trackNumber,
+                    onBack = { tagEditOpen = false },
+                )
+            }
+        }
+        val shownCoverDetail = rememberLastNonNull(detail)
+        FadeUpPage(visible = coverMatchOpen && shownCoverDetail != null) {
+            shownCoverDetail?.let { d ->
+                com.catclaw.music.kt.ui.lyrics.CoverMatchScreen(
+                    target = com.catclaw.music.kt.lyrico.ui.LyricsMatchTarget(
+                        songId = d.id,
+                        title = d.title,
+                        artist = d.artist,
+                        album = d.album,
+                        durationMs = d.durationSeconds * 1000L,
+                        filePath = d.filePath,
+                    ),
+                    onBack = { coverMatchOpen = false },
+                )
+            }
+        }
     }
 }
 

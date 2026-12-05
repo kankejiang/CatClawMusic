@@ -6,9 +6,10 @@ package com.catclaw.music.kt.data.permission
  * 为什么要单独抽出来测：这页全部的逻辑就是「快照 → 四行」，而它的错法很隐蔽
  * （漏一行、状态与动作文字接反、顺序变了），编译与肉眼都发现不了。
  */
-enum class PermissionKind { Audio, ManageStorage, Overlay, Notification }
+enum class PermissionKind { RecordAudio, Audio, ManageStorage, Overlay, Notification }
 
 data class PermissionSnapshot(
+    val recordAudio: Boolean,
     val audio: Boolean,
     val manageStorage: Boolean,
     val overlay: Boolean,
@@ -21,6 +22,7 @@ data class PermissionRow(val kind: PermissionKind, val granted: Boolean)
 object PermissionInventory {
 
     val ORDER = listOf(
+        PermissionKind.RecordAudio,
         PermissionKind.Audio,
         PermissionKind.ManageStorage,
         PermissionKind.Overlay,
@@ -32,6 +34,7 @@ object PermissionInventory {
     }
 
     fun grantedOf(snapshot: PermissionSnapshot, kind: PermissionKind): Boolean = when (kind) {
+        PermissionKind.RecordAudio -> snapshot.recordAudio
         PermissionKind.Audio -> snapshot.audio
         PermissionKind.ManageStorage -> snapshot.manageStorage
         PermissionKind.Overlay -> snapshot.overlay

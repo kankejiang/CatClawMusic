@@ -87,7 +87,7 @@ class ArchitectureGatesTest {
             "LocalMusicSettingsViewModel.kt", "DownloadsViewModel.kt", "SettingsViewModel.kt",
             "NeteaseImportViewModel.kt", "NeteaseMusicViewModel.kt",
             // 歌单页及其拆分文件直接用 PlaylistEntity 做拖拽排序（B3 收口）
-            "PlaylistScreen.kt", "PlaylistParts.kt", "PlaylistLandscape.kt", "PlaylistShelf.kt",
+            "PlaylistScreen.kt", "PlaylistParts.kt", "PlaylistLandscape.kt", "PlaylistShelf.kt", "PlaylistHomeV3.kt",
         )
         val offenders = kt(File(appRoot, "com/catclaw/music/kt/ui"))
             .filter { it.name !in allowlist }

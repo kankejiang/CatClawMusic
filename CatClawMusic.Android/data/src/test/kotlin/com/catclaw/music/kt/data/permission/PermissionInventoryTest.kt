@@ -9,30 +9,31 @@ import org.junit.Test
 class PermissionInventoryTest {
 
     @Test
-    fun `四行顺序与 MAUI 一致，一项不多一项不少`() {
-        val rows = PermissionInventory.rows(PermissionSnapshot(audio = true, manageStorage = false, overlay = true, notification = false))
+    fun `五行顺序与 MAUI 一致，一项不多一项不少`() {
+        val rows = PermissionInventory.rows(PermissionSnapshot(recordAudio = true, audio = true, manageStorage = false, overlay = true, notification = false))
         assertEquals(
-            listOf(PermissionKind.Audio, PermissionKind.ManageStorage, PermissionKind.Overlay, PermissionKind.Notification),
+            listOf(PermissionKind.RecordAudio, PermissionKind.Audio, PermissionKind.ManageStorage, PermissionKind.Overlay, PermissionKind.Notification),
             rows.map { it.kind },
         )
-        assertEquals(listOf(true, false, true, false), rows.map { it.granted })
+        assertEquals(listOf(true, true, false, true, false), rows.map { it.granted })
     }
 
     @Test
     fun `只有未授予的行才给「去授权」`() {
-        val rows = PermissionInventory.rows(PermissionSnapshot(audio = true, manageStorage = false, overlay = true, notification = false))
-        assertEquals(listOf(false, true, false, true), rows.map { PermissionInventory.actionIsRequest(it) })
+        val rows = PermissionInventory.rows(PermissionSnapshot(recordAudio = true, audio = true, manageStorage = false, overlay = true, notification = false))
+        assertEquals(listOf(false, false, true, false, true), rows.map { PermissionInventory.actionIsRequest(it) })
     }
 
     @Test
     fun `快照与行的对应取自 kind 而不是位置 —— 漏一项会立刻红`() {
-        val all = PermissionSnapshot(true, true, true, true)
+        val all = PermissionSnapshot(true, true, true, true, true)
         PermissionInventory.ORDER.forEach {
             assertTrue(it.name, PermissionInventory.grantedOf(all, it))
         }
         // 逐项单独关掉，确认关的是它自己而不是别人
         PermissionInventory.ORDER.forEach { kind ->
             val off = PermissionSnapshot(
+                recordAudio = kind != PermissionKind.RecordAudio,
                 audio = kind != PermissionKind.Audio,
                 manageStorage = kind != PermissionKind.ManageStorage,
                 overlay = kind != PermissionKind.Overlay,

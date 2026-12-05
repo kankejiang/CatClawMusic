@@ -30,12 +30,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,6 +54,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -86,14 +86,79 @@ import com.catclaw.music.kt.ui.theme.blend
 import kotlin.random.Random
 import java.util.Calendar
 
-/** 发现页的卡片/货架/行等小组件（从 SearchScreen.kt 拆出） */
+/**
+ * 发现页入场方向：dir = -1 从左进（来自左边页签/左滑），+1 从右进；
+ * token 每次进入发现页 +1（用于重播），animate=false 时所有块直接静止（滚动/回看不再重播）。
+ */
+internal data class DiscoverEntrance(
+    val dir: Int = -1,
+    val animate: Boolean = false,
+    /** 尚未开始入场：先把内容摆到起点（屏幕外/透明），避免先渲染终态再跳回起点造成闪烁 */
+    val hidden: Boolean = false,
+    /** 本次入场序号：每次进入发现页 +1，用于让已在屏上的块重新起播 */
+    val session: Int = 0,
+    /** 本次入场开始的时间（elapsedRealtime）：之后才组合出来的块（滚动进来的）不做动画 */
+    val startedAt: Long = 0L,
+)
+
+/**
+ * 发现页的「依次横向滑入」——参考 demo 方案 A：
+ * - 位移 48–120dp 纯水平（不缩不放），透明度在前 30% 就到位，剩下时长能看清滑入过程；
+ * - ease-out（0.16, 0.84, 0.24, 1）560ms；
+ * - order 越大越晚入场，同排按入场方向决定先后（左入左先、右入右先）。
+ * 只动 graphicsLayer 的 alpha/translationX，不触发重排，滚动更稳。
+ */
 @Composable
-internal fun StaggerIn(index: Int, content: @Composable () -> Unit) {
-    AnimatedVisibility(
-        visibleState = remember { MutableTransitionState(false).apply { targetState = true } },
-        enter = slideInHorizontally(
-            tween(320, delayMillis = index * 50, easing = LinearOutSlowInEasing),
-        ) { it } + fadeIn(tween(140, delayMillis = index * 50)),
+internal fun RevealIn(
+    entrance: DiscoverEntrance,
+    order: Int,
+    distance: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    // 只在「入场瞬间就在屏上」的块上做动画：
+    // 入场开始 ~280ms 之后才组合出来的块（LazyColumn/LazyRow 滚动进来的）直接按终态渲染，
+    // 不补入场动画 —— 否则往下滑时最下面的推荐艺人会空一大块，要等 order 延迟到才出现。
+    // 注意：这是按"本次 session 入场时是否已在屏上"一次性判定的，之后 animate→done 不会换分支，
+    // 避免动画结束时内容重建造成的闪烁（封面短暂空白）。
+    val sessionAnimated = remember(entrance.session) {
+        entrance.startedAt > 0L &&
+            android.os.SystemClock.elapsedRealtime() - entrance.startedAt <= 280L
+    }
+    if (!sessionAnimated && !entrance.hidden) {
+        Box(modifier = modifier) { content() }
+        return
+    }
+    // hidden（未入场/已离场）与 animated 用同一套结构，只改 graphicsLayer，内容不重建
+    val progress = remember(entrance.session, order) { Animatable(if (entrance.animate) 0f else 1f) }
+    LaunchedEffect(entrance.session, entrance.hidden, order) {
+        when {
+            entrance.hidden -> progress.snapTo(0f)
+            entrance.animate -> {
+                progress.snapTo(0f)
+                kotlinx.coroutines.delay(order * 42L)
+                progress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = 560,
+                        easing = CubicBezierEasing(0.16f, 0.84f, 0.24f, 1f),
+                    ),
+                )
+            }
+        }
+    }
+    val dx = with(LocalDensity.current) { distance.toPx() } * entrance.dir
+    Box(
+        modifier = modifier.graphicsLayer {
+            if (entrance.hidden) {
+                alpha = 0f
+                translationX = dx
+            } else {
+                val p = progress.value
+                alpha = (p / 0.30f).coerceIn(0f, 1f)
+                translationX = (1f - p) * dx
+            }
+        },
     ) { content() }
 }
 
@@ -112,8 +177,12 @@ internal fun LazyListScope.recommendItems(
     onOpenAlbums: () -> Unit,
     onOpenArtists: () -> Unit,
     neteaseLoggedIn: Boolean,
+    entrance: DiscoverEntrance = DiscoverEntrance(),
 ) {
     val hero = sections.daily.firstOrNull()
+    val fromLeft = entrance.dir < 0
+    // 同排元素的入场顺序：左入左先 / 右入右先
+    fun rank(index: Int, count: Int): Int = if (fromLeft) index else (count - 1 - index)
 
     if (hero == null && albums.isEmpty() && artists.isEmpty()) {
         item("rec_empty") {
@@ -125,9 +194,9 @@ internal fun LazyListScope.recommendItems(
         }
     }
 
-    // ① 每日推荐英雄卡（横屏时卡片内部自动变成「封面 + 文字」横排）
+    // ① 每日推荐英雄卡
     if (hero != null) item("rec_hero") {
-        StaggerIn(index = 0) {
+        RevealIn(entrance = entrance, order = 1, distance = 120.dp) {
             DailyHero(
                 song = hero,
                 onPlay = { viewModel.play(sections.daily, 0) },
@@ -139,72 +208,94 @@ internal fun LazyListScope.recommendItems(
         }
     }
 
-    // ② 四个入口：横屏竖屏都是一行四个（横屏宽度够，不需要折成 2×2）
+    // ② 快捷入口：逐颗依次滑入（左入左到右、右入右到左）
     item("rec_quick") {
-        StaggerIn(index = 1) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                QuickTile(R.drawable.ic_spark, stringResource(R.string.disc_tag_ai), Modifier.weight(1f), onAskYuki)
-                QuickTile(R.drawable.ic_shuffle, stringResource(R.string.disc_tag_shuffle), Modifier.weight(1f), viewModel::shuffleAll)
-                if (neteaseLoggedIn) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val tileCount = if (neteaseLoggedIn) 5 else 4
+            var tileIndex = 0
+            fun tileOrder(): Int = 2 + rank(tileIndex++, tileCount)
+            RevealIn(entrance, tileOrder(), 64.dp, Modifier.weight(1f)) {
+                QuickTile(R.drawable.ic_spark, stringResource(R.string.disc_tag_ai), Modifier.fillMaxWidth(), onAskYuki)
+            }
+            RevealIn(entrance, tileOrder(), 64.dp, Modifier.weight(1f)) {
+                QuickTile(R.drawable.ic_shuffle, stringResource(R.string.disc_tag_shuffle), Modifier.fillMaxWidth(), viewModel::shuffleAll)
+            }
+            if (neteaseLoggedIn) {
+                RevealIn(entrance, tileOrder(), 64.dp, Modifier.weight(1f)) {
                     QuickTile(
                         R.drawable.ic_private_fm,
                         stringResource(R.string.netease_private_fm),
-                        Modifier.weight(1f),
+                        Modifier.fillMaxWidth(),
                         viewModel::startNeteaseFm,
                     )
                 }
-                QuickTile(R.drawable.ic_rank, stringResource(R.string.disc_tag_top), Modifier.weight(1f)) {
+            }
+            RevealIn(entrance, tileOrder(), 64.dp, Modifier.weight(1f)) {
+                QuickTile(R.drawable.ic_rank, stringResource(R.string.disc_tag_top), Modifier.fillMaxWidth()) {
                     if (sections.frequent.isNotEmpty()) viewModel.play(sections.frequent, 0)
                 }
-                QuickTile(R.drawable.ic_favorite, stringResource(R.string.disc_favorite), Modifier.weight(1f), viewModel::playFavorites)
+            }
+            RevealIn(entrance, tileOrder(), 64.dp, Modifier.weight(1f)) {
+                QuickTile(R.drawable.ic_favorite, stringResource(R.string.disc_favorite), Modifier.fillMaxWidth(), viewModel::playFavorites)
             }
         }
     }
 
-    // ③ 推荐歌曲 / ④ 推荐专辑：横屏并排两列（一屏放得下两组货架，竖屏仍是一上一下）
+    // ③ 推荐歌曲 / ④ 推荐专辑
     val recSongs = (sections.daily + sections.fresh + sections.frequent).distinctBy { it.id }.take(10)
     val songsShelf: @Composable () -> Unit = {
         Column {
-            RailHead(stringResource(R.string.disc_songs_rec), onSeeAll = onOpenSongs, primary = primary, secondary = secondary)
+            RevealIn(entrance, 7, 48.dp) {
+                RailHead(stringResource(R.string.disc_songs_rec), onSeeAll = onOpenSongs, primary = primary, secondary = secondary)
+            }
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 18.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 itemsIndexed(recSongs, key = { _, song -> "s${song.id}" }) { index, song ->
-                    SongRailCard(song) { viewModel.play(recSongs, index) }
+                    RevealIn(entrance, 8 + rank(index, recSongs.size), 76.dp) {
+                        SongRailCard(song) { viewModel.play(recSongs, index) }
+                    }
                 }
             }
         }
     }
     val albumsShelf: @Composable () -> Unit = {
         Column {
-            RailHead(stringResource(R.string.disc_albums_rec), onSeeAll = onOpenAlbums, primary = primary, secondary = secondary)
+            RevealIn(entrance, 12, 48.dp) {
+                RailHead(stringResource(R.string.disc_albums_rec), onSeeAll = onOpenAlbums, primary = primary, secondary = secondary)
+            }
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 18.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(albums.take(8), key = { "a${it.id}" }) { album ->
-                    RailAlbumCard(album) { onOpenDetail(LibraryDetail(LibraryKind.Albums, album.id, album.title)) }
+                    RevealIn(entrance, 13 + rank(albums.take(8).indexOf(album), minOf(albums.size, 8)), 76.dp) {
+                        RailAlbumCard(album) { onOpenDetail(LibraryDetail(LibraryKind.Albums, album.id, album.title)) }
+                    }
                 }
             }
         }
     }
-    if (recSongs.isNotEmpty()) item("rec_songs") { StaggerIn(index = 2) { songsShelf() } }
-    if (albums.isNotEmpty()) item("rec_albums") { StaggerIn(index = 2) { albumsShelf() } }
+    if (recSongs.isNotEmpty()) item("rec_songs") { songsShelf() }
+    if (albums.isNotEmpty()) item("rec_albums") { albumsShelf() }
 
     // ⑤ 推荐艺人：10 位，横滑
     if (artists.isNotEmpty()) item("rec_artists") {
-        StaggerIn(index = 3) {
-            Column {
+        val shown = artists.take(10)
+        Column {
+            RevealIn(entrance, 17, 48.dp) {
                 RailHead(stringResource(R.string.disc_artists_rec), onSeeAll = onOpenArtists, primary = primary, secondary = secondary)
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(artists.take(10), key = { "r${it.id}" }) { artist ->
+            }
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(shown, key = { "r${it.id}" }) { artist ->
+                    RevealIn(entrance, 18 + rank(shown.indexOf(artist), shown.size), 60.dp) {
                         ArtistBubble(artist) { onOpenDetail(LibraryDetail(LibraryKind.Artists, artist.id, artist.name)) }
                     }
                 }
@@ -212,8 +303,6 @@ internal fun LazyListScope.recommendItems(
         }
     }
 }
-
-
 
 /** 每日推荐英雄卡：封面铺满，底部渐变遮罩上压标题/歌手/两个胶囊 */
 @Composable

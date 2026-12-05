@@ -466,6 +466,7 @@ class LxMusicViewModel @Inject constructor(
         val resolvedSource = source.takeIf { it.isNotBlank() } ?: effectiveSource()
         _state.update {
             it.copy(
+                tab = TAB_SONGLIST,
                 playlist = item,
                 playlistSource = resolvedSource,
                 playlistSongs = emptyList(),

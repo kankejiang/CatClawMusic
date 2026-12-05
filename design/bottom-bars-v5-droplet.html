@@ -1,0 +1,569 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CatClaw Music · 底栏「方形水滴」</title>
+<style>
+  :root{
+    --ink:#f2f5ff;
+    --ink-2:rgba(236,240,255,.56);
+    --ink-3:rgba(236,240,255,.32);
+    --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;
+    --ease:cubic-bezier(.22,.8,.28,1);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;min-height:100dvh;
+    display:grid;place-items:center;
+    padding:24px;
+    background:#04050a;
+    color:var(--ink);
+    font-family:var(--font);
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ── 演示屏 ── */
+  .screen{
+    position:relative;
+    width:min(520px,100%);
+    height:min(660px,calc(100dvh - 48px));
+    border-radius:44px;
+    overflow:hidden;
+    isolation:isolate;
+    background:#070910;
+    box-shadow:
+      0 0 0 1px rgba(255,255,255,.085),
+      0 50px 110px -40px rgba(0,0,0,.95);
+  }
+  .screen::after{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.07);
+  }
+
+  /* ── 背景 ── */
+  .stage{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+  .stage i{position:absolute;display:block;border-radius:50%;filter:blur(58px)}
+  .stage i:nth-child(1){width:min(560px,110%);height:380px;left:50%;top:-220px;transform:translateX(-50%);
+    background:radial-gradient(closest-side,rgba(96,124,214,.32),rgba(96,124,214,0) 72%)}
+  .stage i:nth-child(2){width:340px;height:280px;left:-140px;top:34%;
+    background:radial-gradient(closest-side,rgba(124,94,186,.20),rgba(124,94,186,0) 72%)}
+  .stage i:nth-child(3){width:min(620px,120%);height:340px;left:50%;bottom:-220px;transform:translateX(-50%);
+    background:radial-gradient(closest-side,rgba(104,128,210,.30),rgba(104,128,210,0) 70%)}
+  .grain{position:absolute;inset:0;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+  .app{
+    position:relative;z-index:2;
+    height:100%;
+    display:flex;flex-direction:column;
+    padding:26px 18px calc(18px + env(safe-area-inset-bottom));
+  }
+
+  /* ── 顶部 ── */
+  .topline{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .brand{display:flex;align-items:center;gap:8px;font-size:9.5px;font-weight:600;letter-spacing:.24em;color:var(--ink-3)}
+  .brand i{width:5px;height:5px;border-radius:2px;background:rgba(190,205,255,.5);
+    box-shadow:0 0 12px rgba(150,180,255,.65);transform:rotate(45deg)}
+  .chip{
+    display:inline-flex;align-items:center;gap:6px;
+    height:27px;padding:0 10px;border-radius:14px;
+    border:1px solid rgba(255,255,255,.11);
+    background:rgba(255,255,255,.04);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    color:var(--ink-3);font:500 10px/1 var(--font);letter-spacing:.03em;
+    cursor:pointer;transition:color .2s,background .2s,border-color .2s;
+  }
+  .chip:hover{color:var(--ink-2);background:rgba(255,255,255,.07)}
+  .chip .led{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.22);transition:.2s}
+  .chip[aria-pressed="true"]{color:var(--ink);border-color:rgba(190,205,255,.32);background:rgba(150,175,255,.12)}
+  .chip[aria-pressed="true"] .led{background:#cfe0ff;box-shadow:0 0 10px rgba(180,205,255,.9)}
+
+  /* ── 页面（仅为演示「先切页面」） ── */
+  .page{position:relative;flex:1;display:flex;flex-direction:column;min-height:0}
+  .page-head{position:relative;z-index:1;margin:auto 0}
+  .kicker{font-size:9.5px;font-weight:600;letter-spacing:.3em;color:var(--ink-3);
+    display:flex;align-items:center;gap:7px}
+  .kicker b{color:var(--ink-2);font-weight:600}
+  .kicker .rule{width:22px;height:1px;background:linear-gradient(90deg,rgba(255,255,255,.28),transparent)}
+  h1{margin:12px 0 0;font-size:clamp(32px,9vw,40px);line-height:1.08;font-weight:700;letter-spacing:-.025em}
+  .sub{margin:11px 0 0;font-size:12.5px;line-height:1.5;color:var(--ink-2);letter-spacing:.02em}
+  .flow{margin-top:auto;padding-bottom:20px;display:flex;align-items:center;gap:8px;
+    font-size:10px;color:rgba(236,240,255,.30);letter-spacing:.03em}
+  .flow span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .flow i{font-style:normal;font-size:8.5px;color:rgba(236,240,255,.44);
+    width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,.14);
+    display:grid;place-items:center;letter-spacing:0}
+  .flow em{width:12px;height:1px;background:rgba(255,255,255,.12)}
+
+  /* ── 底栏 ── */
+  .dock{position:relative;z-index:3}
+  .tabbar{
+    position:relative;
+    height:70px;
+    border-radius:35px;
+    display:flex;align-items:center;
+    padding:0 5px;
+    background:
+      radial-gradient(120% 170% at 50% -50%,rgba(255,255,255,.16),transparent 64%),
+      linear-gradient(180deg,rgba(72,78,102,.60),rgba(25,28,40,.88));
+    border:1px solid rgba(255,255,255,.17);
+    box-shadow:
+      0 28px 54px -20px rgba(0,0,0,.95),
+      0 6px 20px -12px rgba(0,0,0,.7),
+      inset 0 1px 0 rgba(255,255,255,.21),
+      inset 0 -16px 28px -22px rgba(0,0,0,.95);
+    backdrop-filter:blur(24px) saturate(1.55);
+    -webkit-backdrop-filter:blur(24px) saturate(1.55);
+    isolation:isolate;
+  }
+  .tabbar::before{
+    content:"";position:absolute;left:17%;right:17%;top:0;height:1px;pointer-events:none;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);
+    opacity:.5;
+  }
+
+  .tab{
+    position:relative;z-index:2;
+    flex:1 1 0;min-width:0;
+    height:62px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    padding:0;border:0;background:none;
+    color:rgba(233,238,255,.5);
+    font:500 11px/1 var(--font);letter-spacing:.02em;
+    cursor:pointer;
+    transition:color .3s var(--ease);
+  }
+  .tab .ico{width:23px;height:23px;display:block;transition:transform .36s var(--ease),filter .36s var(--ease)}
+  .tab[aria-selected="true"]{color:#fff}
+  .tab[aria-selected="true"] .ico{transform:scale(1.1);filter:drop-shadow(0 3px 11px rgba(186,206,255,.35))}
+  .tab[aria-selected="false"]:hover{color:rgba(233,238,255,.78)}
+  .tab:active .ico{transform:scale(.93)}
+  .tab.pop .ico{animation:iconPop .44s var(--ease) both}
+  @keyframes iconPop{
+    0%{transform:scale(.84)}
+    52%{transform:scale(1.18)}
+    100%{transform:scale(1.1)}
+  }
+  .tab:focus-visible{outline:2px solid rgba(190,210,255,.7);outline-offset:-7px;border-radius:20px}
+
+  .indicator{
+    position:absolute;inset:0;z-index:1;
+    width:100%;height:100%;
+    overflow:visible;pointer-events:none;
+  }
+
+  @media (max-width:560px){
+    body{padding:0}
+    .screen{width:100vw;height:100dvh;border-radius:0;box-shadow:none}
+    .screen::after{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="screen">
+<div class="stage"><i></i><i></i><i></i></div>
+<div class="grain"></div>
+
+<div class="app">
+  <header class="topline">
+    <div class="brand"><i></i>CATCLAW MUSIC</div>
+    <button class="chip" id="slow" aria-pressed="false"><span class="led"></span>慢放 0.3×</button>
+  </header>
+
+  <main class="page" id="page">
+    <div class="page-head">
+      <div class="kicker"><span>PAGE <b id="pageNo">04</b> / 04</span><span class="rule"></span></div>
+      <h1 id="pageTitle">音乐库</h1>
+      <p class="sub" id="pageSub">本地歌曲 · 专辑 · 最近添加</p>
+    </div>
+    <div class="flow">
+      <span><i>1</i>页面切换</span><em></em>
+      <span><i>2</i>水滴滑行</span><em></em>
+      <span><i>3</i>方形落位</span>
+    </div>
+  </main>
+
+  <footer class="dock">
+    <div class="tabbar" id="tabbar" role="tablist" aria-label="主导航">
+      <svg class="indicator" id="indicator" aria-hidden="true">
+        <defs>
+          <linearGradient id="gFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f2f6ff" stop-opacity=".36"/>
+            <stop offset=".52" stop-color="#e2e9ff" stop-opacity=".25"/>
+            <stop offset="1" stop-color="#cfd9f7" stop-opacity=".15"/>
+          </linearGradient>
+          <linearGradient id="gEdge" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff" stop-opacity=".62"/>
+            <stop offset="1" stop-color="#fff" stop-opacity=".10"/>
+          </linearGradient>
+          <filter id="fGlow" x="-45%" y="-70%" width="190%" height="260%">
+            <feGaussianBlur stdDeviation="8"/>
+          </filter>
+        </defs>
+        <path id="indGlow" filter="url(#fGlow)" fill="#b9ceff" opacity=".15"></path>
+        <path id="indFill" fill="url(#gFill)" stroke="url(#gEdge)" stroke-width="1"></path>
+      </svg>
+
+      <button class="tab" role="tab" data-i="0" aria-selected="false">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+             stroke-linecap="round" stroke-linejoin="round"><path d="M8.7 5.5v13L19.2 12 8.7 5.5Z"/></svg>
+        <span class="lbl">播放</span>
+      </button>
+      <button class="tab" role="tab" data-i="1" aria-selected="false">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+             stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 10.4 12 4l7.8 6.4V19a1.4 1.4 0 0 1-1.4 1.4h-3.9v-5.6H9.5v5.6H5.6A1.4 1.4 0 0 1 4.2 19v-8.6Z"/></svg>
+        <span class="lbl">发现</span>
+      </button>
+      <button class="tab" role="tab" data-i="2" aria-selected="false">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 6.5h8.8M4 11.5h5.9M4 16.5h4.4"/>
+          <path d="M17.2 16.1V7.1"/>
+          <path d="M17.2 7.1c1.7-.5 2.9.1 3.3 1.4"/>
+          <circle cx="15.4" cy="16.4" r="1.85"/>
+        </svg>
+        <span class="lbl">歌单</span>
+      </button>
+      <button class="tab" role="tab" data-i="3" aria-selected="true">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9.1 3.9h6.7a2.7 2.7 0 0 1 2.7 2.7v6.7"/>
+          <rect x="4.3" y="7.6" width="12.3" height="12.3" rx="3"/>
+          <path d="M11.1 10.9v5.1"/>
+          <circle cx="9.6" cy="16.3" r="1.5"/>
+        </svg>
+        <span class="lbl">音乐库</span>
+      </button>
+    </div>
+  </footer>
+</div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ═══════════════════════════════════════════════════════════
+     方形水滴 —— 圆角矩形 ⇄ 椭圆 ⇄ 水滴尾巴 的参数化路径
+     5 段三次贝塞尔闭合：四个边中点做锚点，四角控制点。
+     e: 0=圆角矩形  1=椭圆（运动时变圆，线条更「水」）
+     tail: 拖尾长度，dir: 尾巴朝向（-1 左 / +1 右）
+     ═══════════════════════════════════════════════════════════ */
+  const K  = 0.4477;
+  const K2 = 0.5523;
+
+  function dropPath(cx, cy, a, b, radii, tailL, tailR, sharp, e) {
+    const T = [0, -b], R = [a, 0], B = [0, b], L = [-a, 0];
+    const mix = (p, q) => [p[0] + (q[0] - p[0]) * e, p[1] + (q[1] - p[1]) * e];
+
+    let cTR1 = mix([a - K * radii.tr, -b], [a * K2, -b]);
+    let cTR2 = mix([a, -b + K2 * radii.tr], [a, -b * K2]);
+    let cBR1 = mix([a, b - K2 * radii.br], [a, b * K2]);
+    let cBR2 = mix([a - K * radii.br, b], [a * K2, b]);
+    let cBL1 = mix([-a + K * radii.bl, b], [-a * K2, b]);
+    let cBL2 = mix([-a, b - K2 * radii.bl], [-a, b * K2]);
+    let cTL1 = mix([-a, -b + K2 * radii.tl], [-a, -b * K2]);
+    let cTL2 = mix([-a + K * radii.tl, -b], [-a * K2, -b]);
+
+    const tailCtl = (t) => {
+      const t01 = Math.min(1, t / 22);
+      return {
+        dy: 0.5523 + (0.50 - 0.5523) * t01 * sharp,
+        dx: 0.18 + 0.12 * t01,
+      };
+    };
+
+    if (tailL > 0.4) {
+      const c = tailCtl(tailL);
+      L[0] = -a - tailL;
+      cBL1 = [-a + K * radii.bl - tailL * 0.35, b];
+      cBL2 = [L[0] + tailL * c.dx, b * c.dy];
+      cTL1 = [L[0] + tailL * c.dx, -b * c.dy];
+      cTL2 = [-a + K * radii.tl + tailL * 0.35, -b];
+    }
+    if (tailR > 0.4) {
+      const c = tailCtl(tailR);
+      // 右侧：C1 靠 T（tr1）/ C2 靠尾尖（tr2）；R→B 反过来。装反会折成多边形
+      R[0] = a + tailR;
+      cTR1 = [a - K * radii.tr - tailR * 0.35, -b];
+      cTR2 = [R[0] - tailR * c.dx, -b * c.dy];
+      cBR1 = [R[0] - tailR * c.dx, b * c.dy];
+      cBR2 = [a - K * radii.br + tailR * 0.35, b];
+    }
+
+    const P = (p) => `${(cx + p[0]).toFixed(2)} ${(cy + p[1]).toFixed(2)}`;
+    return [
+      `M ${P(T)}`,
+      `C ${P(cTR1)}, ${P(cTR2)}, ${P(R)}`,
+      `C ${P(cBR1)}, ${P(cBR2)}, ${P(B)}`,
+      `C ${P(cBL1)}, ${P(cBL2)}, ${P(L)}`,
+      `C ${P(cTL1)}, ${P(cTL2)}, ${P(T)}`,
+      "Z",
+    ].join(" ");
+  }
+
+  /* ═══════════════════════════════════════════════════════════
+     参数
+     ═══════════════════════════════════════════════════════════ */
+  const TABS = [
+    { no: "01", title: "播放",   sub: "正在播放 · 播放队列" },
+    { no: "02", title: "发现",   sub: "每日推荐 · 歌单广场" },
+    { no: "03", title: "歌单",   sub: "我的歌单 · 收藏" },
+    { no: "04", title: "音乐库", sub: "本地歌曲 · 专辑 · 最近添加" },
+  ];
+
+  const DELAY      = 0.12;   // 先切页面，120ms 后水滴才出发
+  const SPRING_K   = 145;    // 刚度
+  const SPRING_C   = 17.4;   // 阻尼 ≈ ζ0.72，落位带一点回弹
+  const MAX_STRETCH = 0.10;
+  const MAX_TAIL    = 20;
+
+  // 调试：?rt=14 可改静止尾巴长度（截图对比用）
+  const QS = new URLSearchParams(location.search);
+  const REST_TAIL = QS.has("rt") ? Number(QS.get("rt")) : 14;
+
+  const bar      = document.getElementById("tabbar");
+  const svg      = document.getElementById("indicator");
+  const pathFill = document.getElementById("indFill");
+  const pathGlow = document.getElementById("indGlow");
+  const tabs     = [...bar.querySelectorAll(".tab")];
+  const pageNo   = document.getElementById("pageNo");
+  const pageTitle = document.getElementById("pageTitle");
+  const pageSub  = document.getElementById("pageSub");
+  const slowBtn  = document.getElementById("slow");
+
+  let selected = 3;
+  let geom = null;
+  let x = 0, vx = 0;
+  let targetX = 0;
+  let restDir = -1;               // 静止时尾巴留在哪一边
+  let tailL = REST_TAIL, tailR = 0;
+  let pending = 0;
+  let pendingTarget = 0;
+  let running = false;
+  let raf = null;
+  let lastNow = 0;
+  let timeScale = 1;
+  let motionOK = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let frozen = false;
+
+  function measure() {
+    const s = svg.getBoundingClientRect();
+    const items = tabs.map((t) => {
+      const r = t.getBoundingClientRect();
+      return { cx: r.left - s.left + r.width / 2, w: r.width };
+    });
+    geom = {
+      w: s.width, h: s.height,
+      items,
+      indW: Math.max(44, items[0].w - 14),
+      indH: Math.min(50, s.height - 14),
+      cy: s.height / 2,
+    };
+  }
+
+  function render() {
+    if (!geom) return;
+    const speed = Math.abs(vx);
+    const sp = Math.min(1, Math.sqrt(speed / 2100));
+    const hold = pending > 0 ? Math.sin((1 - pending / DELAY) * Math.PI) : 0;
+
+    const a = (geom.indW / 2) * (1 + MAX_STRETCH * sp) * (1 - 0.26 * sp) * (1 - 0.018 * hold);
+    const b = (geom.indH / 2) * (1 - 0.06 * sp) * (1 + 0.009 * hold);
+
+    const sharp = 0.5 + 0.5 * sp;
+    const rL = 16 - 12.5 * Math.min(1, tailL / REST_TAIL);
+    const rR = 16 - 12.5 * Math.min(1, tailR / REST_TAIL);
+    const radii = { tl: rL, bl: rL, tr: rR, br: rR };
+
+    // 贴近栏两端时把尾巴收住，别戳到玻璃外面
+    const roomL = x - a - 1;
+    const roomR = geom.w - (x + a) - 1;
+    const tL = Math.min(tailL, Math.max(0, roomL - 3));
+    const tR = Math.min(tailR, Math.max(0, roomR - 3));
+
+    const d = dropPath(x, geom.cy, a, b, radii, tL, tR, sharp, 0.85 * sp);
+    pathFill.setAttribute("d", d);
+    pathGlow.setAttribute("d", d);
+  }
+
+  function step(dt) {
+    if (dt <= 0) return;
+    if (pending > 0) {
+      pending -= dt;
+      if (pending > 0) return;
+      targetX = pendingTarget;
+      restDir = targetX > x ? -1 : 1;   // 出发瞬间才决定尾巴留在哪边
+    }
+    const n = 4, h = dt / n;
+    for (let i = 0; i < n; i++) {
+      const accel = -SPRING_K * (x - targetX) - SPRING_C * vx;
+      vx += accel * h;
+      x  += vx * h;
+    }
+    if (Math.abs(x - targetX) < 0.12 && Math.abs(vx) < 2.2) {
+      x = targetX; vx = 0;
+      running = false;
+    }
+
+    // 尾巴：速度越快越长；两侧各自阻尼，换向时不跳
+    const speed = Math.abs(vx);
+    const sp = Math.min(1, Math.sqrt(speed / 2100));
+    const base = REST_TAIL + (MAX_TAIL - REST_TAIL) * sp;
+    let tgtL = 0, tgtR = 0;
+    if (sp > 0.04) {
+      if (vx > 0) tgtL = base; else tgtR = base;
+    } else if (restDir < 0) {
+      tgtL = REST_TAIL;
+    } else {
+      tgtR = REST_TAIL;
+    }
+    const k = 1 - Math.exp(-dt * 20);
+    tailL += (tgtL - tailL) * k;
+    tailR += (tgtR - tailR) * k;
+  }
+
+  function frame(now) {
+    const raw = Math.min(0.05, (now - lastNow) / 1000);
+    lastNow = now;
+    step(raw * timeScale);
+    render();
+    if (running) raf = requestAnimationFrame(frame);
+    else raf = null;
+  }
+
+  function ensureLoop() {
+    if (raf != null) return;
+    running = true;
+    lastNow = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+
+  function applyPage(i, animate) {
+    const t = TABS[i];
+    pageNo.textContent = t.no;
+    pageTitle.textContent = t.title;
+    pageSub.textContent = t.sub;
+    if (animate && motionOK) {
+      document.querySelector(".page-head").animate(
+        [{ opacity: .25, transform: "translateY(9px)" }, { opacity: 1, transform: "none" }],
+        { duration: 300, easing: "cubic-bezier(.16,.84,.28,1)" }
+      );
+    }
+  }
+
+  function markTabs(next) {
+    tabs.forEach((el, i) => {
+      el.setAttribute("aria-selected", String(i === next));
+      el.classList.remove("pop");
+    });
+    const el = tabs[next];
+    void el.offsetWidth;
+    el.classList.add("pop");
+  }
+
+  function select(i, opts) {
+    opts = opts || {};
+    if (i === selected) return;
+    selected = i;
+
+    // 1) 页面先切
+    applyPage(i, !opts.silent);
+    markTabs(i);
+
+    const tx = geom.items[i].cx;
+
+    if (!motionOK || opts.instant) {
+      x = targetX = pendingTarget = tx;
+      vx = 0; pending = 0; running = false;
+      render();
+      return;
+    }
+
+    // 2) 水滴随后出发
+    pendingTarget = tx;
+    if (running && pending <= 0) {
+      targetX = tx;
+      restDir = tx > x ? -1 : 1;   // 中途改目标，落点尾巴跟着改
+    } else if (pending <= 0) {
+      pending = DELAY;
+    }
+    ensureLoop();
+  }
+
+  /* ── 交互 ── */
+  tabs.forEach((el) => {
+    el.addEventListener("click", () => select(Number(el.dataset.i)));
+    el.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      const d = e.key === "ArrowRight" ? 1 : -1;
+      const next = (selected + d + tabs.length) % tabs.length;
+      select(next);
+      tabs[next].focus();
+    });
+  });
+
+  slowBtn.addEventListener("click", () => {
+    const on = slowBtn.getAttribute("aria-pressed") !== "true";
+    slowBtn.setAttribute("aria-pressed", String(on));
+    timeScale = on ? 0.3 : 1;
+  });
+
+  function init() {
+    measure();
+    x = targetX = pendingTarget = geom.items[selected].cx;
+    applyPage(selected, false);
+    markTabs(selected);
+    render();
+
+    new ResizeObserver(() => {
+      if (frozen) return;
+      const keep = geom ? geom.items[selected].cx : 0;
+      measure();
+      if (!running) {
+        x = targetX = pendingTarget = geom.items[selected].cx;
+      } else if (Math.abs(x - keep) < 2) {
+        x += geom.items[selected].cx - keep;
+      }
+      render();
+    }).observe(bar);
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        lastNow = performance.now();
+        if (running && raf == null) raf = requestAnimationFrame(frame);
+      }
+    });
+  }
+
+  // 调试：?from=3&to=0&f=300 冻结在切换后的第 300ms，方便截图检查形变
+  if (QS.has("from")) {
+    const from = Number(QS.get("from"));
+    if (from >= 0 && from < TABS.length) {
+      selected = from;
+      init();
+      if (QS.has("to")) {
+        frozen = true;
+        select(Number(QS.get("to")), { silent: true });
+        if (raf != null) { cancelAnimationFrame(raf); raf = null; }
+        const f = Number(QS.get("f") || 0);
+        let left = f / 1000;
+        const dt = 1 / 240;
+        while (left > 0) { step(Math.min(dt, left)); left -= dt; }
+        running = false;
+        render();
+      }
+      return;
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>
+
+

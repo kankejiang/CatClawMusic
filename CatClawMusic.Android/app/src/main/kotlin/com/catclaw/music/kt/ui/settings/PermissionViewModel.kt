@@ -23,7 +23,7 @@ class PermissionViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _snapshot = MutableStateFlow(
-        PermissionSnapshot(audio = false, manageStorage = false, overlay = false, notification = false),
+        PermissionSnapshot(recordAudio = false, audio = false, manageStorage = false, overlay = false, notification = false),
     )
     val snapshot: StateFlow<PermissionSnapshot> = _snapshot.asStateFlow()
 

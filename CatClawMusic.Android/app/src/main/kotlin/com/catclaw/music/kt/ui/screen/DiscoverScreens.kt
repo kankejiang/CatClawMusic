@@ -130,7 +130,7 @@ internal fun DiscoverSearchPage(
         lxGroups.flatMap { group -> group.songs.map { song -> Triple(cursor++, group.source, song) } }
     }
     val lxVisible = if (lxSource == null) lxEntries else lxEntries.filter { it.second == lxSource }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

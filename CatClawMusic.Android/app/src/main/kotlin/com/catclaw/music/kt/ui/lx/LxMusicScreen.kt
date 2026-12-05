@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -92,6 +93,10 @@ fun LxMusicScreen(
     onBack: () -> Unit,
     onOpenScripts: () -> Unit,
     onOpenSettings: () -> Unit,
+    /** 从歌单首页的 LX 推荐卡进来时，直接打开对应歌单 */
+    initialPlaylist: com.catclaw.music.kt.lxmusic.LxPlaylistItem? = null,
+    initialSource: String = "",
+    onInitialConsumed: () -> Unit = {},
     viewModel: LxMusicViewModel = hiltViewModel(),
 ) {
     val palette = LocalCatClawPalette.current
@@ -102,6 +107,11 @@ fun LxMusicScreen(
     var utilTab by remember { mutableIntStateOf(-1) }
 
     LaunchedEffect(Unit) { viewModel.refreshHot() }
+    LaunchedEffect(initialPlaylist?.id, initialSource) {
+        val item = initialPlaylist ?: return@LaunchedEffect
+        viewModel.openPlaylist(item, initialSource)
+        onInitialConsumed()
+    }
     LaunchedEffect(state.hint) {
         state.hint?.let {
             hint = it
@@ -109,7 +119,7 @@ fun LxMusicScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
         if (utilTab < 0) {
             RdTopBar(
                 title = stringResource(R.string.lx_entry_title),

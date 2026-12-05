@@ -256,12 +256,15 @@ class VisualLanguageTest {
 
         // 早退结构里**先命中的那块才是看得见的那一层**：歌曲信息必须排在歌手/专辑层之前判。
         // 歌单页此前正排反了——在歌手页点「歌曲信息」把 id 存好了却仍然画歌手页，纹丝不动
+        // 方案 A 改造后，层级从 early-return 变成 `SecondaryPageStack.layers`（浅 → 深），
+        // 顺序语义不变：songDetail 层必须比 belongsDetail 更深（更晚、更靠上）。
+        // 写反的症状与旧版一样——在歌手页点「歌曲信息」把 id 存好了却仍然画歌手页，纹丝不动。
         val playlist = File(uiRoot, "screen/PlaylistScreen.kt").readText()
-        val songAt = playlist.indexOf("songDetailId?.let")
-        val belongsAt = playlist.indexOf("belongsDetail?.let")
+        val songAt = playlist.indexOf("SecondaryLayer(\"songDetail\"")
+        val belongsAt = playlist.indexOf("SecondaryLayer(\"belongsDetail\"")
         assertTrue(
-            "PlaylistScreen 里 songDetailId?.let 必须排在 belongsDetail?.let 之前（song=$songAt belongs=$belongsAt）",
-            songAt >= 0 && belongsAt >= 0 && songAt < belongsAt,
+            "PlaylistScreen 里 songDetail 层必须排在 belongsDetail 层之后（越深越靠上，song=$songAt belongs=$belongsAt）",
+            songAt > belongsAt && belongsAt >= 0,
         )
 
         val files = listOf("CatClawRoot.kt", "screen/SearchScreen.kt")
@@ -282,6 +285,33 @@ class VisualLanguageTest {
             }
         }
         assertTrue("覆盖层画了自己的返回方块却不接系统返回键，按返回会直接退出应用: $offenders", offenders.isEmpty())
+    }
+
+    /**
+     * 全面屏适配统一规则（2026-12 用户反馈「二级页/设置页没统一做全面屏适配」）：
+     * - 背景永远铺满整屏（状态栏/手势条后面也要有），否则状态栏会是一条纯色，跟页面割裂；
+     * - 内容自己让状态栏（二级页栈是 `contentInsetTop`，整页外壳是各页自己接 statusBarsPadding）；
+     * - 新页面一律用 [com.catclaw.music.kt.ui.theme.CatClawPage] / PageTransitions 的壳，别各写一套。
+     */
+    @Test
+    fun `全屏背景铺到状态栏后面且内容单独让状态栏`() {
+        val shell = File(uiRoot, "CatClawRoot.kt").readText()
+        val themedStart = shell.indexOf("private fun ThemedSurface(")
+        require(themedStart >= 0) { "找不到 ThemedSurface（外壳结构变了？）" }
+        val themed = shell.substring(themedStart).substringBefore("\n}\n", missingDelimiterValue = shell.substring(themedStart))
+        assertTrue("全屏路由要套统一背景 CatClawPageBackground()", themed.contains("CatClawPageBackground()"))
+        val bgAt = themed.indexOf("CatClawPageBackground()")
+        val padAt = themed.indexOf("statusBarsPadding")
+        assertTrue(
+            "ThemedSurface 的背景必须在状态栏 padding 之外，否则状态栏是一条纯色（bg=$bgAt pad=$padAt）",
+            padAt < 0 || bgAt < padAt,
+        )
+        assertFalse(
+            "页签页的外壳不要再统一套 statusBarsPadding：背景会被截断在状态栏下面（旧版就是这样）",
+            shell.contains("2 -> Box(Modifier.fillMaxSize().statusBarsPadding())"),
+        )
+        val chrome = File(uiRoot, "theme/PageChrome.kt").readText()
+        assertTrue("统一页面外壳 CatClawPage 必须存在（新页面用它铺背景）", chrome.contains("fun CatClawPage("))
     }
 
     @Test

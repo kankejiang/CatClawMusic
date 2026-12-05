@@ -1,12 +1,23 @@
-package com.catclaw.music.kt.ui
+﻿package com.catclaw.music.kt.ui
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import com.catclaw.music.kt.ui.components.SlideUpPage
+import com.catclaw.music.kt.ui.components.PushPage
+import com.catclaw.music.kt.ui.components.CatClawDockState
+import com.catclaw.music.kt.ui.components.DockVisibility
+import com.catclaw.music.kt.ui.components.DockVisibilityScope
+import com.catclaw.music.kt.ui.components.LocalTabActive
+import com.catclaw.music.kt.ui.components.PageTransitionSpec
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +38,8 @@ import com.catclaw.music.kt.ui.theme.glassCard
 import com.catclaw.music.kt.ui.theme.LocalBackdropState
 import com.catclaw.music.kt.ui.theme.backdropSource
 import com.catclaw.music.kt.ui.theme.rememberBackdropState
+import com.catclaw.music.kt.ui.theme.CatClawPageBackground
+import com.catclaw.music.kt.ui.theme.ProvidePageBackdrop
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
@@ -42,6 +55,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,6 +68,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.hideFromAccessibility
@@ -67,6 +84,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.catclaw.music.kt.R
 import com.catclaw.music.kt.core.theme.CatClawTheme
+import com.catclaw.music.kt.ui.components.DropletTab
+import com.catclaw.music.kt.ui.components.DropletTabBar
 import com.catclaw.music.kt.ui.screen.FullLyricsScreen
 import com.catclaw.music.kt.ui.screen.LibraryScreen
 import com.catclaw.music.kt.ui.screen.PlayingScreen
@@ -144,55 +163,6 @@ private const val ROUTE_LX_SCRIPTS = "lx/scripts"
 private const val ROUTE_LX_SETTINGS = "lx/settings"
 
 /**
- * TabBar 的一格 —— 对应 MAUI 的 `TabItem{i}`：选中态是 accent 色 α .28 的圆角 12 胶囊（`TabBg{i}` margin 4/3），
- * 图标 24、标签 10sp，选中时图标 1.15 / 标签 1.1 缩放，未选中降到 .6 亮度（MAUI 用 *_gray.svg）。
- */
-@Composable
-private fun TabCell(
-    tab: TopTab,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val palette = LocalCatClawPalette.current
-    val active = Color(palette.textPrimary)
-    val content = if (selected) active else active.copy(alpha = 0.6f)
-    Box(modifier = modifier.clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        if (selected) {
-            Spacer(
-                modifier = Modifier
-                    .matchParentSize()
-                    .padding(horizontal = 4.dp, vertical = 3.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(active.copy(alpha = 0.28f)),
-            )
-        }
-        Column(
-            modifier = Modifier.padding(vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(
-                painter = painterResource(tab.iconRes),
-                contentDescription = null,
-                tint = content,
-                modifier = Modifier
-                    .size(24.dp)
-                    .scale(if (selected) 1.15f else 1f),
-            )
-            Text(
-                text = stringResource(tab.labelRes),
-                fontSize = 10.sp,
-                color = content,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.scale(if (selected) 1.1f else 1f),
-            )
-        }
-    }
-}
-
-/**
  * 睡眠定时弹窗的「喊一声」入口。
  *
  * 弹窗必须由壳层在**录制层之外**渲染：页面（PlayingScreen）在 `backdropSource` 里面，
@@ -205,6 +175,8 @@ fun CatClawRoot() {
     val rootNavController = rememberNavController()
     // 从歌单 tab 点网易云歌单时，先把歌单对象带到在线音乐路由，进来后由该页消费掉
     var pendingNeteasePlaylist by remember { mutableStateOf<OnlinePlaylist?>(null) }
+    var pendingLxPlaylist by remember { mutableStateOf<com.catclaw.music.kt.lxmusic.LxPlaylistItem?>(null) }
+    var pendingLxSource by remember { mutableStateOf("") }
     // 从歌单 tab 深链进网易云详情：详情页按返回应当直接回歌单 tab，而不是先退到网易云列表
     var neteaseDeepLink by remember { mutableStateOf(false) }
     // 设置路由一进来落在哪一页。用提升的状态而不是导航参数：只有「从别处直接跳某个子页」才需要它，
@@ -212,10 +184,45 @@ fun CatClawRoot() {
     var settingsDest by remember { mutableStateOf(SettingsDest.Hub) }
     // 横屏设置内嵌状态：true 时盖在 pager 区域上（左侧导航栏保留），不跳全屏路由
     var inlineSettings by remember { mutableStateOf(false) }
+    ProvidePageBackdrop {
     NavHost(
         navController = rootNavController,
         startDestination = ROUTE_TABS,
         modifier = Modifier.fillMaxSize(),
+        // 统一转场（方案 A）：进去从右侧推入、下层左移压暗；返回反向。
+        // 时长/曲线全部来自 PageTransitionSpec，和页内二级页是同一套。
+        enterTransition = {
+            slideInHorizontally(
+                animationSpec = tween(
+                    durationMillis = PageTransitionSpec.PushEnterMs,
+                    easing = PageTransitionSpec.Standard,
+                ),
+            ) { fullWidth -> fullWidth } + fadeIn(tween(180))
+        },
+        exitTransition = {
+            slideOutHorizontally(
+                animationSpec = tween(
+                    durationMillis = PageTransitionSpec.PushEnterMs,
+                    easing = PageTransitionSpec.Standard,
+                ),
+            ) { fullWidth -> -fullWidth / 5 } + fadeOut(tween(PageTransitionSpec.PushEnterMs))
+        },
+        popEnterTransition = {
+            slideInHorizontally(
+                animationSpec = tween(
+                    durationMillis = PageTransitionSpec.PushExitMs,
+                    easing = PageTransitionSpec.Standard,
+                ),
+            ) { fullWidth -> -fullWidth / 5 } + fadeIn(tween(220))
+        },
+        popExitTransition = {
+            slideOutHorizontally(
+                animationSpec = tween(
+                    durationMillis = PageTransitionSpec.PushExitMs,
+                    easing = PageTransitionSpec.Exit,
+                ),
+            ) { fullWidth -> fullWidth } + fadeOut(tween(PageTransitionSpec.PushExitMs))
+        },
     ) {
         composable(ROUTE_TABS) {
             // 横屏把设置内嵌进发现页（侧栏右侧那块），不再全屏覆盖 ——
@@ -234,6 +241,11 @@ fun CatClawRoot() {
                 onOpenRemote = { rootNavController.navigate(ROUTE_REMOTE) },
                 onOpenNeteaseMusic = { rootNavController.navigate(ROUTE_NETEASE) },
                 onOpenLxMusic = { rootNavController.navigate(ROUTE_LX) },
+                onOpenLxPlaylist = { item, source ->
+                    pendingLxPlaylist = item
+                    pendingLxSource = source
+                    rootNavController.navigate(ROUTE_LX)
+                },
                 onOpenNeteasePlaylist = { playlist ->
                     pendingNeteasePlaylist = playlist
                     neteaseDeepLink = true
@@ -280,6 +292,12 @@ fun CatClawRoot() {
                     onBack = { rootNavController.popBackStack() },
                     onOpenScripts = { rootNavController.navigate(ROUTE_LX_SCRIPTS) },
                     onOpenSettings = { rootNavController.navigate(ROUTE_LX_SETTINGS) },
+                    initialPlaylist = pendingLxPlaylist,
+                    initialSource = pendingLxSource,
+                    onInitialConsumed = {
+                        pendingLxPlaylist = null
+                        pendingLxSource = ""
+                    },
                 )
             }
         }
@@ -293,6 +311,7 @@ fun CatClawRoot() {
                 com.catclaw.music.kt.ui.lx.LxSettingsScreen(onBack = { rootNavController.popBackStack() })
             }
         }
+    }
     }
 }
 
@@ -320,7 +339,11 @@ private fun ThemedSurface(content: @Composable () -> Unit) {
         //
         // 放在 ThemedSurface 而不是 NavHost：页签那一支是独立的 TabsHost（发现页/聊天页在
         // 里面自己处理），如果提到 NavHost 会把两份让位叠在一起，聊天输入框反而被顶到键盘背后。
-        Box(modifier = Modifier.fillMaxSize().catClawBackground().statusBarsPadding().imePadding(), content = { content() })
+        Box(modifier = Modifier.fillMaxSize().imePadding()) {
+            // 统一背景：铺满整屏（含状态栏/手势条）；内容是否让状态栏由各页自己声明
+            CatClawPageBackground()
+            content()
+        }
     }
 }
 
@@ -333,6 +356,8 @@ private fun TabsHost(
     onOpenNeteaseMusic: () -> Unit,
     // LX 音乐：整页路由（lx 内置源搜索/榜单/歌单）
     onOpenLxMusic: () -> Unit,
+    // LX 推荐卡：把具体歌单带进 LX 路由
+    onOpenLxPlaylist: (com.catclaw.music.kt.lxmusic.LxPlaylistItem, String) -> Unit,
     // 歌单 tab 的「网易云歌单」货架：点某个歌单后直接打开它的详情
     onOpenNeteasePlaylist: (OnlinePlaylist) -> Unit,
     onOpenDownloads: () -> Unit,
@@ -355,6 +380,38 @@ private fun TabsHost(
     val pagerState = rememberPagerState(
         initialPage = AppearanceSettings.startupToPagerPage(themeViewModel.startupIndex.value),
     ) { PAGE_COUNT }
+    // 底栏选中态：点击的那一下立刻亮（页面先切），横滑则等停稳后再跟上
+    var tabSelection by remember {
+        mutableIntStateOf((pagerState.currentPage - 1).coerceIn(0, TopTab.entries.size - 1))
+    }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            tabSelection = (page - 1).coerceIn(0, TopTab.entries.size - 1)
+        }
+    }
+
+    // 发现页入场方向跟随 Pager 滑动方向：从左边页（播放，index 1）前进到发现 → 内容从右侧滑入；
+    // 从右边页（歌单 / 音乐库）后退回发现 → 内容从左侧滑入。
+    var lastNonDiscoverPage by remember { mutableIntStateOf(PAGE_NOW_PLAYING) }
+    var discoverEntranceSession by remember { mutableIntStateOf(0) }
+    var discoverEntranceStartedAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(pagerState) {
+        var previous = pagerState.currentPage
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            if (page != PAGE_DISCOVER) {
+                lastNonDiscoverPage = page
+            } else if (previous != PAGE_DISCOVER) {
+                discoverEntranceSession += 1
+                discoverEntranceStartedAt = android.os.SystemClock.elapsedRealtime()
+            }
+            previous = page
+        }
+    }
+    val discoverEntranceDir = if (lastNonDiscoverPage < PAGE_DISCOVER) 1 else -1
+
+    val dropletTabs = remember { TopTab.entries.map { DropletTab(it.labelRes, it.iconRes) } }
+
+
     // 发现页货架「查看全部」要跳到的音乐库列表（一次性指令，LibraryScreen 消费后清空）
     var pendingLibraryKind by remember { mutableStateOf<com.catclaw.music.kt.ui.screen.LibraryKind?>(null) }
     // 音乐库里的二级页（批量处理/任务列表）打开时要锁住 Pager 的横滑：
@@ -406,10 +463,23 @@ private fun TabsHost(
     val coverLayersOpen = showQueue || showSoundFx
     // 聊天覆盖层打开时悬浮两栏要让位（否则输入行被 TabBar 盖住）
     var chatOpen by remember { mutableStateOf(false) }
+    // 覆盖层统一声明 dock 显隐：AI 对话框自己带迷你播放器（在输入框上方），外壳整条 dock 隐藏
+    DockVisibilityScope(visibility = DockVisibility.Hidden, active = chatOpen)
+    DockVisibilityScope(visibility = DockVisibility.Hidden, active = inlineSettings)
     // MAUI 的显隐规则：`_currentIndex <= 1`（播放页 / 全屏歌词页）收起 TabBar 与 MiniPlayer；
     // 其余页且队列非空时才显示 MiniPlayer
     val immersivePage = pagerState.settledPage <= PAGE_NOW_PLAYING
     val showMiniPlayer = !immersivePage && queueSongs.isNotEmpty() && !inlineSettings
+    // 页面级 dock 策略（二级页隐藏 / 歌单详情与 AI 对话框只留迷你条）
+    val dockMode = CatClawDockState.visibility
+    val dockMiniVisible = when {
+        // 播放页 / 全屏歌词：整条 dock 都收起
+        immersivePage -> false
+        dockMode == DockVisibility.Hidden -> false
+        dockMode == DockVisibility.MiniOnly -> queueSongs.isNotEmpty()
+        else -> showMiniPlayer
+    }
+    val dockNavVisible = !immersivePage && dockMode == DockVisibility.Full && !chatOpen && !inlineSettings
     // 横屏：导航从底部搬到左侧（MAUI 横屏就是切到桌面外壳，左侧一条 244dp 侧栏；
     // 手机上 92dp 够放图标+两字标签，不占掉本就不多的横向空间）
     val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
@@ -477,65 +547,17 @@ private fun TabsHost(
                 // 2026-11-07：背景挪进**录制层内部**（原来是兄弟层）。
                 // 玻璃要透出的是「背景 + 内容」整体；只录内容时，底栏贴屏幕最下方、那里没内容 →
                 // 采样成黑（用户反馈「底栏和迷你播放器是黑色的」）。现在背景也在这层里，两处玻璃都能透色。
-                val coverAura = rememberCover(
-                    coverArtPath = playState.currentSong?.coverArtPath,
-                    audioPath = playState.currentSong?.filePath,
-                    maxPx = 256,
-                    songId = playState.currentSong?.id ?: 0,
-                )
-                val coverFlowSource by produceState<CoverFlowProcessor.CoverSource?>(null, coverAura) {
-                    value = withContext(Dispatchers.Default) {
-                        coverAura?.let { bmp ->
-                            val side = maxOf(bmp.width, bmp.height)
-                            val scaled = if (side > CoverFlowProcessor.SOURCE_MAX_DIM) {
-                                val k = CoverFlowProcessor.SOURCE_MAX_DIM.toFloat() / side
-                                Bitmap.createScaledBitmap(
-                                    bmp,
-                                    (bmp.width * k).toInt().coerceAtLeast(1),
-                                    (bmp.height * k).toInt().coerceAtLeast(1),
-                                    true,
-                                )
-                            } else {
-                                bmp
-                            }
-                            val px = IntArray(scaled.width * scaled.height)
-                            scaled.getPixels(px, 0, scaled.width, 0, 0, scaled.width, scaled.height)
-                            CoverFlowProcessor.scaleSource(px, scaled.width, scaled.height)
-                        }
-                    }
-                }
-                Box(modifier = Modifier.fillMaxSize().catClawBackground()) {
-                    // 2026-11-06：雾面背景**常驻组合**，不再按页开关。
-                    // 帧是后台线程异步渲染的：换页时才组合出的实例会先画一次纯色底、再变成动态背景
-                    //（发现页「从灰变动态」那一下就是这么来的）。现在实例一直都在，帧缓存也一直是热的；
-                    // 动画只在三个页签与全屏歌词页跑，播放页暂停但保留最后一帧。
-                    // 全屏歌词页不再自己画一层：同一实例贯穿，换页既不闪、也不会两层叠加变亮。
-                    // 2026-11-07：雾面背景只给「发现页 + 选中雾面」与全屏歌词页；其它页只有主题渐变。
-                    // 2026-11-15 用户反馈「切页仍有短暂闪烁」：
-                    // 之前即便实例常驻，也还在按页切 `alpha`（0↔1）。`Modifier.alpha` 会为这一层
-                    // 单建一个离屏 RenderNode，值一变就要重建/丢弃，中间那一帧画不出来 —— 就是闪。
-                    // 现在**彻底不切显隐**：雾面一直在画，发现/歌单/库直接露出来，
-                    // 播放页与全屏歌词页各自用不透明的封面底把它盖住（这正是它们本来的样子）。
-                    // 没有可见性变化，就没有可丢的那一帧。
-                    FrostedFlowBackground(
-                        // 2026-11-07 用户要求：**暂停就冻结**、播放才流动。
-                        // FrostedFlowBackground 在暂停时会先渲染一帧再停（见那里的注释），
-                        // 所以启动/暂停态背景仍然可见，只是不再流动。
-                        isActive = playState.isPlaying,
-                        isScrolling = false,
-                        tint = rememberArtworkTint(coverAura),
-                        modifier = Modifier.fillMaxSize(),
-                        isDark = !isLightPalette(palette),
-                        coverSource = coverFlowSource,
-                        accentArgb = rememberArtworkTint(coverAura).toArgb() and 0xFFFFFF,
-                    )
-                }
+                // 背景统一由 PageChrome 的 CatClawPageBackground 绘制（主题底 + 雾面动态），
+                // 这里不再各页各建一份雾面实例；新页面只要包 CatClawPage 就自动继承。
+                CatClawPageBackground()
                     CompositionLocalProvider(LocalFullScreenRequest provides requestFullScreen) {
                     HorizontalPager(
                         state = pagerState,
-                        // 音乐库的二级页（批量处理）或整页覆盖层（歌曲详情等）打开时禁掉横滑，避免误切页签
+                        // 音乐库的二级页（批量处理）、整页覆盖层（歌曲详情等）或 AI 对话页打开时禁掉横滑，
+                        // 避免在聊天里左右滑一下就把整个页签切走
                         userScrollEnabled = !(librarySubPageOpen && pagerState.currentPage == PAGE_LIBRARY) &&
-                            fullScreenLayers.isEmpty(),
+                            fullScreenLayers.isEmpty() &&
+                            !chatOpen,
                         modifier = Modifier
                             .fillMaxSize()
                             // 横屏让出左侧导航栏，否则封面/标题会被侧栏压住（2026-11-08 真机截图）
@@ -544,6 +566,8 @@ private fun TabsHost(
                         // 不再压在滑入手势里（positionMs 已收敛到进度条组件，播放页不会再高频重组）
                         beyondViewportPageCount = 1,
                     ) { page ->
+                        // 只在页签真的在前台时允许二级页注册 dock 显隐（Pager 会预组装相邻页）
+                        CompositionLocalProvider(LocalTabActive provides (pagerState.settledPage == page)) {
                         when (page) {
                             PAGE_FULL_LYRICS -> FullLyricsScreen(
                                 // 按「已停稳」的页判可见（对齐 MAUI OnAppearing/OnDisappearing）：
@@ -563,9 +587,12 @@ private fun TabsHost(
                                 viewModel = playingViewModel,
                             )
                             // 普通三页不画状态栏后面的区域，头部从状态栏下方开始
-                            2 -> Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                            2 -> Box(Modifier.fillMaxSize()) {
                                 SearchScreen(
                                     active = pagerState.currentPage == 2,
+                                    entranceDir = discoverEntranceDir,
+                                    entranceSession = discoverEntranceSession,
+                                    entranceStartedAt = discoverEntranceStartedAt,
                                     // 货架右上「查看全部」：切到音乐库页并直接打开对应列表
                                     onOpenLibrary = { kind ->
                                         pendingLibraryKind = kind
@@ -573,15 +600,17 @@ private fun TabsHost(
                                     },
                                     onOpenSettings = onOpenSettings,
                                     onChatOpen = { chatOpen = it },
-                                    // 聊天模式下这条迷你条浮在输入行上面：高度让出去，
-                                    // 否则输入框正好压在条子底下（MAUI 是 `SetBottomReservedHeight(extra)`）
-                                    chatBottomReserve = if (showMiniPlayer) GlassTokens.BarHeight + 6.dp else 0.dp,
                                 )
                             }
-                            3 -> Box(Modifier.fillMaxSize().statusBarsPadding()) {
-                                PlaylistScreen(onOpenNeteasePlaylist = onOpenNeteasePlaylist)
+                            3 -> Box(Modifier.fillMaxSize()) {
+                                PlaylistScreen(
+                                    onOpenNeteasePlaylist = onOpenNeteasePlaylist,
+                                    onOpenNeteaseMusic = onOpenNeteaseMusic,
+                                    onOpenLxMusic = onOpenLxMusic,
+                                    onOpenLxPlaylist = onOpenLxPlaylist,
+                                )
                             }
-                            else -> Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                            else -> Box(Modifier.fillMaxSize()) {
                                 LibraryScreen(
                                     onOpenRemote = onOpenRemote,
                                     onOpenDownloads = onOpenDownloads,
@@ -593,6 +622,7 @@ private fun TabsHost(
                                     onImmersiveChange = { libraryImmersive = it },
                                 )
                             }
+                        }
                         }
                     }
                     }
@@ -631,30 +661,148 @@ private fun TabsHost(
             }
             val glassOn = true
             val chromeVisible = !immersivePage && !chatOpen
-            // 聊天模式下底栏让位（否则输入行被 TabBar 盖住），但**迷你条要留下** ——
-            // MAUI 那条规则是「聊天模式下迷你播放器显示在聊天界面输入框上方」
-            // （`MainPage.xaml.cs:1310-1316`：主壳层那条隐藏、聊天页自己再放一条），本端只有一条，
-            // 所以做法就是别把它跟着一起收起来 —— 否则聊天时看不见在放什么，也回不去播放页
-            var miniIn by remember { mutableStateOf(false) }
-            var barIn by remember { mutableStateOf(false) }
-            LaunchedEffect(chromeVisible, showMiniPlayer) {
-                miniIn = showMiniPlayer
-                if (chromeVisible) {
-                    delay(50)
-                    barIn = true
+            // 底部 dock（导航栏 + 迷你播放器）统一由页面策略驱动：
+            // - 进入播放页 / 二级页：迷你条先下潜（190ms），导航栏晚 70ms 跟上（230ms）
+            // - 回场：导航栏先升起（260ms），迷你条晚 60ms 回弹（spring）
+            // 只隐藏其中一条时（AI 对话框只收起导航栏）各自单独滑出。
+            val miniHideTarget = if (dockMiniVisible) 0f else 1f
+            val navHideTarget = if (dockNavVisible) 0f else 1f
+            val miniHide = remember { Animatable(miniHideTarget) }
+            val navHide = remember { Animatable(navHideTarget) }
+            LaunchedEffect(miniHideTarget, navHideTarget) {
+                val hidingBoth = miniHideTarget == 1f && navHideTarget == 1f
+                val showingBoth = miniHideTarget == 0f && navHideTarget == 0f
+                when {
+                    hidingBoth -> {
+                        launch {
+                            miniHide.animateTo(1f, tween(190, easing = FastOutLinearInEasing))
+                        }
+                        launch {
+                            kotlinx.coroutines.delay(70)
+                            navHide.animateTo(1f, tween(230, easing = FastOutLinearInEasing))
+                        }
+                    }
+                    showingBoth -> {
+                        launch {
+                            navHide.animateTo(0f, tween(260, easing = LinearOutSlowInEasing))
+                        }
+                        launch {
+                            kotlinx.coroutines.delay(60)
+                            miniHide.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 380f))
+                        }
+                    }
+                    else -> {
+                        launch { miniHide.animateTo(miniHideTarget, tween(220, easing = LinearOutSlowInEasing)) }
+                        launch { navHide.animateTo(navHideTarget, tween(220, easing = LinearOutSlowInEasing)) }
+                    }
+                }
+            }
+            // 完全退场后不再组合（否则透明元素仍会接触摸）；回场时马上组合，从屏幕外弹回
+            val miniSettledHidden by remember(miniHideTarget) {
+                derivedStateOf { miniHideTarget == 1f && miniHide.value >= 0.999f }
+            }
+            val navSettledHidden by remember(navHideTarget) {
+                derivedStateOf { navHideTarget == 1f && navHide.value >= 0.999f }
+            }
+            // 退场动画播完再真正摘下组合（否则 AnimatedVisibility 会先 fadeOut 把动画截断）
+            var dockMounted by remember { mutableStateOf(dockMiniVisible || dockNavVisible) }
+            LaunchedEffect(dockMiniVisible, dockNavVisible) {
+                if (dockMiniVisible || dockNavVisible) {
+                    dockMounted = true
                 } else {
-                    barIn = false
+                    kotlinx.coroutines.delay(380)
+                    dockMounted = false
+                }
+            }
+            var miniHeightPx by remember { mutableIntStateOf(0) }
+            var navHeightPx by remember { mutableIntStateOf(0) }
+
+            AnimatedVisibility(
+                visible = !libraryImmersive && fullScreenLayers.isEmpty() && dockMounted,
+                enter = fadeIn(tween(1)),
+                exit = fadeOut(tween(130)),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        // 迷你播放器不贴底：横屏留 12dp、竖屏留 10dp，浮起来才有层次
+                        .padding(start = if (landscape) sideRailWidth + 12.dp else 18.dp, end = 18.dp, bottom = if (landscape) 12.dp else 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    val song = playState.currentSong
+                    if (song != null && !miniSettledHidden) {
+                        MiniPlayer(
+                            song = song,
+                            lyric = lyricLine,
+                            isPlaying = playState.isPlaying,
+                            backdrop = backdrop,
+                            glassOn = glassOn,
+                            // 传 lambda：让这条线在绘制期读位置（否则整个外壳每帧重组，见 MiniPlayer 的注释）
+                            progress = {
+                                if (playState.durationMs > 0) {
+                                    positionMs.toFloat() / playState.durationMs
+                                } else {
+                                    0f
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onSizeChanged { miniHeightPx = it.height }
+                                .graphicsLayer {
+                                    val hide = miniHide.value
+                                    if (hide > 0f) {
+                                        translationY = hide * miniHeightPx * 1.35f
+                                        alpha = (1f - hide).coerceIn(0f, 1f)
+                                    }
+                                },
+                            onOpen = { scope.launch { pagerState.animateScrollToPage(PAGE_NOW_PLAYING) } },
+                            onToggle = { playingViewModel.toggle() },
+                            onPrevious = { playingViewModel.previous() },
+                            onNext = { playingViewModel.next() },
+                        )
+                    }
+                    if (!landscape && !navSettledHidden) {
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onSizeChanged { navHeightPx = it.height }
+                                .graphicsLayer {
+                                    val hide = navHide.value
+                                    if (hide > 0f) {
+                                        translationY = hide * navHeightPx * 1.5f
+                                        alpha = (1f - hide).coerceIn(0f, 1f)
+                                    }
+                                },
+                        ) {
+                            BarGlass(state = backdrop, modifier = Modifier.fillMaxWidth(), glassOn = glassOn) {
+                                DropletTabBar(
+                                    tabs = dropletTabs,
+                                    selectedIndex = tabSelection,
+                                    pagePosition = {
+                                        (pagerState.currentPage + pagerState.currentPageOffsetFraction) - 1f
+                                    },
+                                    isDragging = { pagerState.isScrollInProgress },
+                                    onSelect = { index ->
+                                        tabSelection = index
+                                        val page = TopTab.entries.getOrNull(index)?.pageIndex ?: return@DropletTabBar
+                                        scope.launch { pagerState.animateScrollToPage(page) }
+                                    },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    }
                 }
             }
             // ── 横屏内嵌设置：盖在 pager 区域上，左侧导航栏保留（侧栏在它之后绘制，仍可点） ──
-            if (inlineSettings) {
-                // 先注册：SettingsScreen 自己的 BackHandler 后组合、优先处理子页返回
-                BackHandler(enabled = inlineSettings) { onCloseInlineSettings() }
+            // 用统一的推入动画（方案 A）：和全屏路由的设置页同一套观感
+            BackHandler(enabled = inlineSettings) { onCloseInlineSettings() }
+            PushPage(visible = inlineSettings) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        // 自己铺一层主题背景：否则设置会直接叠在发现页文案上（真机第一版就是「发现」和「设置」两层字）
-                        .catClawBackground()
+                        // 背景交给统一的 PushPage 外壳（CatClawPageBackground）
                         // 全屏路由的 ThemedSurface 带 statusBarsPadding，内嵌这层原来漏了：
                         // 子页的返回键会压进状态栏（真机 y=77..161px，状态栏 84px）
                         .statusBarsPadding()
@@ -773,76 +921,6 @@ private fun TabsHost(
                 }
             }
 
-            AnimatedVisibility(
-                // 全屏二级页（批量处理 / 歌曲详情等）打开时整条隐藏：迷你条 + 底栏都会让出屏幕
-                visible = (chromeVisible || showMiniPlayer) && !libraryImmersive && fullScreenLayers.isEmpty(),
-                enter = fadeIn(tween(1)),
-                exit = fadeOut(tween(130)),
-                modifier = Modifier.align(Alignment.BottomCenter),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .navigationBarsPadding()
-                        // 迷你播放器不贴底：横屏留 12dp、竖屏留 10dp，浮起来才有层次
-                        .padding(start = if (landscape) sideRailWidth + 12.dp else 18.dp, end = 18.dp, bottom = if (landscape) 12.dp else 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    playState.currentSong?.let { song ->
-                        if (showMiniPlayer) {
-                            AnimatedVisibility(
-                                visible = miniIn,
-                                enter = slideInHorizontally(tween(320, easing = LinearOutSlowInEasing)) { it } +
-                                    fadeIn(tween(140)),
-                                exit = fadeOut(tween(100)),
-                            ) {
-                                MiniPlayer(
-                                    song = song,
-                                    lyric = lyricLine,
-                                    isPlaying = playState.isPlaying,
-                                    backdrop = backdrop,
-                                    glassOn = glassOn,
-                                    // 传 lambda：让这条线在绘制期读位置（否则整个外壳每帧重组，见 MiniPlayer 的注释）
-                                    progress = {
-                                        if (playState.durationMs > 0) {
-                                            positionMs.toFloat() / playState.durationMs
-                                        } else {
-                                            0f
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onOpen = { scope.launch { pagerState.animateScrollToPage(PAGE_NOW_PLAYING) } },
-                                    onToggle = { playingViewModel.toggle() },
-                                    onPrevious = { playingViewModel.previous() },
-                                    onNext = { playingViewModel.next() },
-                                )
-                            }
-                        }
-                    }
-                    AnimatedVisibility(
-                        // 横屏：导航已在左侧栏，底部不再画一遍（否则两套导航同时出现）
-                        visible = barIn && !landscape,
-                        enter = slideInHorizontally(
-                            tween(320, delayMillis = 50, easing = LinearOutSlowInEasing),
-                        ) { it } + fadeIn(tween(140, delayMillis = 50)),
-                        exit = fadeOut(tween(100)),
-                    ) {
-                        BarGlass(state = backdrop, modifier = Modifier.fillMaxWidth(), glassOn = glassOn) {
-                            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                                TopTab.entries.forEach { tab ->
-                                    TabCell(
-                                        tab = tab,
-                                        selected = pagerState.settledPage == tab.pageIndex,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = {
-                                            scope.launch { pagerState.animateScrollToPage(tab.pageIndex) }
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
             // 睡眠定时弹窗：放在 backdropSource 之外，liquidGlass 才能安全地采样身后的播放页。
             // 返回键在这一层接住（弹窗内部不再重复注册）
             BackHandler(enabled = sleepTimerOpen) { sleepTimerOpen = false }
@@ -871,7 +949,8 @@ private fun TabsHost(
             BackHandler(enabled = showQueue) { showQueue = false }
             BackHandler(enabled = showSoundFx) { showSoundFx = false }
             // 队列：底部液态玻璃弹窗（参考网易云队列面板），宿主就在同一窗口，能采到身后的播放页
-            if (showQueue) {
+            // 覆盖层统一从底部滑上来（SlideUpPage），关闭时滑走
+            SlideUpPage(visible = showQueue) {
                 QueueScreen(viewModel = playingViewModel, onBack = { showQueue = false })
             }
             // 歌曲长按菜单：同理放在根层，面板才是真液态玻璃（Dialog 是另一个窗口，采不到背景）
@@ -879,11 +958,10 @@ private fun TabsHost(
             // 分享二选一：与长按菜单同一套根层 / 液态玻璃语言
             ShareOptionsHost()
             // 音效页：MAUI 从播放页 modal push 出去，这里同样盖满整屏（不占 pager 槽位）
-            if (showSoundFx) {
+            SlideUpPage(visible = showSoundFx) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .catClawBackground()
                         .statusBarsPadding(),
                 ) {
                     SoundEffectsScreen(onBack = { showSoundFx = false })
@@ -916,3 +994,8 @@ private fun com.catclaw.music.kt.core.lyrics.Lyrics.currentLineAt(positionMs: Lo
     }
     return if (hit >= 0) list[hit].text.trim() else ""
 }
+
+
+
+
+

@@ -91,6 +91,12 @@ import com.catclaw.music.kt.ui.song.CollectionSearch
 import com.catclaw.music.kt.ui.song.SongCollectionScreen
 import com.catclaw.music.kt.ui.song.SongList
 import com.catclaw.music.kt.ui.song.rememberSongMenu
+import com.catclaw.music.kt.ui.components.LocalTabActive
+import com.catclaw.music.kt.ui.components.DockVisibilityScope
+import com.catclaw.music.kt.ui.components.DockVisibility
+import com.catclaw.music.kt.ui.components.SecondaryLayer
+import com.catclaw.music.kt.ui.components.SecondaryPageStack
+import com.catclaw.music.kt.ui.components.rememberLastNonNull
 import com.catclaw.music.kt.ui.library.LibraryViewModel
 import com.catclaw.music.kt.ui.theme.BackTile
 import com.catclaw.music.kt.ui.theme.EmptyState
@@ -181,295 +187,327 @@ fun LibraryScreen(
             onImmersiveChange(false)
         }
     }
-    // 三层都是页内整屏层，各自画了返回方块：系统返回键要逐层退，不能一把退出应用。
-    // 组合在后的优先，所以按「下层 → 上层」排（早退块也是这个顺序，先命中的才是看得见的那层）
+    // 四层都是页内整屏层，各自画了返回方块：系统返回键要逐层退，不能一把退出应用。
+    // 组合在后的优先，所以按「浅 → 深」排（与下面 layers 的顺序一致，先命中的才是看得见的那层）
     BackHandler(enabled = opened != null) { opened = null }
     BackHandler(enabled = detail != null) { detail = null }
     BackHandler(enabled = songDetailId != null) { songDetailId = null }
     BackHandler(enabled = statsOpen) { statsOpen = false }
-    if (statsOpen) {
-        ListeningStatsScreen(onBack = { statsOpen = false })
-        return
-    }
-    songDetailId?.let { id ->
-        SongDetailScreen(
-            songId = id,
-            load = { viewModel.songDetail(it) },
-            loadLyrics = { viewModel.lyricsFor(it) },
-            onPlay = { viewModel.playSongById(it) },
-            onBack = { songDetailId = null },
-        )
-        return
-    }
-    detail?.let {
-        LibraryDetailScreen(
-            detail = it,
-            onBack = { detail = null },
-            onOpenSong = { songDetailId = it },
-            onOpenDetail = { detail = it },
-            viewModel = viewModel,
-        )
-        return
-    }
-    opened?.let { kind ->
-        LibraryListScreen(
-            kind = kind,
-            onBack = { opened = null },
-            onOpen = { detail = it },
-            onOpenSong = { songDetailId = it },
-            entrySource = entrySource,
-            viewModel = viewModel,
-        )
-        return
-    }
-    /**
-     * 打开二级列表。
-     *
-     * [source] 只在 [LibraryKind.Songs] 有意义：这个页面是「全部歌曲」，本地与网络合在一份列表里，
-     * 靠来源筛选区分。**入口的标题必须与进来后的来源一致** —— MAUI 就是这么做的：
-     *   "local"   → AllSongsPage?source=local
-     *   "network" → AllSongsPage?source=network
-     *   "all"     → AllSongsPage?source=all
-     * 之前 Android 的「本地曲库」只说打开 Songs 页、不带来源，于是副标题写着「10 首」，
-     * 点进去却是 623 首（本地+网络）—— 用户看到的就是「本地曲库里有网络音乐」。
-     */
-    val onOpenKind: (LibraryKind, SongSourceFilter) -> Unit = { kind, source ->
-        if (kind == LibraryKind.Songs) {
-            viewModel.setSongSource(source)
-            // 记下从哪个入口进来的：「全部歌曲」要显示来源筛选，「本地曲库」不显示
-            // （对齐 MAUI `AllSongsViewModel.IsSourceFilterVisible = source == "all"`）
-            entrySource = source
-        }
-        opened = kind
-    }
-    val palette = LocalCatClawPalette.current
-    val songs by viewModel.songs.collectAsStateWithLifecycle()
-    // 网络曲库那行的计数（受「停用连接」影响，和点进去看到的列表一致）
-    val networkSongCount by viewModel.networkSongCount.collectAsStateWithLifecycle()
-    val artists by viewModel.artists.collectAsStateWithLifecycle()
-    val albums by viewModel.albums.collectAsStateWithLifecycle()
-    val recent by viewModel.recent.collectAsStateWithLifecycle()
-    val scanning by viewModel.scanning.collectAsStateWithLifecycle()
-    val hours = songs.sumOf { it.durationSeconds.toLong() } / 3600.0
 
-    val landscape = LocalConfiguration.current.orientation ==
-        Configuration.ORIENTATION_LANDSCAPE
-
-    /**
-     * 「资料库」分组的行。顺序对齐 HTML 原型：本地 → 网络 → 网易云 → 最近播放。
-     * 「我喜欢的」与顶部「收藏」入口重复，已去掉；「远程音乐服务」是配置项，移到了「工具」分组。
-     */
-    val sources = listOf(
-        LibrarySourceRow(
-            iconRes = R.drawable.ic_library,
-            name = stringResource(R.string.lib_local_name),
-            subtitle = stringResource(R.string.playlist_count, songs.size),
-            onClick = { onOpenKind(LibraryKind.Songs, SongSourceFilter.Local) },
-        ),
-        // 网络曲库：本地曲库的镜像入口，直接看**网络来的歌**（MAUI 资料库两张并列卡同义）
-        LibrarySourceRow(
-            iconRes = R.drawable.ic_network_library,
-            name = stringResource(R.string.lib_network_name),
-            subtitle = stringResource(R.string.playlist_count, networkSongCount),
-            onClick = { onOpenKind(LibraryKind.Songs, SongSourceFilter.Network) },
-        ),
-        // 网易云：品牌红圆标，tinted=false 保留原色（MAUI ic_netease.svg）
-        LibrarySourceRow(
-            iconRes = R.drawable.ic_netease_app,
-            name = stringResource(R.string.netease_music_entry),
-            subtitle = stringResource(R.string.netease_music_entry_sub),
-            tinted = false,
-            onClick = onOpenNeteaseMusic,
-        ),
-        LibrarySourceRow(
-            iconRes = R.drawable.ic_library,
-            name = stringResource(R.string.lx_music_entry),
-            subtitle = stringResource(R.string.lx_music_entry_sub),
-            onClick = onOpenLxMusic,
-        ),
-        LibrarySourceRow(
-            iconRes = R.drawable.ic_history,
-            name = stringResource(R.string.playlist_entry_recent),
-            subtitle = stringResource(R.string.playlist_count, recent.size),
-            onClick = { onOpenKind(LibraryKind.Recent, SongSourceFilter.All) },
-        ),
+    // dock 策略：页内任何一层二级页打开 → 导航栏 + 迷你播放器全部隐藏
+    val tabActive = LocalTabActive.current
+    DockVisibilityScope(
+        visibility = DockVisibility.Hidden,
+        active = tabActive && (opened != null || detail != null || songDetailId != null || statsOpen),
     )
 
-    // 横屏左右两栏共用同一份内容：左栏回答「有多少 / 去哪」，右栏放资料库与管理卡。
-    // 竖屏仍是一列纵向滚动，两栏只在 landscape 分支里成立。
-    val headContent: @Composable () -> Unit = {
-        Column(modifier = Modifier.fillMaxWidth()) {
-        // 顶栏：标题 + 副标题。动作入口全部下移到「工具」分组，标题不再和按钮抢一行
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.TabLibrary),
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(palette.textPrimary),
+    // 退场动画期间层内容仍会组合：把「上一次非空」的值留住，否则滑走的 300ms 会画成空白。
+    // statsOpen 是 Boolean、没有参数要留，退场时内容照旧组合即可。
+    val shownOpened = rememberLastNonNull(opened)
+    val shownDetail = rememberLastNonNull(detail)
+    val shownSongDetailId = rememberLastNonNull(songDetailId)
+
+    // 页内二级页统一改成「推入」（方案 A）：底层主内容不再被移出组合 —— 返回时列表滚动位置、
+    // 横滑状态都还在，推入方向也才成立。以前这里是 `if (x != null) { Screen(); return }` 瞬间切换。
+    SecondaryPageStack(
+        modifier = Modifier.fillMaxSize(),
+        // 全面屏：背景铺满整屏，内容从状态栏下面开始
+        contentInsetTop = true,
+        layers = listOf(
+            // ① 统计格 / 资料库行打开的列表（全部歌曲 / 艺人 / 专辑 / 收藏 / 最近）
+            SecondaryLayer("opened", visible = opened != null) {
+                shownOpened?.let { kind ->
+                    LibraryListScreen(
+                        kind = kind,
+                        onBack = { opened = null },
+                        onOpen = { detail = it },
+                        onOpenSong = { songDetailId = it },
+                        entrySource = entrySource,
+                        viewModel = viewModel,
+                    )
+                }
+            },
+            // ② 艺人 / 专辑详情
+            SecondaryLayer("detail", visible = detail != null) {
+                shownDetail?.let { target ->
+                    LibraryDetailScreen(
+                        detail = target,
+                        onBack = { detail = null },
+                        onOpenSong = { songDetailId = it },
+                        onOpenDetail = { detail = it },
+                        viewModel = viewModel,
+                    )
+                }
+            },
+            // ③ 歌曲详情
+            SecondaryLayer("songDetail", visible = songDetailId != null, contentInsetTop = false) {
+                shownSongDetailId?.let { id ->
+                    SongDetailScreen(
+                        songId = id,
+                        load = { viewModel.songDetail(it) },
+                        loadLyrics = { viewModel.lyricsFor(it) },
+                        onPlay = { viewModel.playSongById(it) },
+                        onBack = { songDetailId = null },
+                    )
+                }
+            },
+            // ④ 听歌统计：最深的一层，压在最上面
+            SecondaryLayer("stats", visible = statsOpen) {
+                ListeningStatsScreen(onBack = { statsOpen = false })
+            },
+        ),
+        base = {
+
+            /**
+             * 打开二级列表。
+             *
+             * [source] 只在 [LibraryKind.Songs] 有意义：这个页面是「全部歌曲」，本地与网络合在一份列表里，
+             * 靠来源筛选区分。**入口的标题必须与进来后的来源一致** —— MAUI 就是这么做的：
+             *   "local"   → AllSongsPage?source=local
+             *   "network" → AllSongsPage?source=network
+             *   "all"     → AllSongsPage?source=all
+             * 之前 Android 的「本地曲库」只说打开 Songs 页、不带来源，于是副标题写着「10 首」，
+             * 点进去却是 623 首（本地+网络）—— 用户看到的就是「本地曲库里有网络音乐」。
+             */
+            val onOpenKind: (LibraryKind, SongSourceFilter) -> Unit = { kind, source ->
+                if (kind == LibraryKind.Songs) {
+                    viewModel.setSongSource(source)
+                    // 记下从哪个入口进来的：「全部歌曲」要显示来源筛选，「本地曲库」不显示
+                    // （对齐 MAUI `AllSongsViewModel.IsSourceFilterVisible = source == "all"`）
+                    entrySource = source
+                }
+                opened = kind
+            }
+            val palette = LocalCatClawPalette.current
+            val songs by viewModel.songs.collectAsStateWithLifecycle()
+            // 网络曲库那行的计数（受「停用连接」影响，和点进去看到的列表一致）
+            val networkSongCount by viewModel.networkSongCount.collectAsStateWithLifecycle()
+            val artists by viewModel.artists.collectAsStateWithLifecycle()
+            val albums by viewModel.albums.collectAsStateWithLifecycle()
+            val recent by viewModel.recent.collectAsStateWithLifecycle()
+            val scanning by viewModel.scanning.collectAsStateWithLifecycle()
+            val hours = songs.sumOf { it.durationSeconds.toLong() } / 3600.0
+
+            val landscape = LocalConfiguration.current.orientation ==
+                Configuration.ORIENTATION_LANDSCAPE
+
+            /**
+             * 「资料库」分组的行。顺序对齐 HTML 原型：本地 → 网络 → 网易云 → 最近播放。
+             * 「我喜欢的」与顶部「收藏」入口重复，已去掉；「远程音乐服务」是配置项，移到了「工具」分组。
+             */
+            val sources = listOf(
+                LibrarySourceRow(
+                    iconRes = R.drawable.ic_library,
+                    name = stringResource(R.string.lib_local_name),
+                    subtitle = stringResource(R.string.playlist_count, songs.size),
+                    onClick = { onOpenKind(LibraryKind.Songs, SongSourceFilter.Local) },
+                ),
+                // 网络曲库：本地曲库的镜像入口，直接看**网络来的歌**（MAUI 资料库两张并列卡同义）
+                LibrarySourceRow(
+                    iconRes = R.drawable.ic_network_library,
+                    name = stringResource(R.string.lib_network_name),
+                    subtitle = stringResource(R.string.playlist_count, networkSongCount),
+                    onClick = { onOpenKind(LibraryKind.Songs, SongSourceFilter.Network) },
+                ),
+                // 网易云：品牌红圆标，tinted=false 保留原色（MAUI ic_netease.svg）
+                LibrarySourceRow(
+                    iconRes = R.drawable.ic_netease_app,
+                    name = stringResource(R.string.netease_music_entry),
+                    subtitle = stringResource(R.string.netease_music_entry_sub),
+                    tinted = false,
+                    onClick = onOpenNeteaseMusic,
+                ),
+                LibrarySourceRow(
+                    iconRes = R.drawable.ic_library,
+                    name = stringResource(R.string.lx_music_entry),
+                    subtitle = stringResource(R.string.lx_music_entry_sub),
+                    onClick = onOpenLxMusic,
+                ),
+                LibrarySourceRow(
+                    iconRes = R.drawable.ic_history,
+                    name = stringResource(R.string.playlist_entry_recent),
+                    subtitle = stringResource(R.string.playlist_count, recent.size),
+                    onClick = { onOpenKind(LibraryKind.Recent, SongSourceFilter.All) },
+                ),
             )
-            Text(
-                text = stringResource(R.string.lib_sources_count, sources.size),
-                fontSize = 12.sp,
-                color = Color(palette.textSecondary).copy(alpha = 0.75f),
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
 
-        // 四个数字：四张独立玻璃格（原来这四格坐在渐变 Hero 上，靠压黑/压白维持对比度）
-        // 横屏左栏 360dp 也排得下四格：75dp/格，20sp 的数字不顶，入口同理
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            StatTile(String.format("%,d", songs.size), stringResource(R.string.lib_stat_songs), palette) {
-                onOpenKind(LibraryKind.Songs, SongSourceFilter.Local)
-            }
-            StatTile(String.format("%,d", artists.size), stringResource(R.string.lib_stat_artists), palette) {
-                onOpenKind(LibraryKind.Artists, SongSourceFilter.All)
-            }
-            StatTile(String.format("%,d", albums.size), stringResource(R.string.lib_stat_albums), palette) {
-                onOpenKind(LibraryKind.Albums, SongSourceFilter.All)
-            }
-            StatTile(String.format("%.1f", hours), stringResource(R.string.lib_stat_hours), palette) {
-                onOpenKind(LibraryKind.Songs, SongSourceFilter.Local)
-            }
-        }
-
-        // 四个入口：统计格回答「有多少」，这里回答「去哪」
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            EntryTile(R.drawable.ic_nav_lyrics, stringResource(R.string.lib_all_songs), palette) {
-                onOpenKind(LibraryKind.Songs, SongSourceFilter.All)
-            }
-            EntryTile(R.drawable.ic_nav_appearance, stringResource(R.string.lib_stat_albums), palette) {
-                onOpenKind(LibraryKind.Albums, SongSourceFilter.All)
-            }
-            EntryTile(R.drawable.ic_nav_permission, stringResource(R.string.lib_stat_artists), palette) {
-                onOpenKind(LibraryKind.Artists, SongSourceFilter.All)
-            }
-            EntryTile(R.drawable.ic_favorite, stringResource(R.string.playlist_entry_favorites), palette) {
-                onOpenKind(LibraryKind.Favorites, SongSourceFilter.All)
-            }
-        }
-    }
-}
-
-    val sectionContent: @Composable () -> Unit = {
-        Column(modifier = Modifier.fillMaxWidth()) {
-        // 资料库 —— 扁平列表（取消外层玻璃卡）：分组标题 + 细分隔线。
-        // 行本身就是信息单元，再套一层卡片就是「卡片里再卡片」，这是原来页面显乱的主因。
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
-            GroupHead(stringResource(R.string.lib_sources_title), sources.size, palette)
-            sources.forEach { row -> SourceRow(row.iconRes, row.name, row.subtitle, palette, row.tinted, row.onClick) }
-        }
-
-        // 工具：听歌统计与扫描从顶栏下移；远程音乐服务与批量处理从别处收进来 —— 都是低频维护动作
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
-            GroupHead(stringResource(R.string.lib_tools_title), 4, palette)
-            SourceRow(
-                R.drawable.ic_stats,
-                stringResource(R.string.lib_open_stats),
-                stringResource(R.string.lib_tools_stats_hint),
-                palette,
-            ) { statsOpen = true }
-            SourceRow(
-                R.drawable.ic_cloud,
-                stringResource(R.string.RemoteMusic),
-                stringResource(R.string.RemoteMusicSubtitle),
-                palette,
-                // 直接用 MAUI 导出的 PNG，保留原色（云朵灰），不跟着主题 tint
-                tinted = false,
-                onClick = onOpenRemote,
-            )
-            SourceRow(R.drawable.ic_download, stringResource(R.string.downloads_title), stringResource(R.string.downloads_subtitle), palette, onClick = onOpenDownloads)
-            SourceRow(
-                R.drawable.ic_search,
-                stringResource(if (scanning) R.string.library_scanning else R.string.ScanMusic),
-                stringResource(R.string.lib_tools_scan_hint),
-                palette,
-            ) { viewModel.scan() }
-        }
-
-        // 最近添加 —— MAUI `LibraryPage.xaml:197-216` 那张横滑卡（标题 + 「本周」徽标 + 横滑卡片）。
-        // C# 那些卡片是纯展示的（`CreateRecentCard` 上没有挂任何手势），这里补上：
-        // 点一张就从这张卡开始播 —— 摆着一排点不动的封面，用户只会以为界面卡了
-        val fresh by viewModel.newArrivals.collectAsStateWithLifecycle()
-        if (fresh.isNotEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp)
-                    .padding(top = 12.dp)
-                    .glassCard(palette = palette, corner = 26)
-                    .padding(vertical = 14.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+            // 横屏左右两栏共用同一份内容：左栏回答「有多少 / 去哪」，右栏放资料库与管理卡。
+            // 竖屏仍是一列纵向滚动，两栏只在 landscape 分支里成立。
+            val headContent: @Composable () -> Unit = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                // 顶栏：标题 + 副标题。动作入口全部下移到「工具」分组，标题不再和按钮抢一行
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.lib_recent_added),
-                        fontSize = 16.sp,
+                        text = stringResource(R.string.TabLibrary),
+                        fontSize = 30.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(palette.textPrimary),
                     )
                     Text(
-                        text = stringResource(R.string.lib_recent_added_week),
-                        fontSize = 10.sp,
-                        color = Color(badgeTintOn(palette, palette.accent)),
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(palette.textPrimary).copy(alpha = 0.08f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        text = stringResource(R.string.lib_sources_count, sources.size),
+                        fontSize = 12.sp,
+                        color = Color(palette.textSecondary).copy(alpha = 0.75f),
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
-                Spacer(Modifier.height(12.dp))
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+
+                // 四个数字：四张独立玻璃格（原来这四格坐在渐变 Hero 上，靠压黑/压白维持对比度）
+                // 横屏左栏 360dp 也排得下四格：75dp/格，20sp 的数字不顶，入口同理
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    itemsIndexed(fresh, key = { index, song -> "fresh-$index-${song.id}" }) { index, song ->
-                        RecentAddCard(song) { viewModel.playRows(fresh, index) }
+                    StatTile(String.format("%,d", songs.size), stringResource(R.string.lib_stat_songs), palette) {
+                        onOpenKind(LibraryKind.Songs, SongSourceFilter.Local)
+                    }
+                    StatTile(String.format("%,d", artists.size), stringResource(R.string.lib_stat_artists), palette) {
+                        onOpenKind(LibraryKind.Artists, SongSourceFilter.All)
+                    }
+                    StatTile(String.format("%,d", albums.size), stringResource(R.string.lib_stat_albums), palette) {
+                        onOpenKind(LibraryKind.Albums, SongSourceFilter.All)
+                    }
+                    StatTile(String.format("%.1f", hours), stringResource(R.string.lib_stat_hours), palette) {
+                        onOpenKind(LibraryKind.Songs, SongSourceFilter.Local)
                     }
                 }
-            }
-        }
-        }
-    }
 
-    if (landscape) {
-        Row(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .width(360.dp)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 92.dp),
-            ) { headContent() }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 92.dp),
-            ) { sectionContent() }
-        }
-    } else {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 132.dp),
-        ) {
-            headContent()
-            sectionContent()
-        }
-    }
+                // 四个入口：统计格回答「有多少」，这里回答「去哪」
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    EntryTile(R.drawable.ic_nav_lyrics, stringResource(R.string.lib_all_songs), palette) {
+                        onOpenKind(LibraryKind.Songs, SongSourceFilter.All)
+                    }
+                    EntryTile(R.drawable.ic_nav_appearance, stringResource(R.string.lib_stat_albums), palette) {
+                        onOpenKind(LibraryKind.Albums, SongSourceFilter.All)
+                    }
+                    EntryTile(R.drawable.ic_nav_permission, stringResource(R.string.lib_stat_artists), palette) {
+                        onOpenKind(LibraryKind.Artists, SongSourceFilter.All)
+                    }
+                    EntryTile(R.drawable.ic_favorite, stringResource(R.string.playlist_entry_favorites), palette) {
+                        onOpenKind(LibraryKind.Favorites, SongSourceFilter.All)
+                    }
+                }
+                }
+            }
+
+            val sectionContent: @Composable () -> Unit = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                // 资料库 —— 扁平列表（取消外层玻璃卡）：分组标题 + 细分隔线。
+                // 行本身就是信息单元，再套一层卡片就是「卡片里再卡片」，这是原来页面显乱的主因。
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
+                    GroupHead(stringResource(R.string.lib_sources_title), sources.size, palette)
+                    sources.forEach { row -> SourceRow(row.iconRes, row.name, row.subtitle, palette, row.tinted, row.onClick) }
+                }
+
+                // 工具：听歌统计与扫描从顶栏下移；远程音乐服务与批量处理从别处收进来 —— 都是低频维护动作
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
+                    GroupHead(stringResource(R.string.lib_tools_title), 4, palette)
+                    SourceRow(
+                        R.drawable.ic_stats,
+                        stringResource(R.string.lib_open_stats),
+                        stringResource(R.string.lib_tools_stats_hint),
+                        palette,
+                    ) { statsOpen = true }
+                    SourceRow(
+                        R.drawable.ic_cloud,
+                        stringResource(R.string.RemoteMusic),
+                        stringResource(R.string.RemoteMusicSubtitle),
+                        palette,
+                        // 直接用 MAUI 导出的 PNG，保留原色（云朵灰），不跟着主题 tint
+                        tinted = false,
+                        onClick = onOpenRemote,
+                    )
+                    SourceRow(R.drawable.ic_download, stringResource(R.string.downloads_title), stringResource(R.string.downloads_subtitle), palette, onClick = onOpenDownloads)
+                    SourceRow(
+                        R.drawable.ic_search,
+                        stringResource(if (scanning) R.string.library_scanning else R.string.ScanMusic),
+                        stringResource(R.string.lib_tools_scan_hint),
+                        palette,
+                    ) { viewModel.scan() }
+                }
+
+                // 最近添加 —— MAUI `LibraryPage.xaml:197-216` 那张横滑卡（标题 + 「本周」徽标 + 横滑卡片）。
+                // C# 那些卡片是纯展示的（`CreateRecentCard` 上没有挂任何手势），这里补上：
+                // 点一张就从这张卡开始播 —— 摆着一排点不动的封面，用户只会以为界面卡了
+                val fresh by viewModel.newArrivals.collectAsStateWithLifecycle()
+                if (fresh.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp)
+                            .padding(top = 12.dp)
+                            .glassCard(palette = palette, corner = 26)
+                            .padding(vertical = 14.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.lib_recent_added),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(palette.textPrimary),
+                            )
+                            Text(
+                                text = stringResource(R.string.lib_recent_added_week),
+                                fontSize = 10.sp,
+                                color = Color(badgeTintOn(palette, palette.accent)),
+                                modifier = Modifier
+                                    .padding(start = 8.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color(palette.textPrimary).copy(alpha = 0.08f))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            itemsIndexed(fresh, key = { index, song -> "fresh-$index-${song.id}" }) { index, song ->
+                                RecentAddCard(song) { viewModel.playRows(fresh, index) }
+                            }
+                        }
+                    }
+                }
+                }
+            }
+
+            if (landscape) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .width(360.dp)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 92.dp),
+                    ) { headContent() }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 92.dp),
+                    ) { sectionContent() }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 132.dp),
+                ) {
+                    headContent()
+                    sectionContent()
+                }
+            }
+        },
+    )
 }
 
 /**

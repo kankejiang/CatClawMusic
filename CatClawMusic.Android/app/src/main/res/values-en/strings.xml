@@ -335,6 +335,8 @@
     <string name="perm_denied">Not granted</string>
     <string name="perm_go_grant">Grant</string>
     <string name="perm_view">View</string>
+    <string name="perm_record_audio_title">Microphone</string>
+    <string name="perm_record_audio_desc">Needed for voice input. Recording is recognized on-device and never uploaded</string>
     <string name="perm_audio_title">Storage / media read</string>
     <string name="perm_audio_desc">Needed to read local music files</string>
     <string name="perm_all_files_title">Manage all files</string>

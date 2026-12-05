@@ -183,6 +183,7 @@ private fun PermissionCard(row: PermissionRow, titleColor: Color, onAction: () -
 /** kind → 文案/图标只在这一处映射，行序与状态判据留在 `:data` 的纯函数里（那边可测） */
 @Composable
 private fun titleOf(row: PermissionRow) = when (row.kind) {
+    PermissionKind.RecordAudio -> R.string.perm_record_audio_title
     PermissionKind.Audio -> R.string.perm_audio_title
     PermissionKind.ManageStorage -> R.string.perm_all_files_title
     PermissionKind.Overlay -> R.string.perm_overlay_title
@@ -191,6 +192,7 @@ private fun titleOf(row: PermissionRow) = when (row.kind) {
 
 @Composable
 private fun descOf(row: PermissionRow) = when (row.kind) {
+    PermissionKind.RecordAudio -> R.string.perm_record_audio_desc
     PermissionKind.Audio -> R.string.perm_audio_desc
     PermissionKind.ManageStorage -> R.string.perm_all_files_desc
     PermissionKind.Overlay -> R.string.perm_overlay_desc
@@ -198,6 +200,7 @@ private fun descOf(row: PermissionRow) = when (row.kind) {
 }
 
 private fun iconOf(row: PermissionRow) = when (row.kind) {
+    PermissionKind.RecordAudio -> R.drawable.ic_mic
     PermissionKind.Audio -> R.drawable.ic_library
     PermissionKind.ManageStorage -> R.drawable.ic_settings
     PermissionKind.Overlay -> R.drawable.ic_equalizer

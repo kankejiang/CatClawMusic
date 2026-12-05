@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -111,8 +112,9 @@ internal fun LoginOverlay(
     val busy = state is NeteaseMusicViewModel.Login.Busy
     val pageBg = if (isLightPalette(palette)) Color(0xFFF5F5F8) else Color(0xFF08090D)
 
-    Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
-        Column(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        // 全面屏：背景由统一外壳铺满，内容让出状态栏
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

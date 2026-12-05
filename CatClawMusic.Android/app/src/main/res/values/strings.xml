@@ -335,6 +335,8 @@
     <string name="perm_denied">未授权</string>
     <string name="perm_go_grant">去授权</string>
     <string name="perm_view">查看</string>
+    <string name="perm_record_audio_title">录音权限</string>
+    <string name="perm_record_audio_desc">语音输入需要使用麦克风；录音只在本机识别，不会上传</string>
     <string name="perm_audio_title">存储 / 媒体读取</string>
     <string name="perm_audio_desc">读取本地音乐文件所需的基础权限</string>
     <string name="perm_all_files_title">管理所有文件</string>

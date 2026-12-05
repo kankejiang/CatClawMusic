@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +70,10 @@ import com.catclaw.music.kt.ui.song.SongCollectionScreen
 import com.catclaw.music.kt.ui.screen.PlaylistDetailHeader
 import com.catclaw.music.kt.ui.screen.PlaylistSongRowUi
 import com.catclaw.music.kt.ui.screen.PlaylistSongUi
+import com.catclaw.music.kt.ui.components.FadeUpPage
+import com.catclaw.music.kt.ui.components.SecondaryLayer
+import com.catclaw.music.kt.ui.components.SecondaryPageStack
+import com.catclaw.music.kt.ui.components.rememberLastNonNull
 import com.catclaw.music.kt.ui.library.NeteaseImportPanel
 import com.catclaw.music.kt.ui.library.NeteaseImportViewModel
 import com.catclaw.music.kt.ui.player.CoverTile
@@ -158,127 +163,156 @@ fun NeteaseMusicScreen(
     BackHandler(enabled = showLogin) { showLogin = false }
     BackHandler(enabled = showImport) { showImport = false }
 
+    // 改成推入转场后，hub 主内容在详情页打开时仍留在组合里（以前是整块 if 移出）：
+    // hub 搜索框的焦点/键盘不会自己收，详情页底部也有搜索框，不收键盘会挡住详情页、输入还会落进被盖住的那个框里。
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(detail != null, artistDetail != null) {
+        if (detail != null || artistDetail != null) focusManager.clearFocus()
+    }
+
     // 详情页的过滤 / 排序状态由 VM 提供（UI 不再自己维护）
     val detailSongs by viewModel.detailDisplaySongs.collectAsStateWithLifecycle()
     val detailQuery by viewModel.detailQuery.collectAsStateWithLifecycle()
     val detailSort by viewModel.detailSort.collectAsStateWithLifecycle()
     val detailDescending by viewModel.detailDescending.collectAsStateWithLifecycle()
+
+    // 整页二级页统一用推入转场：base（网易云 hub）→ 歌单/每日推荐/专辑详情 → 歌手详情。
+    // 退出动画期间 visible 已为 false、VM 里的状态也已清空，所以要保留「上一次非空」的状态来画内容。
+    val shownDetail = rememberLastNonNull(detail)
+    val shownArtist = rememberLastNonNull(artistDetail)
+    // 关闭详情后 detailDisplaySongs 会立刻变空：退场动画期间沿用上一次的列表，避免滑出时列表先闪空
+    val shownDetailSongs = rememberLastNonNull(detailSongs.takeIf { it.isNotEmpty() })
+
     Box(modifier = Modifier.fillMaxSize()) {
-        val currentDetail = detail
-        val currentArtist = artistDetail
-        if (currentArtist != null) {
-            ArtistDetailPage(
-                state = currentArtist,
-                onBack = viewModel::closeArtist,
-                onSelectTab = viewModel::setArtistTab,
-                onPlayTop = viewModel::playArtistTop,
-                onPlayAll = viewModel::playArtistAll,
-                onOpenAlbum = viewModel::openAlbum,
-                onOpenArtist = viewModel::openArtist,
-            )
-        } else if (currentDetail != null) {
-            NeteasePlaylistDetail(
-                detail = currentDetail,
-                likedIds = likedIds,
-                onBack = { if (exitOnDetailClose) onBack() else viewModel.closeDetail() },
-                onPlayAll = { viewModel.playAll(currentDetail.songs) },
-                onPlayAllShuffled = { viewModel.playAll(currentDetail.songs.shuffled()) },
-                songs = detailSongs,
-                query = detailQuery,
-                sort = detailSort,
-                descending = detailDescending,
-                onQuery = viewModel::setDetailQuery,
-                onSort = viewModel::toggleDetailSort,
-                onPlayAt = { viewModel.playFrom(currentDetail.songs, it) },
-                onLike = { song, like -> viewModel.like(song, like) },
-            )
-        } else {
-            Column(modifier = Modifier.fillMaxSize()) {
-                TopBar(
-                    query = query,
-                    onQueryChange = {},
-                    accountName = account?.nickname,
-                    quality = quality,
-                    onCycleQuality = viewModel::cycleQuality,
-                    onOpenLogin = { showLogin = true },
-                    onBack = onBack,
-                    showSearch = false,
-                )
-
-                HubTabsBar(selected = hubTab, onSelect = { hubTab = it })
-
-                when (hubTab) {
-                    1 -> RankGrid(
-                        toplists = home.toplists,
-                        onOpenPlaylist = viewModel::openPlaylist,
-                    )
-                    2 -> ArtistGrid(artists = topArtists, onOpenArtist = viewModel::openArtist)
-                    3 -> HubSearchTab(
+        SecondaryPageStack(
+            // 全面屏：背景铺满整屏，内容让出状态栏
+            contentInsetTop = true,
+            modifier = Modifier.fillMaxSize(),
+            layers = listOf(
+                // 歌单 / 每日推荐 / 我喜欢的音乐 / 专辑：VM 里都是同一个 detail 状态，画同一页
+                SecondaryLayer("detail", visible = detail != null) {
+                    shownDetail?.let { openedDetail ->
+                        NeteasePlaylistDetail(
+                            detail = openedDetail,
+                            likedIds = likedIds,
+                            onBack = { if (exitOnDetailClose) onBack() else viewModel.closeDetail() },
+                            onPlayAll = { viewModel.playAll(openedDetail.songs) },
+                            onPlayAllShuffled = { viewModel.playAll(openedDetail.songs.shuffled()) },
+                            songs = if (detail != null) detailSongs else shownDetailSongs.orEmpty(),
+                            query = detailQuery,
+                            sort = detailSort,
+                            descending = detailDescending,
+                            onQuery = viewModel::setDetailQuery,
+                            onSort = viewModel::toggleDetailSort,
+                            onPlayAt = { viewModel.playFrom(openedDetail.songs, it) },
+                            onLike = { song, like -> viewModel.like(song, like) },
+                        )
+                    }
+                },
+                // 歌手详情：可从 hub、排行榜、搜索结果、详情页里的歌手名进入，永远压在详情页之上
+                SecondaryLayer("artistDetail", visible = artistDetail != null) {
+                    shownArtist?.let { openedArtist ->
+                        ArtistDetailPage(
+                            state = openedArtist,
+                            onBack = viewModel::closeArtist,
+                            onSelectTab = viewModel::setArtistTab,
+                            onPlayTop = viewModel::playArtistTop,
+                            onPlayAll = viewModel::playArtistAll,
+                            onOpenAlbum = viewModel::openAlbum,
+                            onOpenArtist = viewModel::openArtist,
+                        )
+                    }
+                },
+            ),
+            base = {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    TopBar(
                         query = query,
-                        onQueryChange = {
-                            query = it
-                            viewModel.search(it)
-                        },
-                        hotWords = hotWords,
-                        onSearchWord = { word ->
-                            query = word
-                            viewModel.search(word)
-                        },
-                        onOpenArtists = { hubTab = 2 },
-                        onOpenSquare = { hubTab = 4 },
-                        results = {
-                            HubSearchResults(
-                                search = search,
-                                likedIds = likedIds,
-                                onPlay = { index -> viewModel.playFrom(search.songs, index) },
-                                onOpenPlaylist = viewModel::openPlaylist,
-                                onOpenArtist = viewModel::openArtist,
-                                onLoadMore = viewModel::loadMoreSearch,
-                            )
-                        },
+                        onQueryChange = {},
+                        accountName = account?.nickname,
+                        quality = quality,
+                        onCycleQuality = viewModel::cycleQuality,
+                        onOpenLogin = { showLogin = true },
+                        onBack = onBack,
+                        showSearch = false,
                     )
-                    4 -> SquareList(
-                        square = square,
-                        onSelectCategory = { viewModel.loadSquare(it) },
-                        onOpenPlaylist = viewModel::openPlaylist,
-                        onLoadMore = viewModel::loadMoreSquare,
-                    )
-                    5 -> HubProfileTab(
-                        account = account?.let { HubAccount(it.nickname, it.avatarUrl) },
-                        profile = profileInfo,
-                        myPlaylists = myPlaylists,
-                        likedSongs = likedSongs,
-                        weeklySongs = weeklySongs,
-                        weeklyPlayTotal = weeklyPlayTotal,
-                        onLogin = { showLogin = true },
-                        onLogout = { viewModel.logout() },
-                        onOpenLiked = viewModel::openLikedFromHub,
-                        onOpenPlaylist = viewModel::openPlaylist,
-                        onOpenWeeklyRank = viewModel::openWeeklyRank,
-                        onCreatePlaylist = {
-                            newPlaylistName = ""
-                            showCreatePlaylist = true
-                        },
-                        onImportPlaylist = { showImport = true },
-                    )
-                    else -> RecommendTab(
-                        home = home,
-                        daily = dailySongs,
-                        artists = topArtists,
-                        loggedIn = account != null,
-                        onOpenDaily = viewModel::openDaily,
-                        onPrivateFm = viewModel::playPrivateFm,
-                        onOpenLiked = viewModel::openLiked,
-                        onOpenSquare = { hubTab = 4 },
-                        onOpenPlaylist = viewModel::openPlaylist,
-                        onPlayDaily = { index -> viewModel.playFrom(dailySongs, index) },
-                        onOpenArtist = viewModel::openArtist,
-                    )
-                }
-            }
-        }
 
-        if (showImport) {
+                    HubTabsBar(selected = hubTab, onSelect = { hubTab = it })
+
+                    when (hubTab) {
+                        1 -> RankGrid(
+                            toplists = home.toplists,
+                            onOpenPlaylist = viewModel::openPlaylist,
+                        )
+                        2 -> ArtistGrid(artists = topArtists, onOpenArtist = viewModel::openArtist)
+                        3 -> HubSearchTab(
+                            query = query,
+                            onQueryChange = {
+                                query = it
+                                viewModel.search(it)
+                            },
+                            hotWords = hotWords,
+                            onSearchWord = { word ->
+                                query = word
+                                viewModel.search(word)
+                            },
+                            onOpenArtists = { hubTab = 2 },
+                            onOpenSquare = { hubTab = 4 },
+                            results = {
+                                HubSearchResults(
+                                    search = search,
+                                    likedIds = likedIds,
+                                    onPlay = { index -> viewModel.playFrom(search.songs, index) },
+                                    onOpenPlaylist = viewModel::openPlaylist,
+                                    onOpenArtist = viewModel::openArtist,
+                                    onLoadMore = viewModel::loadMoreSearch,
+                                )
+                            },
+                        )
+                        4 -> SquareList(
+                            square = square,
+                            onSelectCategory = { viewModel.loadSquare(it) },
+                            onOpenPlaylist = viewModel::openPlaylist,
+                            onLoadMore = viewModel::loadMoreSquare,
+                        )
+                        5 -> HubProfileTab(
+                            account = account?.let { HubAccount(it.nickname, it.avatarUrl) },
+                            profile = profileInfo,
+                            myPlaylists = myPlaylists,
+                            likedSongs = likedSongs,
+                            weeklySongs = weeklySongs,
+                            weeklyPlayTotal = weeklyPlayTotal,
+                            onLogin = { showLogin = true },
+                            onLogout = { viewModel.logout() },
+                            onOpenLiked = viewModel::openLikedFromHub,
+                            onOpenPlaylist = viewModel::openPlaylist,
+                            onOpenWeeklyRank = viewModel::openWeeklyRank,
+                            onCreatePlaylist = {
+                                newPlaylistName = ""
+                                showCreatePlaylist = true
+                            },
+                            onImportPlaylist = { showImport = true },
+                        )
+                        else -> RecommendTab(
+                            home = home,
+                            daily = dailySongs,
+                            artists = topArtists,
+                            loggedIn = account != null,
+                            onOpenDaily = viewModel::openDaily,
+                            onPrivateFm = viewModel::playPrivateFm,
+                            onOpenLiked = viewModel::openLiked,
+                            onOpenSquare = { hubTab = 4 },
+                            onOpenPlaylist = viewModel::openPlaylist,
+                            onPlayDaily = { index -> viewModel.playFrom(dailySongs, index) },
+                            onOpenArtist = viewModel::openArtist,
+                        )
+                    }
+                }
+            },
+        )
+
+        // 导入歌单是弹窗式面板（遮罩 + 居中卡片），用统一的淡入上浮转场，不进二级页栈
+        FadeUpPage(visible = showImport) {
             val importState by importViewModel.state.collectAsStateWithLifecycle()
             NeteaseImportPanel(
                 state = importState,
@@ -336,7 +370,8 @@ fun NeteaseMusicScreen(
             }
         }
 
-        if (showLogin) {
+        // 登录面板同样是弹窗式覆盖：淡入上浮，不参与整页推入的层级
+        FadeUpPage(visible = showLogin) {
             LoginOverlay(
                 accountName = account?.nickname,
                 state = loginState,

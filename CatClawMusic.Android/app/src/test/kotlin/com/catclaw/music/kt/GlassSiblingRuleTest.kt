@@ -53,9 +53,17 @@ class GlassSiblingRuleTest {
         val shell = source("app/src/main/kotlin/com/catclaw/music/kt/ui/CatClawRoot.kt")
         val hits = Regex("backdropSource\\(").findAll(shell).count()
         assertTrue("外壳里应当有唯一的录制层（被摘掉过，见那里的注释）实际 $hits 份", hits == 1)
+        // 2026-12 背景统一收进 PageChrome：雾面动态由 CatClawPageBackground 绘制，
+        // 但它必须仍然画在录制层**内部**，否则底栏采样是黑的（这条的历史教训见类注释）。
+        val recordingAt = shell.indexOf("backdropSource(backdrop)")
+        val backgroundAt = shell.indexOf("CatClawPageBackground()", recordingAt)
         assertTrue(
-            "背景层必须在录制层**内部**（否则底栏采样是黑的）",
-            shell.indexOf("backdropSource(backdrop)") in 0 until shell.indexOf("FrostedFlowBackground("),
+            "背景层必须在录制层内部（backdrop=$recordingAt bg=$backgroundAt）",
+            recordingAt >= 0 && backgroundAt > recordingAt,
         )
+        // 统一背景类必须同时具备「主题底 + 雾面动态」两项，否则页面又会退回纯色底
+        val chrome = source("app/src/main/kotlin/com/catclaw/music/kt/ui/theme/PageChrome.kt")
+        assertTrue("PageChrome 要画主题底", chrome.contains("catClawBackground()"))
+        assertTrue("PageChrome 要画雾面动态背景", chrome.contains("FrostedFlowBackground("))
     }
 }

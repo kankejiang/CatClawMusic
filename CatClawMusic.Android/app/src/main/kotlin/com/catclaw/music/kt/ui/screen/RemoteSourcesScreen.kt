@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +44,9 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.catclaw.music.kt.R
+import com.catclaw.music.kt.ui.components.SecondaryLayer
+import com.catclaw.music.kt.ui.components.SecondaryPageStack
+import com.catclaw.music.kt.ui.components.rememberLastNonNull
 import com.catclaw.music.kt.ui.player.CoverTile
 import com.catclaw.music.kt.core.model.ConnectionProfile
 import com.catclaw.music.kt.core.model.ProtocolType
@@ -58,6 +62,7 @@ import com.catclaw.music.kt.ui.theme.GlassSwitch
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.BackTile
 import com.catclaw.music.kt.ui.theme.GlassChip
+import com.catclaw.music.kt.ui.theme.catClawBackground
 import com.catclaw.music.kt.ui.theme.inkOn
 import com.catclaw.music.kt.ui.theme.EmptyState
 import com.catclaw.music.kt.ui.theme.glassCard
@@ -132,579 +137,613 @@ fun RemoteSourcesScreen(onBack: () -> Unit, viewModel: RemoteViewModel = hiltVie
     val browse by viewModel.browse.collectAsStateWithLifecycle()
     // 目录浏览器是整屏层：它画了自己的返回块，系统返回键要退这一层，不是弹掉整页
     BackHandler(enabled = browse != null) { viewModel.closeWebDavBrowser() }
-    browse?.let { panel ->
-        // 按协议分派：WebDAV 走 URL 前缀探测那套，SMB 走共享内相对路径。
-        // 两者路径语义不同（"/Music" vs "\专辑"），不能合成一个函数。
-        val isSmb = protocol == ProtocolType.SMB.name
-        fun go(path: String) {
-            if (isSmb) viewModel.browseSmb(buildDraft(), path) else viewModel.browseWebDav(buildDraft(), path)
-        }
-        RemoteBrowserPanel(
-            panel = panel,
-            onEnter = { file ->
-                if (isSmb && panel.pickingShare) {
-                    // 点的是共享名（`\\name`）：填回表单并进入该共享根目录
-                    val shareName = file.path.trimStart('\\')
-                    share = shareName
-                    viewModel.pickSmbShare(buildDraft().copy(shareName = shareName), shareName)
-                } else {
-                    go(file.path)
-                }
-            },
-            // 上一级：SMB 用反斜杠层级，WebDAV 用 URL 层级 —— 两套分隔符不能混用
-            // SMB 在共享根目录（`\`）时"上一层"就是**共享列表**（清空共享名重新枚举），
-            // 而不是原地不动：用户进去发现不是这个共享时，必须能退回去换一个。
-            onUp = {
-                if (isSmb) {
-                    if (SmbPath.isRoot(panel.path)) {
-                        // 回共享列表：显式清空共享名再传下去。
-                        // 不能只改 state 再调 buildDraft() —— 那依赖 Compose 状态更新的时序，
-                        // 真机上就出现过"点了没反应"（拿到的还是旧共享名，于是又进同一个共享）。
-                        share = ""
-                        val draft = buildDraft().copy(shareName = null)
-                        viewModel.browseSmb(draft, SmbPath.ROOT)
-                    } else {
-                        go(SmbPath.parent(panel.path))
-                    }
-                } else {
-                    go(panel.path.trimEnd('/').substringBeforeLast('/', ""))
-                }
-            },
-            onPick = {
-                // 选的是**人现在站的这一层**，不是某个子目录：走进去看到里面全是歌，
-                // 再说"就要这个"，确认的语义才跟着动作。
-                // SMB 写进 BasePath 的是共享内相对路径（\专辑），导入时直接吃。
-                basePath = if (isSmb) {
-                    SmbPath.normalize(panel.path)
-                } else {
-                    panel.path.trimEnd('/').ifEmpty { "/" }
-                }
-                viewModel.closeWebDavBrowser()
-            },
-            onClose = { viewModel.closeWebDavBrowser() },
-            smb = isSmb,
-        )
-        return
-    }
 
-    // ── 新增 / 编辑：独立整页（表单不再堆在列表页底部）
-    if (editorOpen) {
-        val editingProfile = editing
-        Column(
+    // 整页二级页统一用推入（方案 A）：
+    //   ① 新增 / 编辑连接（本地 editorOpen）
+    //   ② 目录浏览器（VM 的 browse；从①里的「浏览」按钮打开，所以要压在①之上）
+    // 退场动画期间 visible 已为 false、状态也可能已被清空，层内容用 rememberLastNonNull 留住最后一次非空值。
+    val shownBrowse = rememberLastNonNull(browse)
+    val shownEditing = rememberLastNonNull(editing)
+    // 推入层共用的整页底：不铺同款背景会透出下面被压暗的连接 / 编辑页；
+    // 同时挡一层命中测试 —— 子页没铺满的空白处点击不该落到下层按钮上。
+    val layerBackdrop: @Composable () -> Unit = {
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-        ) {
-            Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BackTile(onBack = { editorOpen = false }, description = stringResource(R.string.GoBack))
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = if (editingProfile == null) {
-                            stringResource(R.string.remote_add_server)
+                    .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        // 只参与命中测试、不消费事件
+                        while (true) awaitPointerEvent()
+                    }
+                },
+        )
+    }
+    val browserLayer: @Composable () -> Unit = {
+        shownBrowse?.let { panel ->
+            Box(Modifier.fillMaxSize()) {
+                layerBackdrop()
+                // 按协议分派：WebDAV 走 URL 前缀探测那套，SMB 走共享内相对路径。
+                // 两者路径语义不同（"/Music" vs "\专辑"），不能合成一个函数。
+                val isSmb = protocol == ProtocolType.SMB.name
+                fun go(path: String) {
+                    if (isSmb) viewModel.browseSmb(buildDraft(), path) else viewModel.browseWebDav(buildDraft(), path)
+                }
+                RemoteBrowserPanel(
+                    panel = panel,
+                    onEnter = { file ->
+                        if (isSmb && panel.pickingShare) {
+                            // 点的是共享名（`\\name`）：填回表单并进入该共享根目录
+                            val shareName = file.path.trimStart('\\')
+                            share = shareName
+                            viewModel.pickSmbShare(buildDraft().copy(shareName = shareName), shareName)
                         } else {
-                            stringResource(R.string.remote_edit_server, editingProfile.name)
-                        },
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = primary,
-                    )
-                    Text(
-                        text = stringResource(R.string.remote_editor_sub),
-                        fontSize = 12.sp,
-                        color = secondary,
-                    )
-                }
+                            go(file.path)
+                        }
+                    },
+                    // 上一级：SMB 用反斜杠层级，WebDAV 用 URL 层级 —— 两套分隔符不能混用
+                    // SMB 在共享根目录（`\`）时"上一层"就是**共享列表**（清空共享名重新枚举），
+                    // 而不是原地不动：用户进去发现不是这个共享时，必须能退回去换一个。
+                    onUp = {
+                        if (isSmb) {
+                            if (SmbPath.isRoot(panel.path)) {
+                                // 回共享列表：显式清空共享名再传下去。
+                                // 不能只改 state 再调 buildDraft() —— 那依赖 Compose 状态更新的时序，
+                                // 真机上就出现过"点了没反应"（拿到的还是旧共享名，于是又进同一个共享）。
+                                share = ""
+                                val draft = buildDraft().copy(shareName = null)
+                                viewModel.browseSmb(draft, SmbPath.ROOT)
+                            } else {
+                                go(SmbPath.parent(panel.path))
+                            }
+                        } else {
+                            go(panel.path.trimEnd('/').substringBeforeLast('/', ""))
+                        }
+                    },
+                    onPick = {
+                        // 选的是**人现在站的这一层**，不是某个子目录：走进去看到里面全是歌，
+                        // 再说"就要这个"，确认的语义才跟着动作。
+                        // SMB 写进 BasePath 的是共享内相对路径（\专辑），导入时直接吃。
+                        basePath = if (isSmb) {
+                            SmbPath.normalize(panel.path)
+                        } else {
+                            panel.path.trimEnd('/').ifEmpty { "/" }
+                        }
+                        viewModel.closeWebDavBrowser()
+                    },
+                    onClose = { viewModel.closeWebDavBrowser() },
+                    smb = isSmb,
+                )
             }
-            Spacer(Modifier.height(14.dp))
-
-            val editingProfile = editing
-            SectionCard(title = stringResource(R.string.remote_editor_section)) {
-                GlassField(value = name, onValue = { name = it }, label = stringResource(R.string.Name))
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassField(value = host, onValue = { host = it }, label = stringResource(R.string.HostAddress), modifier = Modifier.weight(1.6f))
-                    GlassField(value = port, onValue = { port = it }, label = stringResource(R.string.Port), modifier = Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassField(value = user, onValue = { user = it }, label = stringResource(R.string.Username), modifier = Modifier.weight(1f))
-                    GlassField(value = pass, onValue = { pass = it }, label = stringResource(R.string.Password), modifier = Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ProtocolType.entries.forEach { option ->
-                        GlassChip(label = option.name, selected = option.name == protocol, onClick = { protocol = option.name })
-                    }
-                }
-                // 协议这一格决定 origin 的 scheme，而 origin 是每条请求的前缀——没有这开关时
-                // 用户只能存进一条 http 的连接，对端只上 TLS 就连不上（字段一直在，只是没人能填）
-                if (protocol != ProtocolType.SMB.name) {
-                    Spacer(Modifier.height(6.dp))
-                    GlassSwitch(
-                        label = stringResource(R.string.remote_use_https),
-                        subtitle = stringResource(R.string.remote_use_https_sub),
-                        checked = useHttps,
-                        onChange = { useHttps = it },
-                    )
-                }
-                if (protocol == ProtocolType.Navidrome.name) {
-                    Spacer(Modifier.height(8.dp))
-                    GlassField(
-                        value = apiVersion,
-                        onValue = { apiVersion = it },
-                        label = stringResource(R.string.remote_api_version),
-                    )
-                }
-                if (protocol == ProtocolType.SMB.name) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassField(value = share, onValue = { share = it }, label = stringResource(R.string.SmbShareName), modifier = Modifier.weight(1f))
-                        GlassField(value = domain, onValue = { domain = it }, label = stringResource(R.string.SmbDomain), modifier = Modifier.weight(1f))
-                    }
-                }
-                // WebDAV 与 SMB 都有"目录"这个概念，都该能点选。
-                // （Navidrome 不给 —— Subsonic 给的是曲库不是路径树，摆出来就是填了没用的格子。
-                //   MAUI 那边这一行是 `IsNavidromeForm` 取反，同样是这两档。）
-                if (protocol == ProtocolType.WebDAV.name || protocol == ProtocolType.SMB.name) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        GlassField(
-                            value = basePath,
-                            onValue = { basePath = it },
-                            label = stringResource(R.string.remote_base_path),
-                            modifier = Modifier.weight(1f),
-                        )
-                        PillLabel(
-                            text = stringResource(R.string.remote_browse),
-                            onClick = {
-                                if (protocol == ProtocolType.SMB.name) {
-                                    viewModel.browseSmb(buildDraft(), basePath)
-                                } else {
-                                    viewModel.browseWebDav(buildDraft(), basePath.ifBlank { "/" })
-                                }
-                            },
-                            filled = false,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton(label = stringResource(R.string.Save), filled = true) {
-                        // 从正在改的那条出发 copy：id / apiVersion / serverType / useHttps 都不在这个表单里，
-                        // 重新 new 一个会把它们悄悄抹回默认值
-                        viewModel.save(buildDraft())
-                        editing = null
-                        editorOpen = false
-                        name = ""
-                        host = ""
-                        user = ""
-                        pass = ""
-                        share = ""
-                        domain = ""
-                        basePath = ""
-                        useHttps = false
-                        apiVersion = ""
-                        port = "4535"
-                    }
-                    PillButton(label = stringResource(R.string.remote_cancel_edit), filled = false) {
-                        editorOpen = false
-                        editing = null
-                        name = ""
-                        host = ""
-                        user = ""
-                        pass = ""
-                        share = ""
-                        domain = ""
-                        basePath = ""
-                        useHttps = false
-                        apiVersion = ""
-                        port = "4535"
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(30.dp))
         }
-        return
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
-    ) {
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackTile(onBack = onBack, description = stringResource(R.string.GoBack))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = stringResource(R.string.RemoteMusic), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = primary)
-                Text(text = stringResource(R.string.RemoteMusicSubtitle), fontSize = 12.sp, color = secondary)
-            }
-        }
-        Spacer(Modifier.height(14.dp))
+    SecondaryPageStack(
+            // 全面屏：背景铺满整屏，内容让出状态栏
+            contentInsetTop = true,
+        layers = listOf(
+            // ── 新增 / 编辑：独立整页（表单不再堆在列表页底部）
+            SecondaryLayer("remote-editor", visible = editorOpen) {
+                Box(Modifier.fillMaxSize()) {
+                    layerBackdrop()
+                    val editingProfile = shownEditing
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .statusBarsPadding()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp),
+                    ) {
+                        Spacer(Modifier.height(14.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            BackTile(onBack = { editorOpen = false }, description = stringResource(R.string.GoBack))
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = if (editingProfile == null) {
+                                        stringResource(R.string.remote_add_server)
+                                    } else {
+                                        stringResource(R.string.remote_edit_server, editingProfile.name)
+                                    },
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = primary,
+                                )
+                                Text(
+                                    text = stringResource(R.string.remote_editor_sub),
+                                    fontSize = 12.sp,
+                                    color = secondary,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
 
-        message?.let {
-            Text(
-                text = when (it) {
-                    RemoteMessage.NeedHost -> stringResource(R.string.remote_need_host)
-                    is RemoteMessage.TestResult -> stringResource(
-                        if (it.ok) R.string.remote_test_ok else R.string.remote_test_fail,
-                        it.detail,
-                    )
-                    is RemoteMessage.SyncResult -> stringResource(
-                        R.string.remote_sync_result,
-                        it.scanned,
-                        it.inserted,
-                        it.updated,
-                        it.elapsedMs,
-                    )
-                    is RemoteMessage.Failed -> stringResource(R.string.remote_failed, it.detail)
-                    is RemoteMessage.BackfillResult -> stringResource(
-                        R.string.remote_backfill_result,
-                        it.total,
-                        it.updated,
-                        it.skipped,
-                        it.failed,
-                        it.elapsedMs,
-                    )
-                },
-                fontSize = 12.sp,
-                color = Color(palette.textPrimary),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(palette.primary).copy(alpha = 0.14f))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-            Spacer(Modifier.height(10.dp))
-        }
+                        SectionCard(title = stringResource(R.string.remote_editor_section)) {
+                            GlassField(value = name, onValue = { name = it }, label = stringResource(R.string.Name))
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                GlassField(value = host, onValue = { host = it }, label = stringResource(R.string.HostAddress), modifier = Modifier.weight(1.6f))
+                                GlassField(value = port, onValue = { port = it }, label = stringResource(R.string.Port), modifier = Modifier.weight(1f))
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                GlassField(value = user, onValue = { user = it }, label = stringResource(R.string.Username), modifier = Modifier.weight(1f))
+                                GlassField(value = pass, onValue = { pass = it }, label = stringResource(R.string.Password), modifier = Modifier.weight(1f))
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ProtocolType.entries.forEach { option ->
+                                    GlassChip(label = option.name, selected = option.name == protocol, onClick = { protocol = option.name })
+                                }
+                            }
+                            // 协议这一格决定 origin 的 scheme，而 origin 是每条请求的前缀——没有这开关时
+                            // 用户只能存进一条 http 的连接，对端只上 TLS 就连不上（字段一直在，只是没人能填）
+                            if (protocol != ProtocolType.SMB.name) {
+                                Spacer(Modifier.height(6.dp))
+                                GlassSwitch(
+                                    label = stringResource(R.string.remote_use_https),
+                                    subtitle = stringResource(R.string.remote_use_https_sub),
+                                    checked = useHttps,
+                                    onChange = { useHttps = it },
+                                )
+                            }
+                            if (protocol == ProtocolType.Navidrome.name) {
+                                Spacer(Modifier.height(8.dp))
+                                GlassField(
+                                    value = apiVersion,
+                                    onValue = { apiVersion = it },
+                                    label = stringResource(R.string.remote_api_version),
+                                )
+                            }
+                            if (protocol == ProtocolType.SMB.name) {
+                                Spacer(Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    GlassField(value = share, onValue = { share = it }, label = stringResource(R.string.SmbShareName), modifier = Modifier.weight(1f))
+                                    GlassField(value = domain, onValue = { domain = it }, label = stringResource(R.string.SmbDomain), modifier = Modifier.weight(1f))
+                                }
+                            }
+                            // WebDAV 与 SMB 都有"目录"这个概念，都该能点选。
+                            // （Navidrome 不给 —— Subsonic 给的是曲库不是路径树，摆出来就是填了没用的格子。
+                            //   MAUI 那边这一行是 `IsNavidromeForm` 取反，同样是这两档。）
+                            if (protocol == ProtocolType.WebDAV.name || protocol == ProtocolType.SMB.name) {
+                                Spacer(Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    GlassField(
+                                        value = basePath,
+                                        onValue = { basePath = it },
+                                        label = stringResource(R.string.remote_base_path),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    PillLabel(
+                                        text = stringResource(R.string.remote_browse),
+                                        onClick = {
+                                            if (protocol == ProtocolType.SMB.name) {
+                                                viewModel.browseSmb(buildDraft(), basePath)
+                                            } else {
+                                                viewModel.browseWebDav(buildDraft(), basePath.ifBlank { "/" })
+                                            }
+                                        },
+                                        filled = false,
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PillButton(label = stringResource(R.string.Save), filled = true) {
+                                    // 从正在改的那条出发 copy：id / apiVersion / serverType / useHttps 都不在这个表单里，
+                                    // 重新 new 一个会把它们悄悄抹回默认值
+                                    viewModel.save(buildDraft())
+                                    editing = null
+                                    editorOpen = false
+                                    name = ""
+                                    host = ""
+                                    user = ""
+                                    pass = ""
+                                    share = ""
+                                    domain = ""
+                                    basePath = ""
+                                    useHttps = false
+                                    apiVersion = ""
+                                    port = "4535"
+                                }
+                                PillButton(label = stringResource(R.string.remote_cancel_edit), filled = false) {
+                                    editorOpen = false
+                                    editing = null
+                                    name = ""
+                                    host = ""
+                                    user = ""
+                                    pass = ""
+                                    share = ""
+                                    domain = ""
+                                    basePath = ""
+                                    useHttps = false
+                                    apiVersion = ""
+                                    port = "4535"
+                                }
+                            }
+                        }
 
-        progress?.let { p ->
-            // 导入进度面板。total 为 0 是"目录还没列完"，不是"一共 0 首"。
-            //
-            // 现在导入由开关触发、且没有独立的导入按钮了，所以必须让"正在导入"这件事
-            // 有明确的视觉反馈 —— 否则用户拨了开关看到界面没变化，会以为没生效。
+                        Spacer(Modifier.height(30.dp))
+                    }
+                }
+            },
+            SecondaryLayer("remote-browser", visible = browse != null, content = browserLayer),
+        ),
+        base = {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 10.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.06f))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    CircularProgressIndicator(
-                        // 目录还没列完时是不定长转圈；列完之后它继续转，只是旁边多了分母
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = Color(highlightOnGlassCard(palette)),
-                    )
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BackTile(onBack = onBack, description = stringResource(R.string.GoBack))
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(text = stringResource(R.string.RemoteMusic), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = primary)
+                        Text(text = stringResource(R.string.RemoteMusicSubtitle), fontSize = 12.sp, color = secondary)
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+
+                message?.let {
                     Text(
-                        text = if (p.unknownTotal) {
-                            stringResource(R.string.remote_sync_listing)
-                        } else {
-                            stringResource(R.string.remote_sync_progress, p.done, p.total)
+                        text = when (it) {
+                            RemoteMessage.NeedHost -> stringResource(R.string.remote_need_host)
+                            is RemoteMessage.TestResult -> stringResource(
+                                if (it.ok) R.string.remote_test_ok else R.string.remote_test_fail,
+                                it.detail,
+                            )
+                            is RemoteMessage.SyncResult -> stringResource(
+                                R.string.remote_sync_result,
+                                it.scanned,
+                                it.inserted,
+                                it.updated,
+                                it.elapsedMs,
+                            )
+                            is RemoteMessage.Failed -> stringResource(R.string.remote_failed, it.detail)
+                            is RemoteMessage.BackfillResult -> stringResource(
+                                R.string.remote_backfill_result,
+                                it.total,
+                                it.updated,
+                                it.skipped,
+                                it.failed,
+                                it.elapsedMs,
+                            )
                         },
                         fontSize = 12.sp,
                         color = Color(palette.textPrimary),
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (!p.unknownTotal && p.total > 0) {
-                        Text(
-                            text = "${p.done * 100 / p.total}%",
-                            fontSize = 11.sp,
-                            color = Color(palette.textSecondary),
-                        )
-                    }
-                }
-                if (!p.unknownTotal && p.total > 0) {
-                    LinearProgressIndicator(
-                        progress = { p.done.toFloat() / p.total },
-                        modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
-                        color = Color(highlightOnGlassCard(palette)),
-                        trackColor = Color.White.copy(alpha = 0.12f),
-                    )
-                }
-            }
-        }
-
-        // 补全是一次「逐首下载远程文件头」的长任务，MAUI 那边也是先问一句再动手
-        backfillTarget?.let { target ->
-            AlertDialog(
-                onDismissRequest = { backfillTarget = null },
-                containerColor = Color(palette.backgroundStops.last().argb),
-                title = { Text(stringResource(R.string.remote_backfill)) },
-                text = {
-                    Text(
-                        "${target.name} · ${stringResource(R.string.remote_backfill_desc)}",
-                        color = Color(palette.textPrimary),
-                    )
-                },
-                confirmButton = {
-                    PillLabel(
-                        text = stringResource(R.string.remote_backfill_start),
-                        onClick = {
-                            backfillTarget = null
-                            viewModel.backfillMetadata(target)
-                        },
-                    )
-                },
-                dismissButton = {
-                    PillLabel(text = stringResource(R.string.Cancel), onClick = { backfillTarget = null }, filled = false)
-                },
-            )
-        }
-
-        // 离线缓存：MAUI 有「已缓存 N 首 + 清理」，原生此前漏掉
-        SectionCard(title = stringResource(R.string.remote_cache_title)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(palette.primary).copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = cachedIds.size.toString(),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(highlightOnGlassCard(palette)),
-                    )
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(R.string.remote_cache_count, cachedIds.size),
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = primary,
-                    )
-                    Text(
-                        text = stringResource(R.string.remote_cache_desc),
-                        fontSize = 11.sp,
-                        color = secondary,
-                    )
-                }
-                PillButton(
-                    label = stringResource(R.string.remote_cache_clear),
-                    filled = false,
-                    enabled = cachedIds.isNotEmpty() && !busy,
-                ) { viewModel.clearCache() }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-
-        SectionCard(title = stringResource(R.string.ConfiguredConnections)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                PillButton(
-                    label = stringResource(R.string.remote_new_connection),
-                    filled = true,
-                ) {
-                    editing = null
-                    name = ""
-                    host = ""
-                    port = "4535"
-                    user = ""
-                    pass = ""
-                    protocol = ProtocolType.Navidrome.name
-                    share = ""
-                    domain = ""
-                    basePath = ""
-                    useHttps = false
-                    apiVersion = ""
-                    editorOpen = true
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            if (profiles.isEmpty()) {
-                EmptyState(hint = stringResource(R.string.NoConnectionsHint), iconRes = R.drawable.ic_library)
-            }
-            profiles.forEachIndexed { index, profile ->
-                if (index > 0) {
-                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 12.dp)
-                            .height(1.dp)
-                            .background(Color.White.copy(alpha = 0.06f)),
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(palette.primary).copy(alpha = 0.14f))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+
+                progress?.let { p ->
+                    // 导入进度面板。total 为 0 是"目录还没列完"，不是"一共 0 首"。
+                    //
+                    // 现在导入由开关触发、且没有独立的导入按钮了，所以必须让"正在导入"这件事
+                    // 有明确的视觉反馈 —— 否则用户拨了开关看到界面没变化，会以为没生效。
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            CircularProgressIndicator(
+                                // 目录还没列完时是不定长转圈；列完之后它继续转，只是旁边多了分母
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = Color(highlightOnGlassCard(palette)),
+                            )
+                            Text(
+                                text = if (p.unknownTotal) {
+                                    stringResource(R.string.remote_sync_listing)
+                                } else {
+                                    stringResource(R.string.remote_sync_progress, p.done, p.total)
+                                },
+                                fontSize = 12.sp,
+                                color = Color(palette.textPrimary),
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (!p.unknownTotal && p.total > 0) {
+                                Text(
+                                    text = "${p.done * 100 / p.total}%",
+                                    fontSize = 11.sp,
+                                    color = Color(palette.textSecondary),
+                                )
+                            }
+                        }
+                        if (!p.unknownTotal && p.total > 0) {
+                            LinearProgressIndicator(
+                                progress = { p.done.toFloat() / p.total },
+                                modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
+                                color = Color(highlightOnGlassCard(palette)),
+                                trackColor = Color.White.copy(alpha = 0.12f),
+                            )
+                        }
+                    }
+                }
+
+                // 补全是一次「逐首下载远程文件头」的长任务，MAUI 那边也是先问一句再动手
+                backfillTarget?.let { target ->
+                    AlertDialog(
+                        onDismissRequest = { backfillTarget = null },
+                        containerColor = Color(palette.backgroundStops.last().argb),
+                        title = { Text(stringResource(R.string.remote_backfill)) },
+                        text = {
+                            Text(
+                                "${target.name} · ${stringResource(R.string.remote_backfill_desc)}",
+                                color = Color(palette.textPrimary),
+                            )
+                        },
+                        confirmButton = {
+                            PillLabel(
+                                text = stringResource(R.string.remote_backfill_start),
+                                onClick = {
+                                    backfillTarget = null
+                                    viewModel.backfillMetadata(target)
+                                },
+                            )
+                        },
+                        dismissButton = {
+                            PillLabel(text = stringResource(R.string.Cancel), onClick = { backfillTarget = null }, filled = false)
+                        },
                     )
                 }
-                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        // 徽章按协议着色：一眼分清这台是 Navidrome 还是 WebDAV/SMB
-                        val (badgeText, badgeTint) = when (profile.protocol) {
-                            ProtocolType.Navidrome -> "NDR" to Color(0xFFB79BFF)
-                            ProtocolType.WebDAV -> "DAV" to Color(0xFF7FE3D4)
-                            else -> "SMB" to Color(0xFFFFB37F)
-                        }
+
+                // 离线缓存：MAUI 有「已缓存 N 首 + 清理」，原生此前漏掉
+                SectionCard(title = stringResource(R.string.remote_cache_title)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(badgeTint.copy(alpha = 0.20f)),
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(palette.primary).copy(alpha = 0.18f)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = badgeText,
-                                fontSize = 10.sp,
+                                text = cachedIds.size.toString(),
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp,
-                                color = badgeTint.copy(alpha = 0.95f),
+                                color = Color(highlightOnGlassCard(palette)),
                             )
                         }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = profile.name,
-                                fontSize = 14.5.sp,
+                                text = stringResource(R.string.remote_cache_count, cachedIds.size),
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = profile.origin,
-                                fontSize = 10.5.sp,
+                                text = stringResource(R.string.remote_cache_desc),
+                                fontSize = 11.sp,
                                 color = secondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        // 启用开关：停用后这条连接的歌不再进音乐库（收藏/歌单/统计保留）。
-                        // 放在编辑/删除左边 —— 它是最常拨的一个，又不该挤压右侧图标。
-                        Switch(
-                            checked = profile.isEnabled,
-                            onCheckedChange = { viewModel.setEnabled(profile, it) },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = Color(palette.primary),
-                                uncheckedThumbColor = Color.White.copy(alpha = 0.75f),
-                                uncheckedTrackColor = Color.White.copy(alpha = 0.12f),
-                            ),
-                            modifier = Modifier.scale(0.8f),
-                        )
-                        // 编辑 / 删除收成图标：一行五个文字按钮会把「删除」挤成竖排
-                        IconAction(iconRes = R.drawable.ic_edit) {
-                            editing = profile
+                        PillButton(
+                            label = stringResource(R.string.remote_cache_clear),
+                            filled = false,
+                            enabled = cachedIds.isNotEmpty() && !busy,
+                        ) { viewModel.clearCache() }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+
+                SectionCard(title = stringResource(R.string.ConfiguredConnections)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        PillButton(
+                            label = stringResource(R.string.remote_new_connection),
+                            filled = true,
+                        ) {
+                            editing = null
+                            name = ""
+                            host = ""
+                            port = "4535"
+                            user = ""
+                            pass = ""
+                            protocol = ProtocolType.Navidrome.name
+                            share = ""
+                            domain = ""
+                            basePath = ""
+                            useHttps = false
+                            apiVersion = ""
                             editorOpen = true
-                            name = profile.name
-                            host = profile.host
-                            port = profile.port.toString()
-                            user = profile.userName
-                            pass = profile.password
-                            protocol = profile.protocol.name
-                            share = profile.shareName.orEmpty()
-                            domain = profile.domainName.orEmpty()
-                            basePath = profile.basePath
-                            useHttps = profile.useHttps
-                            apiVersion = profile.apiVersion
-                        }
-                        IconAction(iconRes = R.drawable.ic_close, danger = true) {
-                            viewModel.delete(profile.id)
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        PillButton(label = stringResource(R.string.Test), filled = false) { viewModel.test(profile) }
-                        // 没有「导入曲库」按钮：打开开关即导入。配好一条连接就该看到歌进来，
-                        // 再要用户去找第二颗按钮，是把一件事拆成了两件。
-                        // 只有 WebDAV/SMB 需要补：Subsonic 的清单本来就带这些列，摆出来就是假控件
-                        if (profile.protocol != ProtocolType.Navidrome) {
-                            PillButton(
-                                label = stringResource(R.string.remote_backfill),
-                                filled = false,
-                                enabled = !busy,
-                            ) { backfillTarget = profile }
+                    Spacer(Modifier.height(6.dp))
+                    if (profiles.isEmpty()) {
+                        EmptyState(hint = stringResource(R.string.NoConnectionsHint), iconRes = R.drawable.ic_library)
+                    }
+                    profiles.forEachIndexed { index, profile ->
+                        if (index > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp)
+                                    .height(1.dp)
+                                    .background(Color.White.copy(alpha = 0.06f)),
+                            )
+                        }
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                // 徽章按协议着色：一眼分清这台是 Navidrome 还是 WebDAV/SMB
+                                val (badgeText, badgeTint) = when (profile.protocol) {
+                                    ProtocolType.Navidrome -> "NDR" to Color(0xFFB79BFF)
+                                    ProtocolType.WebDAV -> "DAV" to Color(0xFF7FE3D4)
+                                    else -> "SMB" to Color(0xFFFFB37F)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(badgeTint.copy(alpha = 0.20f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = badgeText,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.6.sp,
+                                        color = badgeTint.copy(alpha = 0.95f),
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        text = profile.name,
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = profile.origin,
+                                        fontSize = 10.5.sp,
+                                        color = secondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                // 启用开关：停用后这条连接的歌不再进音乐库（收藏/歌单/统计保留）。
+                                // 放在编辑/删除左边 —— 它是最常拨的一个，又不该挤压右侧图标。
+                                Switch(
+                                    checked = profile.isEnabled,
+                                    onCheckedChange = { viewModel.setEnabled(profile, it) },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = Color(palette.primary),
+                                        uncheckedThumbColor = Color.White.copy(alpha = 0.75f),
+                                        uncheckedTrackColor = Color.White.copy(alpha = 0.12f),
+                                    ),
+                                    modifier = Modifier.scale(0.8f),
+                                )
+                                // 编辑 / 删除收成图标：一行五个文字按钮会把「删除」挤成竖排
+                                IconAction(iconRes = R.drawable.ic_edit) {
+                                    editing = profile
+                                    editorOpen = true
+                                    name = profile.name
+                                    host = profile.host
+                                    port = profile.port.toString()
+                                    user = profile.userName
+                                    pass = profile.password
+                                    protocol = profile.protocol.name
+                                    share = profile.shareName.orEmpty()
+                                    domain = profile.domainName.orEmpty()
+                                    basePath = profile.basePath
+                                    useHttps = profile.useHttps
+                                    apiVersion = profile.apiVersion
+                                }
+                                IconAction(iconRes = R.drawable.ic_close, danger = true) {
+                                    viewModel.delete(profile.id)
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                PillButton(label = stringResource(R.string.Test), filled = false) { viewModel.test(profile) }
+                                // 没有「导入曲库」按钮：打开开关即导入。配好一条连接就该看到歌进来，
+                                // 再要用户去找第二颗按钮，是把一件事拆成了两件。
+                                // 只有 WebDAV/SMB 需要补：Subsonic 的清单本来就带这些列，摆出来就是假控件
+                                if (profile.protocol != ProtocolType.Navidrome) {
+                                    PillButton(
+                                        label = stringResource(R.string.remote_backfill),
+                                        filled = false,
+                                        enabled = !busy,
+                                    ) { backfillTarget = profile }
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
 
-        // MAUI 的「补全元数据」是一次把 WebDAV/SMB 连接全跑一遍；逐条按钮解决不了
-        // "换过一次 NAS、旧库里几千首全是 0:00"，因为用户不知道哪几条有欠账
-        val backfillable = profiles.filter { it.protocol != ProtocolType.Navidrome }
-        if (backfillable.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.remote_backfill_all_hint, backfillable.size),
-                    fontSize = 12.sp,
-                    color = secondary,
-                    modifier = Modifier.weight(1f),
-                )
-                PillButton(
-                    label = stringResource(R.string.remote_backfill_all),
-                    filled = false,
-                    enabled = !busy,
-                ) { confirmBackfillAll = true }
-            }
-            Spacer(Modifier.height(12.dp))
+                // MAUI 的「补全元数据」是一次把 WebDAV/SMB 连接全跑一遍；逐条按钮解决不了
+                // "换过一次 NAS、旧库里几千首全是 0:00"，因为用户不知道哪几条有欠账
+                val backfillable = profiles.filter { it.protocol != ProtocolType.Navidrome }
+                if (backfillable.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.remote_backfill_all_hint, backfillable.size),
+                            fontSize = 12.sp,
+                            color = secondary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        PillButton(
+                            label = stringResource(R.string.remote_backfill_all),
+                            filled = false,
+                            enabled = !busy,
+                        ) { confirmBackfillAll = true }
+                    }
+                    Spacer(Modifier.height(12.dp))
 
-            // 封面单独一颗：判据与元数据不同（看 CoverArtPath 空），跑的也是另一轮。
-            // 自动触发已经覆盖"播到哪首补到哪首"，这颗是"我现在就想让整个库都有封面"。
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.remote_cover_hint),
-                    fontSize = 12.sp,
-                    color = secondary,
-                    modifier = Modifier.weight(1f),
-                )
-                PillButton(
-                    label = stringResource(R.string.remote_cover_fill),
-                    filled = false,
-                    enabled = !busy,
-                ) { viewModel.backfillCovers() }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
+                    // 封面单独一颗：判据与元数据不同（看 CoverArtPath 空），跑的也是另一轮。
+                    // 自动触发已经覆盖"播到哪首补到哪首"，这颗是"我现在就想让整个库都有封面"。
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.remote_cover_hint),
+                            fontSize = 12.sp,
+                            color = secondary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        PillButton(
+                            label = stringResource(R.string.remote_cover_fill),
+                            filled = false,
+                            enabled = !busy,
+                        ) { viewModel.backfillCovers() }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
 
-        if (confirmBackfillAll) {
-            AlertDialog(
-                onDismissRequest = { confirmBackfillAll = false },
-                containerColor = Color(palette.backgroundStops.last().argb),
-                title = { Text(stringResource(R.string.remote_backfill)) },
-                text = { Text(stringResource(R.string.remote_backfill_desc), color = Color(palette.textPrimary)) },
-                confirmButton = {
-                    PillLabel(
-                        text = stringResource(R.string.remote_backfill_start),
-                        onClick = {
-                            confirmBackfillAll = false
-                            viewModel.backfillAll()
+                if (confirmBackfillAll) {
+                    AlertDialog(
+                        onDismissRequest = { confirmBackfillAll = false },
+                        containerColor = Color(palette.backgroundStops.last().argb),
+                        title = { Text(stringResource(R.string.remote_backfill)) },
+                        text = { Text(stringResource(R.string.remote_backfill_desc), color = Color(palette.textPrimary)) },
+                        confirmButton = {
+                            PillLabel(
+                                text = stringResource(R.string.remote_backfill_start),
+                                onClick = {
+                                    confirmBackfillAll = false
+                                    viewModel.backfillAll()
+                                },
+                            )
+                        },
+                        dismissButton = {
+                            PillLabel(text = stringResource(R.string.Cancel), onClick = { confirmBackfillAll = false }, filled = false)
                         },
                     )
-                },
-                dismissButton = {
-                    PillLabel(text = stringResource(R.string.Cancel), onClick = { confirmBackfillAll = false }, filled = false)
-                },
-            )
-        }
+                }
 
 
 
-        Spacer(Modifier.height(24.dp))
-    }
+                Spacer(Modifier.height(24.dp))
+            }
+        },
+    )
 }
 
 /** 分区玻璃卡：与设置页 Section 同一套面（圆角 26 / textPrimary α.10 / 描边 α.16） */

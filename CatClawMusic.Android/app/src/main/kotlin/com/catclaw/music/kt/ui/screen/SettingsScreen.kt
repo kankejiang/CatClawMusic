@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -57,6 +58,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.catclaw.music.kt.R
 import com.catclaw.music.kt.core.theme.AppearanceMode
+import com.catclaw.music.kt.ui.components.FadeUpPage
+import com.catclaw.music.kt.ui.components.SecondaryLayer
+import com.catclaw.music.kt.ui.components.SecondaryPageStack
+import com.catclaw.music.kt.ui.components.rememberLastNonNull
 import com.catclaw.music.kt.ui.settings.AppLocale
 import com.catclaw.music.kt.ui.settings.BackupRestoreScreen
 import com.catclaw.music.kt.ui.settings.DiagnosticLogScreen
@@ -77,8 +82,9 @@ import com.catclaw.music.kt.ui.theme.PillLabel
 import com.catclaw.music.kt.ui.theme.TouchMin
 import com.catclaw.music.kt.ui.theme.EmptyState
 import com.catclaw.music.kt.ui.theme.glassCard
+import com.catclaw.music.kt.ui.theme.catClawBackground
 
-/** MAUI `SettingsPage` 是枢纽 + push 子页；这里用同一份状态在整屏之间切换 */
+/** MAUI `SettingsPage` 是枢纽 + push 子页；这里用同一份状态 + SecondaryPageStack 把子页推入 */
 /**
  * 设置子页。可见性放开：外层壳层要能指定「一进来就落在哪一页」
  * （音乐库的资料库卡 → 下载管理）。Kotlin 不许 public 函数暴露 internal 参数类型，
@@ -98,31 +104,15 @@ fun SettingsScreen(
     val palette = LocalCatClawPalette.current
     var dest by remember { mutableStateOf(initialDest) }
     var lyricoSettingsOpen by remember { mutableStateOf(false) }
+    // 子页推入层退场时 dest 已经回到 Hub：可见性用 dest，内容用「上一次的子页」，
+    // 否则退场那 300ms 会画成空白（SecondaryLayer 的约定，见 PageTransitions.kt）
+    val shownDest = rememberLastNonNull(dest.takeIf { it != SettingsDest.Hub })
 
-    // 歌词处理设置（清理规则/字段可见性/艺人拆分/字符映射）
+    // 歌词处理设置（清理规则/字段可见性/艺人拆分/字符映射）：页内工具模态，淡入上浮
     BackHandler(enabled = lyricoSettingsOpen) { lyricoSettingsOpen = false }
-    if (lyricoSettingsOpen) {
-        com.catclaw.music.kt.ui.lyrics.LyricoSettingsScreen(onBack = { lyricoSettingsOpen = false })
-        return
-    }
-
-    when (dest) {
-        SettingsDest.Appearance -> AppearanceSettingsScreen({ dest = SettingsDest.Hub }, viewModel)
-        SettingsDest.DesktopLyric -> DesktopLyricSettingsScreen({ dest = SettingsDest.Hub }, viewModel)
-        SettingsDest.General -> GeneralSettingsScreen({ dest = SettingsDest.Hub }, viewModel)
-        SettingsDest.Ai -> AiSettingsScreen(onBack = { dest = SettingsDest.Hub })
-        SettingsDest.Backup -> BackupRestoreScreen(onBack = { dest = SettingsDest.Hub })
-        SettingsDest.Permission -> PermissionManagementScreen(onBack = { dest = SettingsDest.Hub })
-        SettingsDest.About -> AboutScreen(onBack = { dest = SettingsDest.Hub })
-        SettingsDest.DiagnosticLog -> DiagnosticLogScreen(onBack = { dest = SettingsDest.Hub })
-        SettingsDest.LocalMusic -> LocalMusicSettingsScreen(onBack = { dest = SettingsDest.Hub })
-        SettingsDest.Downloads -> DownloadsScreen(onBack = { dest = SettingsDest.Hub })
-        SettingsDest.Hub -> Unit
-    }
     // 这些子页是**同一个路由里的状态切换**，系统返回键不会自己退它们：
     // 不接住就是"在设置子页按返回 → 整个设置页被路由弹掉"（真机上从下载管理按返回就是这么掉的）
     BackHandler(enabled = dest != SettingsDest.Hub) { dest = SettingsDest.Hub }
-    if (dest != SettingsDest.Hub) return
 
     val aiStatus by viewModel.currentConfigName.collectAsStateWithLifecycle()
 
@@ -281,42 +271,102 @@ fun SettingsScreen(
             )
         }
     }
-    if (landscape) {
-        Row(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 20.dp, end = 7.dp, top = 10.dp, bottom = 24.dp),
-            ) {
-                heroContent()
-                lookGroup()
-                sourcesGroup()
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 7.dp, end = 20.dp, top = 10.dp, bottom = 24.dp),
-            ) {
-                extGroup()
-                systemGroup()
-            }
-        }
-    } else {
-        Column(
+
+    // 推入层共用的整页底：以前子页直接替换整屏、背景由外层 ThemedSurface 画；
+    // 现在常驻的枢纽留在推入层下面，子页不自己铺一层同款背景就会透出被压暗的枢纽内容。
+    // 同时挡一层命中测试：子页内容没铺满的空白处（短页底部），点击不该落到下层枢纽行上。
+    val pushedPageBackdrop: @Composable () -> Unit = {
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-        ) {
-            heroContent()
-            lookGroup()
-            sourcesGroup()
-            extGroup()
-            systemGroup()
+                    .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        // 只参与命中测试、不消费事件：Compose 命中测试只走最上层命中的那一支，
+                        // 这里命中后下层兄弟（被压暗的枢纽）就不会再收到事件
+                        while (true) awaitPointerEvent()
+                    }
+                },
+        )
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        SecondaryPageStack(
+            // 全面屏：背景铺满整屏，内容让出状态栏
+            contentInsetTop = true,
+            layers = listOf(
+                SecondaryLayer("settings-subpage", visible = dest != SettingsDest.Hub) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        pushedPageBackdrop()
+                        when (shownDest) {
+                            SettingsDest.Appearance ->
+                                AppearanceSettingsScreen({ dest = SettingsDest.Hub }, viewModel)
+                            SettingsDest.DesktopLyric ->
+                                DesktopLyricSettingsScreen({ dest = SettingsDest.Hub }, viewModel)
+                            SettingsDest.General ->
+                                GeneralSettingsScreen({ dest = SettingsDest.Hub }, viewModel)
+                            SettingsDest.Ai -> AiSettingsScreen(onBack = { dest = SettingsDest.Hub })
+                            SettingsDest.Backup -> BackupRestoreScreen(onBack = { dest = SettingsDest.Hub })
+                            SettingsDest.Permission ->
+                                PermissionManagementScreen(onBack = { dest = SettingsDest.Hub })
+                            SettingsDest.About -> AboutScreen(onBack = { dest = SettingsDest.Hub })
+                            SettingsDest.DiagnosticLog ->
+                                DiagnosticLogScreen(onBack = { dest = SettingsDest.Hub })
+                            SettingsDest.LocalMusic ->
+                                LocalMusicSettingsScreen(onBack = { dest = SettingsDest.Hub })
+                            SettingsDest.Downloads -> DownloadsScreen(onBack = { dest = SettingsDest.Hub })
+                            SettingsDest.Hub, null -> Unit
+                        }
+                    }
+                },
+            ),
+            base = {
+                if (landscape) {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 20.dp, end = 7.dp, top = 10.dp, bottom = 24.dp),
+                        ) {
+                            heroContent()
+                            lookGroup()
+                            sourcesGroup()
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 7.dp, end = 20.dp, top = 10.dp, bottom = 24.dp),
+                        ) {
+                            extGroup()
+                            systemGroup()
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp),
+                    ) {
+                        heroContent()
+                        lookGroup()
+                        sourcesGroup()
+                        extGroup()
+                        systemGroup()
+                    }
+                }
+            },
+        )
+
+        // 歌词处理设置：原来的整屏替换改成页内工具模态，内容与返回语义不变
+        FadeUpPage(visible = lyricoSettingsOpen) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                pushedPageBackdrop()
+                com.catclaw.music.kt.ui.lyrics.LyricoSettingsScreen(onBack = { lyricoSettingsOpen = false })
+            }
         }
     }
 }

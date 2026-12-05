@@ -7,6 +7,10 @@ import com.catclaw.music.kt.data.netease.NeteaseApiClient
 import com.catclaw.music.kt.data.netease.OnlinePlaylist
 import com.catclaw.music.kt.data.repository.netease.NeteaseAccountRepository
 import com.catclaw.music.kt.data.repository.playlist.PlaylistRepository
+import com.catclaw.music.kt.lxmusic.LxMusicRepository
+import com.catclaw.music.kt.lxmusic.LxPlaylistItem
+import com.catclaw.music.kt.lxmusic.LxSettingsStore
+import com.catclaw.music.kt.lxmusic.LxSourceRegistry
 import com.catclaw.music.kt.lxmusic.store.LxPlaylistLinkStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -17,9 +21,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** 歌单首页「推荐歌单」里的一条 LX 歌单：列表条目 + 来源，来源要显示在角标上 */
+data class LxRecommendation(
+    val sourceId: String,
+    val sourceName: String,
+    val playlist: LxPlaylistItem,
+)
 
 /**
- * 「我的歌单」列表页 ViewModel：只负责歌单集合的增删改/排序与网易云货架。
+ * 「我的歌单」列表页 ViewModel：负责歌单集合的增删改/排序、网易云货架，
+ * 以及首页推荐区需要的 LX 歌单广场数据。
  *
  * 详情页（打开某个歌单后的状态）已拆到 [PlaylistDetailViewModel]，
  * 数据统一来自 [PlaylistRepository]。
@@ -29,6 +42,8 @@ class PlaylistViewModel @Inject constructor(
     private val repo: PlaylistRepository,
     private val accountRepo: NeteaseAccountRepository,
     private val lxLinks: LxPlaylistLinkStore,
+    private val lxRepository: LxMusicRepository,
+    private val lxSettings: LxSettingsStore,
 ) : ViewModel() {
 
     /**
@@ -37,10 +52,6 @@ class PlaylistViewModel @Inject constructor(
      */
     private val _lxPlaylistIds = MutableStateFlow<Set<Int>>(emptySet())
     val lxPlaylistIds: StateFlow<Set<Int>> = _lxPlaylistIds.asStateFlow()
-
-    init {
-        refreshLxLinks()
-    }
 
     /** 导入发生在 LX 页，回到歌单页（ON_START）时再拉一次，新导入的歌单立即带角标 */
     fun refreshLxLinks() {
@@ -69,6 +80,57 @@ class PlaylistViewModel @Inject constructor(
     val covers: StateFlow<Map<Int, PlaylistCover>> = repo.covers
         .map { rows -> rows.associateBy { it.playlistId } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** LX 启用的音源数：源卡上显示「N 源」，和 LX 页设置同源 */
+    val lxSourceCount: StateFlow<Int> = lxSettings.enabledSources
+        .map { it.size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LxSourceRegistry.ALL.size)
+
+    private val _lxRecommendations = MutableStateFlow<List<LxRecommendation>>(emptyList())
+    val lxRecommendations: StateFlow<List<LxRecommendation>> = _lxRecommendations.asStateFlow()
+
+    private val _lxRecommendationsLoading = MutableStateFlow(false)
+    val lxRecommendationsLoading: StateFlow<Boolean> = _lxRecommendationsLoading.asStateFlow()
+
+    private var lxRecommendationsLoadedAt = 0L
+
+    init {
+        refreshLxLinks()
+        refreshLxRecommendations()
+    }
+
+    /**
+     * 首页「推荐歌单」的 LX 部分：从默认音源拉歌单广场的推荐排序，取前 3 个。
+     *
+     * LX 的内置源只负责歌单数据，播放仍要用户音源脚本；所以这里失败只让推荐区空着，
+     * 不影响本地歌单页。缓存 10 分钟，避免每次回到歌单 tab 都打一遍 LX 引擎。
+     */
+    fun refreshLxRecommendations(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && (now - lxRecommendationsLoadedAt < 10 * 60_000L || _lxRecommendationsLoading.value)) return
+        _lxRecommendationsLoading.value = true
+        viewModelScope.launch {
+            val enabled = lxSettings.enabledSources.value
+            val source = lxSettings.defaultSource.value
+                .takeIf { it in enabled }
+                ?: enabled.firstOrNull()
+                ?: LxSourceRegistry.ids().first()
+            val sourceName = LxSourceRegistry.byId(source)?.name?.removeSuffix("音乐") ?: source
+            // LX 引擎是单线程串行调用，给首屏推荐一个上限，失败就安静地留空
+            val items = withTimeoutOrNull(8_000L) {
+                runCatching {
+                    val sorts = lxRepository.songListSorts(source)
+                    val sortId = sorts.firstOrNull { it.name.contains("推荐") }?.id
+                        ?: sorts.firstOrNull()?.id
+                        ?: "hot"
+                    lxRepository.songLists(source = source, sortId = sortId, tagId = "", page = 1).take(3)
+                }.getOrDefault(emptyList())
+            }.orEmpty()
+            _lxRecommendations.value = items.map { LxRecommendation(source, sourceName, it) }
+            _lxRecommendationsLoading.value = false
+            if (items.isNotEmpty()) lxRecommendationsLoadedAt = now
+        }
+    }
 
     fun refreshNetease() {
         accountRepo.refresh(force = true)

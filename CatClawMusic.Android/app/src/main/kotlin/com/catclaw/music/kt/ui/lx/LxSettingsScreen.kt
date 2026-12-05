@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -60,7 +61,7 @@ fun LxSettingsScreen(
     val showAlbum by viewModel.settings.showAlbum.collectAsStateWithLifecycle()
     val showInterval by viewModel.settings.showInterval.collectAsStateWithLifecycle()
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
         RdTopBar(
             title = stringResource(R.string.lx_settings_title),
             subtitle = stringResource(R.string.lx_settings_subtitle),

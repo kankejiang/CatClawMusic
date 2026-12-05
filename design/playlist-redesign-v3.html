@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#211a17">
+<title>CatClaw Music · 我的歌单 v3（网易云 + LX 双云端）</title>
+<style>
+:root{
+  --bg:#211a17; --ink:#f8f3ee;
+  --ink-2:rgba(248,243,238,.66); --ink-3:rgba(248,243,238,.42);
+  --line:rgba(255,248,240,.10); --glass:rgba(255,248,240,.065);
+  --accent:#f2cfb3; --accent-ink:#352219;
+  --ne:#e46a63; --ne-soft:rgba(228,106,99,.15); --ne-line:rgba(228,106,99,.30);
+  --lx:#78c9bd; --lx-soft:rgba(120,201,189,.13); --lx-line:rgba(120,201,189,.26);
+  --ok:#86d3a4;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  --ease:cubic-bezier(.22,.8,.28,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:16px;overflow:hidden;color:var(--ink);font-family:var(--font);
+  background:radial-gradient(55% 45% at 50% 0%,rgba(144,97,67,.13),transparent 72%),#0d0b0a;-webkit-font-smoothing:antialiased}
+button,input{font:inherit}button{color:inherit}
+button:focus-visible{outline:2px solid rgba(242,207,179,.72);outline-offset:3px}
+svg{display:block}
+
+.device{position:relative;isolation:isolate;overflow:hidden;width:414px;height:min(884px,calc(100dvh - 32px));border-radius:46px;background:var(--bg);
+  border:1px solid rgba(255,255,255,.11);box-shadow:0 45px 100px -35px rgba(0,0,0,.9),0 0 0 8px #171310}
+.ambient{position:absolute;inset:0;z-index:-2;overflow:hidden;background:linear-gradient(180deg,#30251f 0%,#201a17 48%,#171412 100%)}
+.ambient i{position:absolute;display:block;border-radius:50%;filter:blur(64px);opacity:.7}
+.ambient i:nth-child(1){width:360px;height:330px;left:-120px;top:-160px;background:#8c5b3e}
+.ambient i:nth-child(2){width:340px;height:300px;right:-170px;top:4%;background:#6e6350;opacity:.52}
+.ambient i:nth-child(3){width:380px;height:330px;left:-150px;bottom:2%;background:#473b52;opacity:.30}
+.ambient i:nth-child(4){width:360px;height:300px;right:-160px;bottom:-140px;background:#7e4934;opacity:.36}
+.noise{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.045;mix-blend-mode:soft-light;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+.app{height:100%;display:flex;flex-direction:column;position:relative}
+.statusbar{flex:none;height:44px;padding:13px 27px 0;display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:650;color:rgba(255,250,245,.93)}
+.status-right{display:flex;align-items:center;gap:7px}
+.signal{display:flex;align-items:flex-end;gap:2px;height:11px}.signal i{width:2.5px;border-radius:2px;background:currentColor}
+.signal i:nth-child(1){height:4px}.signal i:nth-child(2){height:6px}.signal i:nth-child(3){height:8px}.signal i:nth-child(4){height:11px}
+.wifi{width:14px;height:14px}
+.battery{display:flex;align-items:center;gap:3px;font-size:10px;font-weight:600}
+.battery-body{width:21px;height:10px;border:1px solid currentColor;border-radius:3px;padding:1.5px}
+.battery-body::after{content:"";display:block;width:78%;height:100%;border-radius:1px;background:currentColor}
+
+.content{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:10px 18px 172px}
+.content::-webkit-scrollbar{display:none}
+
+/* 页头：收紧高度，信息压成一行 */
+.page-header{display:flex;align-items:flex-start;gap:12px;padding-top:2px}
+.heading{flex:1;min-width:0}
+.eyebrow{display:flex;align-items:center;gap:7px;margin-bottom:6px;color:var(--ink-3);font-size:9.5px;font-weight:650;letter-spacing:.18em}
+.eyebrow::before{content:"";width:14px;height:1px;background:rgba(242,207,179,.48)}
+h1{margin:0;font-size:27px;line-height:1.1;letter-spacing:-.03em;font-weight:740}
+.subtitle{margin:7px 0 0;color:var(--ink-2);font-size:11px;line-height:1.5;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subtitle b{color:var(--ne);font-weight:650}
+.round-button{flex:none;width:42px;height:42px;margin-top:15px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.13);border-radius:14px;cursor:pointer;
+  background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.055));box-shadow:inset 0 1px 0 rgba(255,255,255,.10);backdrop-filter:blur(18px);transition:transform .18s var(--ease)}
+.round-button:active{transform:scale(.91)}.round-button svg{width:20px;height:20px}
+
+/* 四格统计条：替代原来两张 82px 大卡 */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:12px}
+.stat{height:38px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 6px;border:1px solid rgba(255,255,255,.085);border-radius:13px;background:rgba(255,255,255,.045);cursor:pointer;transition:background .18s,transform .15s}
+.stat:active{transform:scale(.96)}
+.stat svg{width:13px;height:13px;color:var(--ink-3);flex:none}
+.stat b{font-size:10.5px;font-weight:560;white-space:nowrap}
+.stat span{font-size:9.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.stat.ne{background:var(--ne-soft);border-color:var(--ne-line)}
+.stat.ne svg,.stat.ne span{color:color-mix(in srgb,var(--ne) 78%,white)}
+
+/* 网易云状态卡：把“支持网易云”放到首屏最显眼的位置 */
+.netease-card{position:relative;display:flex;align-items:center;gap:10px;height:62px;margin-top:10px;padding:0 12px;overflow:hidden;
+  border:1px solid var(--ne-line);border-radius:18px;
+  background:linear-gradient(120deg,rgba(228,106,99,.16),rgba(228,106,99,.045) 58%,rgba(255,255,255,.035));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(18px);cursor:pointer}
+.netease-card::after{content:"";position:absolute;width:110px;height:110px;right:-52px;top:-64px;border-radius:50%;background:var(--ne);filter:blur(30px);opacity:.20;pointer-events:none}
+.ne-logo{width:35px;height:35px;flex:none;border-radius:12px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,#e46a63,#b53b39);box-shadow:0 6px 14px -8px rgba(228,106,99,.8)}
+.ne-logo svg{width:19px;height:19px}
+.ne-info{flex:1;min-width:0}
+.ne-info b{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:640}
+.ne-info b em{font-style:normal;font-size:8.5px;font-weight:600;color:var(--ok);border:1px solid rgba(134,211,164,.25);background:rgba(134,211,164,.10);padding:1px 5px;border-radius:5px;letter-spacing:.02em}
+.ne-info span{display:flex;align-items:center;gap:5px;margin-top:4px;color:var(--ink-3);font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ne-info i{width:4px;height:4px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 3px rgba(134,211,164,.12)}
+.ne-count{flex:none;display:flex;align-items:center;gap:4px;color:color-mix(in srgb,var(--ne) 70%,white);font-size:10px;font-variant-numeric:tabular-nums}
+.ne-count svg{width:12px;height:12px;color:var(--ink-3)}
+
+
+/* 双云端源卡：网易云 + LX */
+.source-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.source-card{position:relative;display:flex;align-items:center;gap:8px;height:62px;padding:0 9px;overflow:hidden;border-radius:16px;cursor:pointer;text-align:left;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.04)}
+.source-card:active{transform:scale(.985)}
+.source-card.ne{border-color:var(--ne-line);background:linear-gradient(120deg,rgba(228,106,99,.16),rgba(228,106,99,.045) 70%,rgba(255,255,255,.03))}
+.source-card.lx{border-color:var(--lx-line);background:linear-gradient(120deg,rgba(120,201,189,.14),rgba(120,201,189,.035) 70%,rgba(255,255,255,.03))}
+.source-card::after{content:"";position:absolute;width:80px;height:80px;right:-44px;top:-48px;border-radius:50%;filter:blur(24px);opacity:.18;pointer-events:none}
+.source-card.ne::after{background:var(--ne)}.source-card.lx::after{background:var(--lx)}
+.source-logo{width:31px;height:31px;flex:none;border-radius:10px;display:grid;place-items:center;color:#fff}
+.source-card.ne .source-logo{background:linear-gradient(145deg,#e46a63,#b53b39);box-shadow:0 5px 12px -8px rgba(228,106,99,.8)}
+.source-card.lx .source-logo{background:linear-gradient(145deg,#78c9bd,#397f78);box-shadow:0 5px 12px -8px rgba(120,201,189,.8)}
+.source-logo svg{width:17px;height:17px}
+.source-info{flex:1;min-width:0}
+.source-info b{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:620;white-space:nowrap;overflow:hidden}
+.source-info b em{font-style:normal;font-size:7.5px;font-weight:600;padding:1px 4px;border-radius:4px;letter-spacing:.02em;flex:none}
+.source-card.ne .source-info em{color:var(--ok);border:1px solid rgba(134,211,164,.24);background:rgba(134,211,164,.09)}
+.source-card.lx .source-info em{color:color-mix(in srgb,var(--lx) 80%,white);border:1px solid var(--lx-line);background:rgba(120,201,189,.10)}
+.source-info span{display:block;margin-top:4px;color:var(--ink-3);font-size:8.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.source-chevron{width:11px;height:11px;flex:none;color:var(--ink-3)}
+.stat.lx{background:var(--lx-soft);border-color:var(--lx-line)}
+.stat.lx svg,.stat.lx span{color:color-mix(in srgb,var(--lx) 78%,white)}
+.ne-chip.lx svg{color:color-mix(in srgb,var(--lx) 72%,white)}
+.shelf-badge.lx{background:rgba(15,38,36,.56);border-color:var(--lx-line);color:color-mix(in srgb,var(--lx) 84%,white)}
+.shelf-meta .lx-dot{width:3px;height:3px;border-radius:50%;background:var(--lx);flex:none}
+
+/* 网易云专属入口：四个小胶囊 */
+.ne-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:8px}
+.ne-chip{height:42px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid rgba(255,255,255,.085);border-radius:13px;background:rgba(255,255,255,.04);cursor:pointer;transition:background .18s,transform .15s}
+.ne-chip:active{transform:scale(.96)}
+.ne-chip svg{width:15px;height:15px;color:color-mix(in srgb,var(--ne) 72%,white)}
+.ne-chip span{font-size:9px;color:var(--ink-2);letter-spacing:.02em}
+
+/* 分区头 */
+.section-head{display:flex;align-items:center;gap:7px;margin-top:16px;min-height:24px}
+.section-head h2{margin:0;font-size:15px;font-weight:660;letter-spacing:-.01em}
+.section-head .ne-mark{display:flex;align-items:center;gap:4px;color:var(--ne);font-size:9px;font-weight:600;letter-spacing:.02em}
+.section-head .ne-mark svg{width:12px;height:12px}
+.section-head .count{font-size:9.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.section-head .spacer{flex:1}
+.section-head .text-action{display:flex;align-items:center;gap:1px;border:0;background:transparent;color:var(--ink-3);font-size:9.5px;cursor:pointer}
+.section-head .text-action svg{width:11px;height:11px}
+.section-head .view-switch{display:flex;padding:2px;border:1px solid rgba(255,255,255,.075);border-radius:9px;background:rgba(255,255,255,.035)}
+.view-button{width:26px;height:23px;display:grid;place-items:center;padding:0;border:0;border-radius:7px;background:transparent;color:var(--ink-3);cursor:pointer}
+.view-button svg{width:13px;height:13px}
+.view-button.active{color:var(--ink);background:rgba(255,255,255,.11)}
+
+/* 网易云歌单：三列封面 */
+.shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:9px}
+.shelf-card{min-width:0;border:0;padding:0;background:transparent;text-align:left;cursor:pointer}
+.shelf-cover{position:relative;display:block;width:100%;aspect-ratio:1;padding:0;overflow:hidden;border:1px solid rgba(255,255,255,.11);border-radius:16px;background:#4b3d35;box-shadow:0 10px 20px -14px rgba(0,0,0,.7)}
+.shelf-cover img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s var(--ease)}
+.shelf-cover:hover img{transform:scale(1.04)}
+.shelf-cover::after{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(transparent,rgba(10,8,7,.38));pointer-events:none}
+.shelf-badge{position:absolute;z-index:2;top:7px;left:7px;display:flex;align-items:center;gap:3px;height:19px;padding:0 6px;border-radius:9px;background:rgba(20,16,14,.48);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px);font-size:8px;color:rgba(255,255,255,.88)}
+.shelf-badge svg{width:9px;height:9px}
+.shelf-play{position:absolute;z-index:2;right:7px;bottom:7px;width:27px;height:27px;border-radius:50%;display:grid;place-items:center;color:#2d211b;background:rgba(255,248,240,.90);border:1px solid rgba(255,255,255,.45);box-shadow:0 4px 10px rgba(0,0,0,.2)}
+.shelf-play svg{width:11px;height:11px;margin-left:1px}
+.shelf-title{margin:6px 1px 0;font-size:11.5px;font-weight:580;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shelf-meta{margin:3px 1px 0;display:flex;align-items:center;gap:3px;color:var(--ink-3);font-size:9px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.shelf-meta .ne-dot{width:3px;height:3px;border-radius:50%;background:var(--ne);flex:none}
+
+/* 筛选 */
+.filters{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filter{flex:none;height:29px;padding:0 11px;border-radius:15px;border:1px solid transparent;background:transparent;color:var(--ink-3);font-size:10.5px;font-weight:520;cursor:pointer}
+.filter span{margin-left:3px;font-size:8.5px;opacity:.7;font-variant-numeric:tabular-nums}
+.filter.active{color:var(--ink);background:rgba(255,255,255,.105);border-color:rgba(255,255,255,.09)}
+.filter.ne.active{background:var(--ne-soft);border-color:var(--ne-line);color:color-mix(in srgb,var(--ne) 78%,white)}
+
+/* 全部歌单：紧凑列表 */
+.all-list{margin-top:7px;border:1px solid rgba(255,255,255,.075);border-radius:17px;background:rgba(255,255,255,.032);overflow:hidden}
+.list-row{display:flex;align-items:center;gap:9px;width:100%;min-height:57px;padding:7px 9px;border:0;background:transparent;text-align:left;cursor:pointer;position:relative}
+.list-row+.list-row{border-top:1px solid rgba(255,255,255,.055)}
+.list-row:active{background:rgba(255,255,255,.045)}
+.row-cover{position:relative;width:43px;height:43px;flex:none;border-radius:12px;overflow:hidden;background:#3b2d26;border:1px solid rgba(255,255,255,.10)}
+.row-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.row-cover .row-play{position:absolute;inset:0;display:grid;place-items:center;background:rgba(12,9,8,.30);opacity:0;transition:opacity .18s;color:#fff}
+.list-row:hover .row-play,.list-row:active .row-play{opacity:1}
+.row-play svg{width:14px;height:14px}
+.row-main{flex:1;min-width:0}
+.row-title{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:570;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-meta{display:flex;align-items:center;gap:5px;margin-top:4px;color:var(--ink-3);font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.source{display:inline-flex;align-items:center;gap:3px;flex:none;height:16px;padding:0 4px;border-radius:5px;font-size:8.5px;line-height:1;letter-spacing:.01em}
+.source svg{width:8px;height:8px}
+.source.ne{color:color-mix(in srgb,var(--ne) 80%,white);background:var(--ne-soft);border:1px solid var(--ne-line)}
+.source.local{color:var(--ink-3);background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.07)}
+.row-tail{flex:none;display:flex;align-items:center;gap:2px;color:var(--ink-3)}
+.row-tail .sync{font-size:8px;color:var(--ok);opacity:.9;margin-right:2px}
+.more-button{width:27px;height:31px;display:grid;place-items:center;padding:0;border:0;border-radius:9px;background:transparent;color:var(--ink-3);cursor:pointer}
+.more-button:hover{background:rgba(255,255,255,.07);color:var(--ink)}
+.more-button svg{width:15px;height:15px}
+
+/* 网格视图（同一批歌单） */
+.all-grid{display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 9px;margin-top:8px}
+.all-wrap.grid-mode .all-grid{display:grid}
+.all-wrap.grid-mode .all-list{display:none}
+.grid-card{min-width:0;border:0;padding:0;background:transparent;text-align:left;cursor:pointer}
+.grid-cover{position:relative;width:100%;aspect-ratio:1;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.11);background:#4b3d35}
+.grid-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.grid-source{position:absolute;left:5px;top:5px;z-index:2}
+.grid-source .source{height:15px;padding:0 4px;font-size:8px}
+.grid-title{margin:5px 1px 0;font-size:10.5px;font-weight:560;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid-meta{margin:2px 1px 0;font-size:8.5px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 创建 / 导入 */
+.create-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.create-btn{height:43px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:14px;cursor:pointer;font-size:11px;font-weight:560;transition:transform .16s,background .16s}
+.create-btn:active{transform:scale(.98)}
+.create-btn svg{width:15px;height:15px}
+.create-btn.new{border:1px dashed rgba(242,207,179,.22);background:rgba(242,207,179,.035);color:var(--ink-2)}
+.create-btn.import{border:1px solid var(--ne-line);background:var(--ne-soft);color:color-mix(in srgb,var(--ne) 80%,white)}
+.gesture-hint{margin:8px 0 0;text-align:center;color:rgba(248,243,238,.28);font-size:8.5px;letter-spacing:.02em}
+
+/* 底部 dock */
+.dock{position:absolute;z-index:10;left:13px;right:13px;bottom:calc(10px + env(safe-area-inset-bottom));pointer-events:none}
+.dock>*{pointer-events:auto}
+.mini-player{position:relative;height:57px;margin:0 2px 8px;padding:7px 9px 7px 7px;display:flex;align-items:center;gap:9px;overflow:hidden;border:1px solid rgba(255,255,255,.14);border-radius:20px;
+  background:linear-gradient(120deg,rgba(68,54,46,.77),rgba(38,32,29,.72));box-shadow:0 14px 32px -16px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.09);backdrop-filter:blur(28px) saturate(1.3)}
+.mini-cover{position:relative;width:42px;height:42px;flex:none;padding:0;border:0;border-radius:13px;overflow:hidden;background:#3b2d26;cursor:pointer}
+.mini-cover img{width:100%;height:100%;object-fit:cover}
+.track-info{flex:1;min-width:0;padding:0;border:0;background:none;text-align:left;cursor:pointer}
+.track-info b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:590}
+.track-info span{display:block;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-3);font-size:9px}
+.player-controls{display:flex;align-items:center;gap:3px}
+.player-button{width:29px;height:33px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:rgba(255,255,255,.76);cursor:pointer}
+.player-button svg{width:16px;height:16px}.player-button.play{width:34px;height:34px;color:#34261f;background:rgba(255,248,240,.92);box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.player-button.play svg{width:14px;height:14px}
+.progress{position:absolute;left:19px;right:19px;bottom:0;height:2px;border-radius:2px;background:rgba(255,255,255,.075);overflow:hidden}
+.progress i{display:block;width:38%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#d6a783,#f1d3b9)}
+.tabbar{height:63px;padding:4px 6px;display:grid;grid-template-columns:repeat(4,1fr);border:1px solid rgba(255,255,255,.13);border-radius:23px;
+  background:linear-gradient(180deg,rgba(66,55,49,.72),rgba(33,29,27,.84));box-shadow:0 18px 35px -16px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(28px) saturate(1.25)}
+.tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;border:0;border-radius:17px;background:transparent;color:var(--ink-3);cursor:pointer}
+.tab svg{width:19px;height:19px}.tab span{font-size:9px;font-weight:520}
+.tab.active{color:var(--ink);background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.065));box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.tab.active::after{content:"";position:absolute;bottom:3px;width:11px;height:2px;border-radius:2px;background:var(--accent);opacity:.85}
+.toast{position:absolute;z-index:50;left:50%;bottom:154px;max-width:82%;padding:9px 14px;border:1px solid rgba(255,255,255,.12);border-radius:15px;background:rgba(31,27,24,.9);color:rgba(255,255,255,.9);font-size:10.5px;line-height:1.4;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;visibility:hidden;transform:translate(-50%,8px);transition:.25s var(--ease);pointer-events:none;box-shadow:0 10px 25px rgba(0,0,0,.28);backdrop-filter:blur(20px)}
+.toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+
+@media (max-width:560px){body{padding:0;display:block;background:var(--bg)}.device{width:100vw;height:100dvh;border:0;border-radius:0;box-shadow:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.4 5.8a5 5 0 0 0-7.1 0L12 7.1l-1.3-1.3a5 5 0 0 0-7.1 7.1L12 21l8.4-8.1a5 5 0 0 0 0-7.1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 8.5V4m0 4.5H8M4 8.2A8.5 8.5 0 1 1 3.6 15M12 7v5l3.2 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="4" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="4" y="14" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="14" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m6 5 10 7-10 7V5Zm11 0h2v14h-2V5Z" fill="currentColor"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 1.3-9.8A6 6 0 0 1 20 11a3.5 3.5 0 0 1-.5 7H7Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-discover" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4v-9.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-playlist" viewBox="0 0 24 24"><path d="M4 6h10M4 11h8M4 16h6M17 16V7c2-.6 3 .1 3.5 1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="15.2" cy="16.5" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24"><path d="M9 4h6.5A2.5 2.5 0 0 1 18 6.5V13M5 8h10a2 2 0 0 1 2 2v10H7a2 2 0 0 1-2-2V8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 11v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8.8" cy="16" r="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M18 15.5 18.7 18l2.3.8-2.3.8L18 22l-.8-2.4-2.2-.8 2.2-.8.8-2.5Z" fill="currentColor"/></symbol>
+  <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="13" r="2.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m8 4 8-2M12 6v2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-rank" viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20V8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 18h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+
+<section class="device" aria-label="我的歌单高密度设计预览">
+  <div class="ambient" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="noise" aria-hidden="true"></div>
+  <div class="app">
+    <div class="statusbar" aria-hidden="true"><span>13:09</span><div class="status-right"><span class="signal"><i></i><i></i><i></i><i></i></span>
+      <svg class="wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9a14 14 0 0 1 18 0M6 13a9 9 0 0 1 12 0M9.5 16.5a4 4 0 0 1 5 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></svg>
+      <span class="battery"><span class="battery-body"></span>68</span></div></div>
+
+    <main class="content" id="content">
+      <header class="page-header">
+        <div class="heading">
+          <div class="eyebrow">MY COLLECTION</div>
+          <h1>我的歌单</h1>
+          <p class="subtitle">6 个歌单 · 155 首 · <b>网易云 3 · LX 5 源</b></p>
+        </div>
+      </header>
+
+      <div class="stats" aria-label="音乐概览">
+        <button class="stat" data-toast="我的收藏"><svg><use href="#i-heart"/></svg><b>收藏</b><span>0</span></button>
+        <button class="stat" data-toast="最近播放"><svg><use href="#i-history"/></svg><b>最近</b><span>100</span></button>
+        <button class="stat ne" data-toast="网易云歌单"><svg><use href="#i-cloud"/></svg><b>网易云</b><span>3</span></button>
+        <button class="stat lx" data-toast="LX 音乐"><svg><use href="#i-spark"/></svg><b>LX</b><span>5 源</span></button>
+      </div>
+
+      <div class="source-cards" aria-label="云端音源">
+        <button class="source-card ne" data-toast="网易云音乐账号管理" aria-label="网易云音乐账号">
+          <span class="source-logo"><svg><use href="#i-cloud"/></svg></span>
+          <span class="source-info"><b>网易云音乐 <em>已连接</em></b><span>3 个歌单 · 67 首</span></span>
+          <svg class="source-chevron"><use href="#i-chevron"/></svg>
+        </button>
+        <button class="source-card lx" data-toast="LX 音乐音源管理" aria-label="LX 音乐">
+          <span class="source-logo"><svg><use href="#i-spark"/></svg></span>
+          <span class="source-info"><b>LX 音乐 <em>5 源</em></b><span>酷我 / 酷狗 / QQ 等 5 源</span></span>
+          <svg class="source-chevron"><use href="#i-chevron"/></svg>
+        </button>
+      </div>
+
+      <div class="ne-chips" aria-label="云端快捷入口">
+        <button class="ne-chip" data-toast="网易云每日推荐"><svg><use href="#i-spark"/></svg><span>每日推荐</span></button>
+        <button class="ne-chip" data-toast="私人漫游"><svg><use href="#i-radio"/></svg><span>私人漫游</span></button>
+        <button class="ne-chip lx" data-toast="LX 排行榜"><svg><use href="#i-rank"/></svg><span>LX 排行</span></button>
+        <button class="ne-chip lx" data-toast="LX 歌单广场"><svg><use href="#i-playlist"/></svg><span>LX 歌单</span></button>
+      </div>
+
+      <div class="section-head">
+        <h2>推荐歌单</h2><span class="ne-mark"><svg><use href="#i-cloud"/></svg>云端</span>
+        <span class="count">网易云 3 · LX 3</span><span class="spacer"></span>
+        <button class="text-action" data-toast="换一批推荐">换一批 <svg><use href="#i-chevron"/></svg></button>
+      </div>
+      <div class="shelf">
+        <button class="shelf-card" data-toast="打开 晚风与霓虹">
+          <span class="shelf-cover"><img loading="lazy" src="playlist-redesign-covers/late-night.jpg" alt="晚风与霓虹">
+            <span class="shelf-badge"><svg><use href="#i-cloud"/></svg>网易云</span><span class="shelf-play"><svg><use href="#i-play"/></svg></span></span>
+          <span class="shelf-title">晚风与霓虹</span><span class="shelf-meta"><i class="ne-dot"></i>12 首 · 昨天更新</span>
+        </button>
+        <button class="shelf-card" data-toast="打开 合成器漫游">
+          <span class="shelf-cover"><img loading="lazy" src="playlist-redesign-covers/electronic.jpg" alt="合成器漫游">
+            <span class="shelf-badge"><svg><use href="#i-cloud"/></svg>网易云</span><span class="shelf-play"><svg><use href="#i-play"/></svg></span></span>
+          <span class="shelf-title">合成器漫游</span><span class="shelf-meta"><i class="ne-dot"></i>36 首 · 3 天前</span>
+        </button>
+        <button class="shelf-card" data-toast="打开 现场的声音">
+          <span class="shelf-cover"><img loading="lazy" src="playlist-redesign-covers/concert.jpg" alt="现场的声音">
+            <span class="shelf-badge"><svg><use href="#i-cloud"/></svg>网易云</span><span class="shelf-play"><svg><use href="#i-play"/></svg></span></span>
+          <span class="shelf-title">现场的声音</span><span class="shelf-meta"><i class="ne-dot"></i>19 首 · 上周更新</span>
+        </button>
+        <button class="shelf-card" data-toast="打开 LX 热歌推荐">
+          <span class="shelf-cover"><img loading="lazy" src="playlist-redesign-covers/lx-hot.jpg" alt="LX 热歌推荐">
+            <span class="shelf-badge lx"><svg><use href="#i-spark"/></svg>LX · 酷我</span><span class="shelf-play"><svg><use href="#i-play"/></svg></span></span>
+          <span class="shelf-title">热歌推荐</span><span class="shelf-meta"><i class="lx-dot"></i>30 首 · 每日更新</span>
+        </button>
+        <button class="shelf-card" data-toast="打开 LX 新歌速递">
+          <span class="shelf-cover"><img loading="lazy" src="playlist-redesign-covers/lx-new.jpg" alt="LX 新歌速递">
+            <span class="shelf-badge lx"><svg><use href="#i-spark"/></svg>LX · QQ</span><span class="shelf-play"><svg><use href="#i-play"/></svg></span></span>
+          <span class="shelf-title">新歌速递</span><span class="shelf-meta"><i class="lx-dot"></i>20 首 · 刚刚更新</span>
+        </button>
+        <button class="shelf-card" data-toast="打开 LX 编辑精选">
+          <span class="shelf-cover"><img loading="lazy" src="playlist-redesign-covers/lx-edit.jpg" alt="LX 编辑精选">
+            <span class="shelf-badge lx"><svg><use href="#i-spark"/></svg>LX · 酷狗</span><span class="shelf-play"><svg><use href="#i-play"/></svg></span></span>
+          <span class="shelf-title">编辑精选</span><span class="shelf-meta"><i class="lx-dot"></i>50 首 · 精选</span>
+        </button>
+      </div>
+
+      <div class="all-wrap" id="allWrap">
+        <div class="section-head">
+          <h2>全部歌单</h2><span class="count" id="allCount">6 个</span><span class="spacer"></span>
+          <div class="view-switch" aria-label="布局方式">
+            <button class="view-button active" data-view="list" aria-label="列表布局" aria-pressed="true"><svg><use href="#i-list"/></svg></button>
+            <button class="view-button" data-view="grid" aria-label="网格布局" aria-pressed="false"><svg><use href="#i-grid"/></svg></button>
+          </div>
+        </div>
+        <div class="filters" role="tablist" aria-label="歌单筛选">
+          <button class="filter active" data-filter="all" role="tab" aria-selected="true">全部<span>6</span></button>
+          <button class="filter ne" data-filter="netease" role="tab" aria-selected="false">网易云<span>3</span></button>
+          <button class="filter" data-filter="local" role="tab" aria-selected="false">我的创建<span>3</span></button>
+        </div>
+
+        <div class="all-list" id="allList">
+          <div class="list-row" data-source="netease" data-toast="打开 晚风与霓虹" role="button" tabindex="0">
+            <span class="row-cover"><img loading="lazy" src="playlist-redesign-covers/late-night.jpg" alt=""><span class="row-play"><svg><use href="#i-play"/></svg></span></span>
+            <span class="row-main"><span class="row-title">晚风与霓虹</span><span class="row-meta"><span class="source ne"><svg><use href="#i-cloud"/></svg>网易云</span>12 首 · 昨天更新</span></span>
+            <span class="row-tail"><span class="sync">已同步</span><button class="more-button" data-toast="管理 晚风与霓虹" aria-label="管理 晚风与霓虹"><svg><use href="#i-more"/></svg></button></span>
+          </div>
+          <div class="list-row" data-source="netease" data-toast="打开 合成器漫游" role="button" tabindex="0">
+            <span class="row-cover"><img loading="lazy" src="playlist-redesign-covers/electronic.jpg" alt=""><span class="row-play"><svg><use href="#i-play"/></svg></span></span>
+            <span class="row-main"><span class="row-title">合成器漫游</span><span class="row-meta"><span class="source ne"><svg><use href="#i-cloud"/></svg>网易云</span>36 首 · 3 天前</span></span>
+            <span class="row-tail"><span class="sync">已同步</span><button class="more-button" data-toast="管理 合成器漫游" aria-label="管理 合成器漫游"><svg><use href="#i-more"/></svg></button></span>
+          </div>
+          <div class="list-row" data-source="local" data-toast="打开 午后的吉他" role="button" tabindex="0">
+            <span class="row-cover"><img loading="lazy" src="playlist-redesign-covers/studio.jpg" alt=""><span class="row-play"><svg><use href="#i-play"/></svg></span></span>
+            <span class="row-main"><span class="row-title">午后的吉他</span><span class="row-meta"><span class="source local"><svg><use href="#i-user"/></svg>我的创建</span>24 首 · 本地</span></span>
+            <span class="row-tail"><button class="more-button" data-toast="管理 午后的吉他" aria-label="管理 午后的吉他"><svg><use href="#i-more"/></svg></button></span>
+          </div>
+          <div class="list-row" data-source="local" data-toast="打开 纯音乐自习室" role="button" tabindex="0">
+            <span class="row-cover"><img loading="lazy" src="playlist-redesign-covers/classical.jpg" alt=""><span class="row-play"><svg><use href="#i-play"/></svg></span></span>
+            <span class="row-main"><span class="row-title">纯音乐自习室</span><span class="row-meta"><span class="source local"><svg><use href="#i-user"/></svg>我的创建</span>48 首 · 本地</span></span>
+            <span class="row-tail"><button class="more-button" data-toast="管理 纯音乐自习室" aria-label="管理 纯音乐自习室"><svg><use href="#i-more"/></svg></button></span>
+          </div>
+          <div class="list-row" data-source="netease" data-toast="打开 现场的声音" role="button" tabindex="0">
+            <span class="row-cover"><img loading="lazy" src="playlist-redesign-covers/concert.jpg" alt=""><span class="row-play"><svg><use href="#i-play"/></svg></span></span>
+            <span class="row-main"><span class="row-title">现场的声音</span><span class="row-meta"><span class="source ne"><svg><use href="#i-cloud"/></svg>网易云</span>19 首 · 上周更新</span></span>
+            <span class="row-tail"><span class="sync">已同步</span><button class="more-button" data-toast="管理 现场的声音" aria-label="管理 现场的声音"><svg><use href="#i-more"/></svg></button></span>
+          </div>
+          <div class="list-row" data-source="local" data-toast="打开 旧磁带" role="button" tabindex="0">
+            <span class="row-cover"><img loading="lazy" src="playlist-redesign-covers/vinyl.jpg" alt=""><span class="row-play"><svg><use href="#i-play"/></svg></span></span>
+            <span class="row-main"><span class="row-title">旧磁带</span><span class="row-meta"><span class="source local"><svg><use href="#i-user"/></svg>我的创建</span>16 首 · 本地</span></span>
+            <span class="row-tail"><button class="more-button" data-toast="管理 旧磁带" aria-label="管理 旧磁带"><svg><use href="#i-more"/></svg></button></span>
+          </div>
+        </div>
+
+        <div class="all-grid" id="allGrid">
+          <button class="grid-card" data-source="netease" data-toast="打开 晚风与霓虹"><span class="grid-cover"><img loading="lazy" src="playlist-redesign-covers/late-night.jpg" alt=""><span class="grid-source"><span class="source ne"><svg><use href="#i-cloud"/></svg>网易云</span></span></span><span class="grid-title">晚风与霓虹</span><span class="grid-meta">12 首 · 昨天</span></button>
+          <button class="grid-card" data-source="netease" data-toast="打开 合成器漫游"><span class="grid-cover"><img loading="lazy" src="playlist-redesign-covers/electronic.jpg" alt=""><span class="grid-source"><span class="source ne"><svg><use href="#i-cloud"/></svg>网易云</span></span></span><span class="grid-title">合成器漫游</span><span class="grid-meta">36 首 · 3 天前</span></button>
+          <button class="grid-card" data-source="local" data-toast="打开 午后的吉他"><span class="grid-cover"><img loading="lazy" src="playlist-redesign-covers/studio.jpg" alt=""><span class="grid-source"><span class="source local"><svg><use href="#i-user"/></svg>本地</span></span></span><span class="grid-title">午后的吉他</span><span class="grid-meta">24 首 · 本地</span></button>
+          <button class="grid-card" data-source="local" data-toast="打开 纯音乐自习室"><span class="grid-cover"><img loading="lazy" src="playlist-redesign-covers/classical.jpg" alt=""><span class="grid-source"><span class="source local"><svg><use href="#i-user"/></svg>本地</span></span></span><span class="grid-title">纯音乐自习室</span><span class="grid-meta">48 首 · 本地</span></button>
+          <button class="grid-card" data-source="netease" data-toast="打开 现场的声音"><span class="grid-cover"><img loading="lazy" src="playlist-redesign-covers/concert.jpg" alt=""><span class="grid-source"><span class="source ne"><svg><use href="#i-cloud"/></svg>网易云</span></span></span><span class="grid-title">现场的声音</span><span class="grid-meta">19 首 · 上周</span></button>
+          <button class="grid-card" data-source="local" data-toast="打开 旧磁带"><span class="grid-cover"><img loading="lazy" src="playlist-redesign-covers/vinyl.jpg" alt=""><span class="grid-source"><span class="source local"><svg><use href="#i-user"/></svg>本地</span></span></span><span class="grid-title">旧磁带</span><span class="grid-meta">16 首 · 本地</span></button>
+        </div>
+      </div>
+
+      <div class="create-row">
+        <button class="create-btn new" data-toast="新建歌单"><svg><use href="#i-plus"/></svg>新建歌单</button>
+        <button class="create-btn import" data-toast="从网易云 / LX 导入歌单"><svg><use href="#i-import"/></svg>从云端导入</button>
+      </div>
+      <p class="gesture-hint">点 ⋯ 管理歌单 · 网易云 / LX 推荐每日更新</p>
+    </main>
+
+    <footer class="dock">
+      <section class="mini-player" aria-label="迷你播放器">
+        <button class="mini-cover" data-toast="打开播放页" aria-label="打开播放页"><img src="playlist-redesign-covers/late-night.jpg" alt="当前歌曲封面"></button>
+        <button class="track-info" data-toast="打开播放页"><b>是谁温暖过的沙发</b><span>昨夜派对 · 曲率飞行</span></button>
+        <div class="player-controls">
+          <button class="player-button play" id="playToggle" aria-label="暂停" aria-pressed="true"><svg><use id="playIcon" href="#i-pause"/></svg></button>
+          <button class="player-button" data-toast="下一首" aria-label="下一首"><svg><use href="#i-next"/></svg></button>
+        </div>
+        <div class="progress" aria-hidden="true"><i></i></div>
+      </section>
+      <nav class="tabbar" aria-label="主导航">
+        <button class="tab" data-tab="播放"><svg><use href="#i-play"/></svg><span>播放</span></button>
+        <button class="tab" data-tab="发现"><svg><use href="#i-discover"/></svg><span>发现</span></button>
+        <button class="tab active" data-tab="歌单" aria-current="page"><svg><use href="#i-playlist"/></svg><span>歌单</span></button>
+        <button class="tab" data-tab="音乐库"><svg><use href="#i-library"/></svg><span>音乐库</span></button>
+      </nav>
+    </footer>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+</section>
+
+<script>
+(() => {
+  const toast = document.getElementById('toast');
+  let timer;
+  const showToast = (msg) => { clearTimeout(timer); toast.textContent = msg; toast.classList.add('show'); timer = setTimeout(() => toast.classList.remove('show'), 1600); };
+
+  document.querySelectorAll('[data-toast]').forEach(el => el.addEventListener('click', e => {
+    if (e.target.closest('.more-button')) return;
+    showToast(el.dataset.toast);
+  }));
+
+  // 筛选：列表与网格共用 source
+  let filter = 'all';
+  document.querySelectorAll('.filter').forEach(btn => btn.addEventListener('click', () => {
+    filter = btn.dataset.filter;
+    document.querySelectorAll('.filter').forEach(b => {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    document.querySelectorAll('#allList .list-row, #allGrid .grid-card').forEach(item => {
+      item.hidden = filter !== 'all' && item.dataset.source !== filter;
+    });
+    const visible = [...document.querySelectorAll('#allList .list-row')].filter(i => !i.hidden).length;
+    document.getElementById('allCount').textContent = `${visible} 个`;
+  }));
+
+  // 列表 / 网格
+  document.querySelectorAll('.view-button').forEach(btn => btn.addEventListener('click', () => {
+    const grid = btn.dataset.view === 'grid';
+    document.getElementById('allWrap').classList.toggle('grid-mode', grid);
+    document.querySelectorAll('.view-button').forEach(b => {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }));
+
+  // 更多菜单单独提示
+  document.querySelectorAll('.more-button').forEach(btn => btn.addEventListener('click', e => {
+    e.stopPropagation();
+    showToast(btn.dataset.toast || '管理歌单');
+  }));
+
+  // 播放态
+  const playToggle = document.getElementById('playToggle');
+  playToggle.addEventListener('click', () => {
+    const playing = playToggle.getAttribute('aria-pressed') !== 'true';
+    playToggle.setAttribute('aria-pressed', String(playing));
+    playToggle.setAttribute('aria-label', playing ? '暂停' : '播放');
+    document.getElementById('playIcon').setAttribute('href', playing ? '#i-pause' : '#i-play');
+  });
+
+  document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
+    if (btn.dataset.tab !== '歌单') showToast(`Demo：切换到「${btn.dataset.tab}」`);
+    else document.getElementById('content').scrollTo({top:0, behavior:'smooth'});
+  }));
+
+  // 仅用于预览截图：?scroll=650
+  const scrollY = new URLSearchParams(location.search).get('scroll');
+  if (scrollY) setTimeout(() => { document.getElementById('content').scrollTop = Number(scrollY); }, 120);
+})();
+</script>
+</body>
+</html>
