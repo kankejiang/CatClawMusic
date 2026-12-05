@@ -104,6 +104,11 @@ import com.catclaw.music.kt.core.model.Song
 import com.catclaw.music.kt.ui.playback.PlayingViewModel
 import com.catclaw.music.kt.ui.player.CoverTile
 import com.catclaw.music.kt.ui.chat.voice.VoiceInputController
+import com.catclaw.music.kt.ui.chat.voice.EdgeTtsEngine
+import com.catclaw.music.kt.ui.chat.voice.SystemTtsEngine
+import com.catclaw.music.kt.ui.chat.voice.TtsEngineKind
+import com.catclaw.music.kt.ui.chat.voice.TtsSettingsViewModel
+import com.catclaw.music.kt.ui.chat.voice.VoiceTts
 import com.catclaw.music.kt.ui.chat.voice.VoiceModelManager
 import com.catclaw.music.kt.ui.chat.voice.VoiceModelViewModel
 import com.catclaw.music.kt.ui.theme.BackTile
@@ -156,6 +161,13 @@ fun ChatScreen(
     val voiceVm: VoiceModelViewModel = hiltViewModel()
     val voiceState by voiceVm.state.collectAsStateWithLifecycle()
     val voiceController = remember { VoiceInputController(voiceVm.manager) }
+    val ttsSettings: TtsSettingsViewModel = hiltViewModel()
+    val ttsKind by ttsSettings.engine.collectAsStateWithLifecycle()
+    val edgeTtsEngine = remember { EdgeTtsEngine(context) }
+    val systemTtsEngine = remember { SystemTtsEngine(context) }
+    val ttsEngine: VoiceTts = remember(ttsKind) {
+        if (ttsKind == TtsEngineKind.SYSTEM) systemTtsEngine else edgeTtsEngine
+    }
     val voiceScope = rememberCoroutineScope()
     var voicePhase by remember { mutableStateOf(VoicePhase.IDLE) }
     var voiceKind by remember { mutableStateOf(VoiceKind.VOICE) }
@@ -176,10 +188,13 @@ fun ChatScreen(
     var voicePermissionBlocked by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
-        onDispose { voiceController.release() }
+        onDispose { voiceController.release(); edgeTtsEngine.release(); systemTtsEngine.release() }
     }
-    DisposableEffect(callSession) {
-        onDispose { callSession?.close() }
+    // 用 rememberUpdatedState 保存当前会话：DisposableEffect 的 key 不能是 callSession 本身，
+    // 否则 callSession 从 null 变成新会话时，旧 effect 的 onDispose 会把刚创建的新会话 close 掉。
+    val currentCallSession = rememberUpdatedState(callSession)
+    DisposableEffect(Unit) {
+        onDispose { currentCallSession.value?.close() }
     }
 
     // 模型就绪后预载识别器：长按/按住时不用等 2-4 秒
@@ -246,10 +261,31 @@ fun ChatScreen(
                 onFinished = { finalText ->
                     val canceled = voiceCancelArmed
                     resetVoiceUi()
+                    if (!canceled && finalText.isBlank()) {
+                        Toast.makeText(context, R.string.voice_empty_hint, Toast.LENGTH_SHORT).show()
+                    }
                     if (!canceled && finalText.isNotBlank()) {
-                        text = if (text.isBlank()) finalText else text + finalText
-                        inputMode = InputMode.TEXT
-                        Toast.makeText(context, R.string.voice_ready_hint, Toast.LENGTH_SHORT).show()
+                        if (kind == VoiceKind.VOICE) {
+                            // 语音发送模式：松手后像微信一样直接发出去，而不是把识别结果丢回输入框。
+                            // AI 接口只吃文本，所以这里发的是本地识别后的文字；仍在生成中时退回输入框，避免丢话。
+                            if (thinking) {
+                                text = if (text.isBlank()) finalText else text + finalText
+                                inputMode = InputMode.TEXT
+                                Toast.makeText(context, R.string.voice_ready_hint, Toast.LENGTH_SHORT).show()
+                            } else {
+                                viewModel.send(
+                                    finalText,
+                                    attachments,
+                                )
+                                attachments = emptyList()
+                                Toast.makeText(context, R.string.voice_sent_hint, Toast.LENGTH_SHORT).show()
+                            }
+                        } else {
+                            // 键盘模式长按输入框：保持原逻辑，转文字填回输入框供编辑
+                            text = if (text.isBlank()) finalText else text + finalText
+                            inputMode = InputMode.TEXT
+                            Toast.makeText(context, R.string.voice_ready_hint, Toast.LENGTH_SHORT).show()
+                        }
                     }
                 },
                 onError = { message -> voiceFailure(message) },
@@ -343,8 +379,9 @@ fun ChatScreen(
         resumePlaybackAfterCall = playingViewModel.state.value.isPlaying
         if (resumePlaybackAfterCall) playingViewModel.toggle()
         val session = VoiceCallSession(
-            context = context,
             voiceController = voiceController,
+            ttsEngine = ttsEngine,
+            greeting = context.getString(R.string.chat_call_greeting),
             scope = voiceScope,
             sendAndAwait = viewModel::sendAndAwait,
             onState = { callState = it },
@@ -357,6 +394,7 @@ fun ChatScreen(
         callSession?.close()
         callSession = null
         callState = null
+        ttsEngine.stop()
         // 通话开始时若我们主动暂停了音乐，只在它仍处于暂停态时恢复；
         // 用户若已在通话里让 Yuki 播放或暂停过，就尊重通话后的最终状态。
         if (resumePlaybackAfterCall && !playingViewModel.state.value.isPlaying) playingViewModel.toggle()
@@ -1920,7 +1958,7 @@ private fun VoiceTextButton(label: String, color: Color, onClick: () -> Unit) {
 /**
  * ＋ 面板：五个真实入口 + 本对话（权限 / 计划模式）+ 手机操控（确认方式）。
  *
- * 相册/拍照/文件会读取内容并进入消息；生成走图片端点；通话复用离线识别 + 系统 TTS。
+ * 相册/拍照/文件会读取内容并进入消息；生成走图片端点；通话复用离线识别 + Edge 在线语音。
  * 权限、计划模式与确认方式由 [AgentRunPolicy] 直接约束 Agent 的工具集合与执行过程。
  */
 @Composable

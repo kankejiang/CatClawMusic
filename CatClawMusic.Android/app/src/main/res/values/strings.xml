@@ -310,7 +310,7 @@
     <string name="voice_model_delete">删除语音模型</string>
     <string name="voice_model_retry">重试</string>
     <string name="voice_mic">语音输入</string>
-    <string name="voice_hold_hint">松开 转文字</string>
+    <string name="voice_hold_hint">松开 发送</string>
     <string name="voice_hold_cancel_hint">松开 取消</string>
     <string name="voice_preparing">正在准备语音模型…</string>
     <string name="voice_permission_title">开启录音权限</string>
@@ -879,7 +879,7 @@
     <string name="voice_hint_edit">松开 编辑</string>
     <string name="voice_zone_cancel">取消</string>
     <string name="voice_zone_edit">编辑</string>
-    <string name="voice_zone_transcribe">转文字</string>
+    <string name="voice_zone_transcribe">转文字发送</string>
     <string name="chat_plus_album">相册</string>
     <string name="chat_plus_camera">拍照</string>
     <string name="chat_plus_file">文件</string>
@@ -915,4 +915,14 @@
     <string name="chat_call_speaking">Yuki 正在回答…</string>
     <string name="chat_call_failed">通话失败：%1$s</string>
     <string name="chat_call_hangup">挂断</string>
+  <string name="voice_sent_hint">已发送（语音转文字）</string>
+  <string name="voice_empty_hint">没有听清，再说一次</string>
+  <string name="chat_call_greeting">我在呢，想聊点什么？</string>
+  <string name="ai_tts_title">语音合成</string>
+  <string name="ai_tts_desc">语音通话时 Yuki 的回复用哪种方式朗读。两种都不需要下载模型。</string>
+  <string name="ai_tts_edge">Edge 在线语音</string>
+  <string name="ai_tts_edge_sub">免费 · 音色自然 · 需要联网</string>
+  <string name="ai_tts_system">系统语音合成</string>
+  <string name="ai_tts_system_sub">使用手机已安装的 TTS 引擎 · 不需要下载</string>
+  <string name="ai_tts_system_hint">系统语音需要设备已安装中文 TTS 引擎；没有引擎时会提示，可切回 Edge。</string>
 </resources>

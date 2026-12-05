@@ -310,7 +310,7 @@
     <string name="voice_model_delete">Delete voice model</string>
     <string name="voice_model_retry">Retry</string>
     <string name="voice_mic">Voice input</string>
-    <string name="voice_hold_hint">Release to transcribe</string>
+    <string name="voice_hold_hint">Release to send</string>
     <string name="voice_hold_cancel_hint">Release to cancel</string>
     <string name="voice_preparing">Preparing voice model…</string>
     <string name="voice_permission_title">Allow microphone</string>
@@ -879,7 +879,7 @@ Download it from GitHub.</string>
     <string name="voice_hint_edit">Release to edit</string>
     <string name="voice_zone_cancel">Cancel</string>
     <string name="voice_zone_edit">Edit</string>
-    <string name="voice_zone_transcribe">Text</string>
+    <string name="voice_zone_transcribe">Transcribe &amp; send</string>
     <string name="chat_plus_album">Album</string>
     <string name="chat_plus_camera">Camera</string>
     <string name="chat_plus_file">Files</string>
@@ -915,4 +915,14 @@ Download it from GitHub.</string>
     <string name="chat_call_speaking">Yuki is speaking…</string>
     <string name="chat_call_failed">Call failed: %1$s</string>
     <string name="chat_call_hangup">Hang up</string>
+  <string name="voice_sent_hint">Sent as text</string>
+  <string name="voice_empty_hint">Didn’t catch that — try again</string>
+  <string name="chat_call_greeting">I’m here. What’s on your mind?</string>
+  <string name="ai_tts_title">Voice output</string>
+  <string name="ai_tts_desc">How Yuki’s replies are spoken during voice calls. Neither option downloads a model.</string>
+  <string name="ai_tts_edge">Edge online voice</string>
+  <string name="ai_tts_edge_sub">Free · natural · needs a network</string>
+  <string name="ai_tts_system">System speech</string>
+  <string name="ai_tts_system_sub">Uses an installed Android TTS engine · no download</string>
+  <string name="ai_tts_system_hint">System speech needs a Chinese TTS engine installed. If none is available, switch back to Edge.</string>
 </resources>

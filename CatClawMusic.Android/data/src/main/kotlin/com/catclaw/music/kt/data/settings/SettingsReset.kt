@@ -59,6 +59,8 @@ class SettingsReset @Inject constructor(
         "chat_avatar",
         // 聊天页＋面板的权限 / 计划模式 / 确认方式
         "chat_plus_policy",
+        // 语音通话的合成方式：Edge 在线 / Android 系统 TTS
+        "voice_tts",
     )
     }
 }

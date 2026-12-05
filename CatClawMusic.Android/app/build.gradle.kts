@@ -88,6 +88,8 @@ dependencies {
     implementation(libs.haze.android)
     // 离线语音输入：sherpa-onnx（与 DSH Go 同一套引擎；模型首次使用时下载，不进 APK）
     implementation("com.bihe0832.android:lib-sherpa-onnx:8.6.10")
+    // Edge 在线语音合成（WebSocket）
+    implementation(libs.okhttp)
     // Halcyon 的液态玻璃：miuix-blur + 搬来的 liquid 效果包
     implementation(libs.miuix.blur.android)
     implementation(libs.androidx.compose.ui.tooling.preview)

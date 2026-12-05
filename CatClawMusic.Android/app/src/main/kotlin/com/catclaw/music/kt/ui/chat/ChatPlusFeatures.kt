@@ -2,8 +2,6 @@ package com.catclaw.music.kt.ui.chat
 
 import android.content.Context
 import android.graphics.BitmapFactory
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -53,10 +51,10 @@ import com.catclaw.music.kt.core.ai.ChatAttachment
 import com.catclaw.music.kt.core.ai.ChatAttachmentKind
 import com.catclaw.music.kt.core.ai.ToolApprovalRequest
 import com.catclaw.music.kt.ui.chat.voice.VoiceInputController
+import com.catclaw.music.kt.ui.chat.voice.VoiceTts
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.catClawBackground
 import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
-import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -353,63 +351,48 @@ internal data class VoiceCallState(
 )
 
 /**
- * 语音通话：离线 ASR → 当前聊天会话 → 系统 TTS → 再听。
- * 识别与合成都在本机/系统能力内，聊天请求仍走用户配置的模型。
+ * 语音通话：离线 ASR → 当前聊天会话 → Edge 在线 TTS→ 再听。
+ *
+ * 识别走本机 sherpa-onnx；合成走免费的 Edge 在线语音，不依赖系统 TTS 引擎。
+ * 因为这个类的回调可能跨线程，状态回调统一投到 [scope]（主线程）再更新 UI。
  */
 internal class VoiceCallSession(
-    context: Context,
     private val voiceController: VoiceInputController,
+    private val ttsEngine: VoiceTts,
+    private val greeting: String,
     private val scope: CoroutineScope,
     private val sendAndAwait: suspend (String) -> String,
     private val onState: (VoiceCallState) -> Unit,
 ) {
-    private val appContext = context.applicationContext
     private var active = false
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
+    private var currentReply = ""
+    private var currentTranscript = ""
 
     fun start() {
         if (active) return
         active = true
         onState(VoiceCallState(phase = VoiceCallPhase.CONNECTING))
-        tts = TextToSpeech(appContext) { status ->
-            ttsReady = status == TextToSpeech.SUCCESS
-            if (!ttsReady) {
-                fail("系统语音合成不可用")
-                return@TextToSpeech
+        scope.launch {
+            val asrPrepared = voiceController.prepare()
+            if (asrPrepared.isFailure) {
+                fail(asrPrepared.exceptionOrNull()?.message.orEmpty().ifBlank { "语音识别模型不可用" })
+                return@launch
             }
-            tts?.language = Locale.SIMPLIFIED_CHINESE
-            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {
-                    onState(VoiceCallState(phase = VoiceCallPhase.SPEAKING, reply = currentReply))
+            if (greeting.isNotBlank()) {
+                onState(VoiceCallState(phase = VoiceCallPhase.SPEAKING, reply = greeting))
+                val greetingResult = ttsEngine.speak(greeting)
+                if (greetingResult.isFailure) {
+                    fail(greetingResult.exceptionOrNull()?.message ?: "语音播报失败")
+                    return@launch
                 }
-
-                override fun onDone(utteranceId: String?) {
-                    if (active) scope.launch { delay(350); listen() }
-                }
-
-                @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) = fail("语音播报失败")
-                override fun onError(utteranceId: String?, errorCode: Int) = fail("语音播报失败")
-            })
-            scope.launch { prepareAndListen() }
+            }
+            listen()
         }
-    }
-
-    private var currentReply = ""
-
-    private suspend fun prepareAndListen() {
-        val prepared = voiceController.prepare()
-        if (prepared.isFailure) {
-            fail(prepared.exceptionOrNull()?.message.orEmpty().ifBlank { "语音模型不可用" })
-            return
-        }
-        listen()
     }
 
     private fun listen() {
         if (!active) return
-        onState(VoiceCallState(phase = VoiceCallPhase.LISTENING))
+        onState(VoiceCallState(phase = VoiceCallPhase.LISTENING, transcript = currentTranscript))
         voiceController.start(
             onPartial = {
                 currentTranscript = it
@@ -430,8 +413,6 @@ internal class VoiceCallSession(
         )
     }
 
-    private var currentTranscript = ""
-
     private suspend fun ask(text: String) {
         currentTranscript = text
         onState(VoiceCallState(phase = VoiceCallPhase.THINKING, transcript = text))
@@ -442,8 +423,17 @@ internal class VoiceCallSession(
         if (spoken.isBlank()) {
             delay(250)
             listen()
-        } else {
-            tts?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
+            return
+        }
+        onState(VoiceCallState(phase = VoiceCallPhase.SPEAKING, transcript = text, reply = reply))
+        val spokenResult = ttsEngine.speak(spoken)
+        if (spokenResult.isFailure) {
+            fail(spokenResult.exceptionOrNull()?.message ?: "语音播报失败")
+            return
+        }
+        if (active) {
+            delay(350)
+            listen()
         }
     }
 
@@ -451,20 +441,14 @@ internal class VoiceCallSession(
         if (!active) return
         active = false
         voiceController.cancel()
-        tts?.stop()
+        ttsEngine.stop()
         onState(VoiceCallState(phase = VoiceCallPhase.FAILED, error = message))
     }
 
     fun close() {
         active = false
         voiceController.cancel()
-        tts?.stop()
-        tts?.shutdown()
-        tts = null
-    }
-
-    private companion object {
-        const val UTTERANCE_ID = "yuki-voice-call"
+        ttsEngine.stop()
     }
 }
 

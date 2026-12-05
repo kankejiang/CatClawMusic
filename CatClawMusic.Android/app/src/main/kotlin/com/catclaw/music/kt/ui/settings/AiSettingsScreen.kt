@@ -47,6 +47,8 @@ import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.PillLabel
 import com.catclaw.music.kt.ui.chat.voice.VoiceModelManager
 import com.catclaw.music.kt.ui.chat.voice.VoiceModelViewModel
+import com.catclaw.music.kt.ui.chat.voice.TtsEngineKind
+import com.catclaw.music.kt.ui.chat.voice.TtsSettingsViewModel
 import com.catclaw.music.kt.ui.theme.glassCard
 import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
 
@@ -563,6 +565,7 @@ fun AiSettingsScreen(
         )
         AiSettingsPanel(viewModel)
         VoiceInputCard()
+        VoiceSynthesisCard()
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -677,6 +680,110 @@ private fun VoiceInputCard(viewModel: VoiceModelViewModel = hiltViewModel()) {
                         onClick = { viewModel.download() },
                     )
                 }
+            }
+        }
+    }
+}
+
+/** 语音通话朗读方式：Edge 在线 / Android 系统 TTS，两者都不下载模型。 */
+@Composable
+private fun VoiceSynthesisCard(viewModel: TtsSettingsViewModel = hiltViewModel()) {
+    val palette = LocalCatClawPalette.current
+    val ink = Color(palette.textPrimary)
+    val sub = Color(palette.textSecondary)
+    val kind by viewModel.engine.collectAsStateWithLifecycle()
+
+    AiCard {
+        AiLabel(stringResource(R.string.ai_tts_title), sub)
+        Text(
+            text = stringResource(R.string.ai_tts_desc),
+            fontSize = 12.sp,
+            lineHeight = 18.sp,
+            color = sub.copy(alpha = 0.85f),
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
+        TtsChoice(
+            title = stringResource(R.string.ai_tts_edge),
+            sub = stringResource(R.string.ai_tts_edge_sub),
+            selected = kind == TtsEngineKind.EDGE,
+            ink = ink,
+            subInk = sub,
+            palette = palette,
+            onClick = { viewModel.setEngine(TtsEngineKind.EDGE) },
+        )
+        Spacer(Modifier.height(8.dp))
+        TtsChoice(
+            title = stringResource(R.string.ai_tts_system),
+            sub = stringResource(R.string.ai_tts_system_sub),
+            selected = kind == TtsEngineKind.SYSTEM,
+            ink = ink,
+            subInk = sub,
+            palette = palette,
+            onClick = { viewModel.setEngine(TtsEngineKind.SYSTEM) },
+        )
+        Text(
+            text = stringResource(R.string.ai_tts_system_hint),
+            fontSize = 11.sp,
+            lineHeight = 16.sp,
+            color = sub.copy(alpha = 0.7f),
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun TtsChoice(
+    title: String,
+    sub: String,
+    selected: Boolean,
+    ink: Color,
+    subInk: Color,
+    palette: CatClawPalette,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (selected) Color(palette.primary).copy(alpha = 0.10f) else ink.copy(alpha = 0.035f),
+            )
+            .border(
+                1.dp,
+                if (selected) Color(palette.primary).copy(alpha = 0.45f) else ink.copy(alpha = 0.10f),
+                RoundedCornerShape(14.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink)
+            Text(
+                text = sub,
+                fontSize = 11.5.sp,
+                color = subInk,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .border(
+                    1.5.dp,
+                    if (selected) Color(palette.primary) else ink.copy(alpha = 0.28f),
+                    RoundedCornerShape(999.dp),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(palette.primary)),
+                )
             }
         }
     }
