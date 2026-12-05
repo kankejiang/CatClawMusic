@@ -16,6 +16,9 @@ import kotlinx.serialization.json.put
 /** 一次 HTTP 调用的结果：状态码 + 响应体；流式时 [forEachLine] 逐行回调 SSE */
 data class LlmHttpResult(val status: Int, val body: String)
 
+/** 图片生成返回远程 URL 时用它把二进制拉回来；默认实现明确报不支持，测试 transport 不必补方法。 */
+data class LlmBinaryResult(val status: Int, val mimeType: String, val bytes: ByteArray)
+
 /**
  * 传输口子：单测塞假实现即可覆盖 URL/请求体/SSE/退回链，真机走 :data 的 okhttp 实现。
  * [forEachLine] 每收到一行就回调（含空行），实现方负责按 UTF-8 解。
@@ -23,6 +26,8 @@ data class LlmHttpResult(val status: Int, val body: String)
 interface LlmTransport {
     fun post(url: String, headers: Map<String, String>, body: String, forEachLine: (String) -> Unit): LlmHttpResult
     fun get(url: String, headers: Map<String, String>): LlmHttpResult
+    fun getBytes(url: String, headers: Map<String, String> = emptyMap()): LlmBinaryResult =
+        throw UnsupportedOperationException("当前传输层不支持下载二进制响应")
 }
 
 private val LlmJson = Json { ignoreUnknownKeys = true }
@@ -160,6 +165,44 @@ class OpenAiCompatibleClient(
     fun listModels(): List<String> = listModels(configProvider())
 
     /**
+     * 调用 OpenAI 兼容的 `/images/generations` 生成一张图。
+     * 统一返回 data URL，UI 不需要再区分服务端给的是 b64_json 还是临时图片 URL。
+     */
+    fun generateImage(prompt: String, size: String = "1024x1024"): String {
+        val config = configProvider()
+        if (config.apiUrl.isBlank() || config.apiKey.isBlank()) {
+            throw LlmApiException("AI 服务未配置，请先在设置中配置 API 信息")
+        }
+        val body = LlmJson.encodeToString(
+            JsonElement.serializer(),
+            buildJsonObject {
+                put("model", config.imageModel.ifBlank { config.model })
+                put("prompt", prompt)
+                put("n", 1)
+                put("size", size)
+            },
+        )
+        val result = transport.post(buildImagesUrl(config.apiUrl), headersFor(config, json = true), body) {}
+        if (result.status !in 200..299) {
+            throw LlmApiException("图片生成失败 (${result.status}): ${truncate(result.body, 500)}")
+        }
+        val root = runCatching { LlmJson.parseToJsonElement(result.body).jsonObject }.getOrNull()
+        val first = ((root?.get("data") as? JsonArray)?.firstOrNull() as? JsonObject)
+            ?: throw LlmApiException("图片生成响应缺少 data[0]")
+        val base64 = first.str("b64_json")
+        if (!base64.isNullOrBlank()) return "data:image/png;base64,$base64"
+        val remote = first.str("url")
+        if (!remote.isNullOrBlank()) {
+            val binary = transport.getBytes(remote)
+            if (binary.status !in 200..299 || binary.bytes.isEmpty()) {
+                throw LlmApiException("图片下载失败 (${binary.status})")
+            }
+            return "data:${binary.mimeType};base64," + java.util.Base64.getEncoder().encodeToString(binary.bytes)
+        }
+        throw LlmApiException("图片生成响应既没有 b64_json 也没有 url")
+    }
+
+    /**
      * 用**给定**的配置去拉。设置页正在编辑的草稿通常还没保存，
      * 只读当前生效的那份会让按钮显示成另一个账号的模型 —— 用户点了就填错模型名。
      */
@@ -216,6 +259,16 @@ class OpenAiCompatibleClient(
             }
         }
 
+        /** 图片生成端点沿用 [modelsUrl] 的版本段判断，避免把智谱 `/v4` 拼成 `/v4/v1/...`。 */
+        fun buildImagesUrl(apiUrl: String): String {
+            val base = apiUrl.trimEnd('/')
+            return when {
+                base.endsWith("/images/generations", true) -> base
+                base.endsWith("/v1", true) || VERSION_TAIL.containsMatchIn(base) -> "$base/images/generations"
+                else -> "$base/v1/images/generations"
+            }
+        }
+
         /** 与 C# `GetDefaultMaxTokens` 同：deepseek 8192，其余 65536 */
         fun defaultMaxTokens(model: String): Int =
             if (model.lowercase().contains("deepseek")) 8192 else 65536
@@ -253,8 +306,22 @@ class OpenAiCompatibleClient(
                         } else if (m.role == "tool") {
                             put("tool_call_id", m.toolCallId.orEmpty())
                             put("content", m.content)
+                        } else if (m.role == "user" && m.attachments.any { it.kind == ChatAttachmentKind.IMAGE }) {
+                            // OpenAI 兼容多模态：文本块在前，图片块在后；文本文件已并入文本块。
+                            put("content", buildJsonArray {
+                                add(buildJsonObject {
+                                    put("type", "text")
+                                    put("text", outboundText(m))
+                                })
+                                m.attachments.filter { it.kind == ChatAttachmentKind.IMAGE }.take(4).forEach { image ->
+                                    add(buildJsonObject {
+                                        put("type", "image_url")
+                                        put("image_url", buildJsonObject { put("url", image.dataUrl.orEmpty()) })
+                                    })
+                                }
+                            })
                         } else {
-                            put("content", m.content)
+                            put("content", outboundText(m))
                         }
                     })
                 }
@@ -330,6 +397,16 @@ class OpenAiCompatibleClient(
         }
 
         private fun truncate(value: String, max: Int) = if (value.length <= max) value else value.substring(0, max)
+
+        /** 文本文件作为带文件名的围栏块并入 user 正文，模型能直接读到内容。 */
+        private fun outboundText(message: ChatMessage): String {
+            val files = message.attachments
+                .filter { it.kind == ChatAttachmentKind.FILE && !it.textContent.isNullOrBlank() }
+                .joinToString("\n\n") { file ->
+                    "[附件：${file.name} · ${file.mimeType}]\n```\n${file.textContent}\n```"
+                }
+            return listOf(message.content, files).filter { it.isNotBlank() }.joinToString("\n\n")
+        }
 
         private fun JsonPrimitive.contentOrNullSafe(): String? = if (this is JsonNull) null else content
     }

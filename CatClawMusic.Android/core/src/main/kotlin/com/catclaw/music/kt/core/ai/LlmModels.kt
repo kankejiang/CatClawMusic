@@ -12,6 +12,8 @@ data class LlmConfig(
     val apiUrl: String = "https://api.deepseek.com/v1",
     val apiKey: String = "",
     val model: String = "deepseek-v4-flash",
+    /** 图片生成模型；为空时回落到当前对话模型（仅支持 images/generations 的服务可用） */
+    val imageModel: String = "",
     /** 仅对非推理模型发送 */
     val temperature: Double = 0.7,
     /** 旧字段，保留兼容；新配置用 maxCompletionTokens */
@@ -35,6 +37,23 @@ data class LlmConfig(
     fun displayName(): String = name.ifBlank { LlmProviderInfo.byId(provider)?.name ?: provider }
 }
 
+enum class ChatAttachmentKind { IMAGE, FILE }
+
+/**
+ * 用户随消息发送的附件。
+ * 图片用 [dataUrl] 走 OpenAI 兼容的 `image_url` 多模态内容块；文本文件用 [textContent]
+ * 拼进同一条 user 消息。只在当前进程内保留，重启后历史气泡会恢复为纯文本摘要。
+ */
+data class ChatAttachment(
+    val id: String,
+    val kind: ChatAttachmentKind,
+    val name: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+    val dataUrl: String? = null,
+    val textContent: String? = null,
+)
+
 /** 一条对话消息。role 取 system/user/assistant/tool */
 data class ChatMessage(
     val role: String,
@@ -44,6 +63,8 @@ data class ChatMessage(
     /** role=tool 时回填对应的调用 id */
     val toolCallId: String? = null,
     val reasoningContent: String? = null,
+    /** 仅 role=user 使用；图片走多模态内容块，文本文件拼入正文 */
+    val attachments: List<ChatAttachment> = emptyList(),
     /**
      * 随这条回复一起给出的可点歌卡片，只给 UI 用。
      * 出站请求里 [OpenAiCompatibleClient] 逐字段手拼 JSON，不读这一项，

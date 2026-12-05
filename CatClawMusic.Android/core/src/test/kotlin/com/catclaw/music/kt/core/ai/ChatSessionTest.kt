@@ -176,6 +176,48 @@ class ChatSessionTest {
     }
 
     @Test
+    fun attachmentsReachTheAgentAndLeaveAFileNameSummaryInHistory() = runTest {
+        val persisted = mutableListOf<Pair<String, String>>()
+        val seen = mutableListOf<ChatAttachment>()
+        val session = ChatSession(
+            agentSend = { _, _ -> error("带附件时不应走纯文本发送口") },
+            agentSendAttachments = { _, attachments, _ ->
+                seen += attachments
+                ChatMessage(role = "assistant", content = "看到了")
+            },
+            isConfigured = { true },
+            persist = { role, content -> persisted += role to content },
+        )
+        val image = ChatAttachment("i1", ChatAttachmentKind.IMAGE, "cover.jpg", "image/jpeg", 12, dataUrl = "data:image/jpeg;base64,AAA")
+
+        session.send("", listOf(image))
+
+        assertEquals(listOf(image), seen)
+        val user = session.messages.value.last()
+        assertEquals("请查看附件", user.content)
+        assertEquals(listOf(image), user.attachments)
+        assertTrue(persisted.first().second.contains("[附件：cover.jpg]"))
+        assertEquals(1, session.completedTurns.value)
+    }
+
+    @Test
+    fun generatedExchangeAppearsAsAUserAndAssistantPair() = runTest {
+        val persisted = mutableListOf<Pair<String, String>>()
+        val session = ChatSession(
+            agentSend = { _, _ -> error("本测试不发送模型请求") },
+            persist = { role, content -> persisted += role to content },
+        )
+        val image = ChatAttachment("g1", ChatAttachmentKind.IMAGE, "generated.png", "image/png", 9, dataUrl = "data:image/png;base64,AAA")
+
+        session.appendExchange("生成图片：小猫", "图片已生成喵。", listOf(image))
+
+        assertEquals(listOf("assistant", "user"), session.messages.value.map { it.role })
+        assertEquals(listOf(image), session.messages.value.first().attachments)
+        assertEquals(2, persisted.size)
+        assertEquals(1, session.completedTurns.value)
+    }
+
+    @Test
     fun emptyReplyFallsBackToSongCountOrDone() = runTest {
         val withSongs = Harness(reply = ChatMessage(role = "assistant", songs = listOf(song(1), song(2))))
         withSongs.session.open()

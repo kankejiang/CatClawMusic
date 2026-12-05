@@ -31,10 +31,12 @@ class AgentServiceTest {
 
     private class Script(vararg val responses: LlmResponse) {
         val requests = mutableListOf<List<ChatMessage>>()
+        val offeredTools = mutableListOf<List<ToolDefinition>>()
         val deltas = mutableListOf<LlmStreamDelta>()
 
         fun chat(messages: List<ChatMessage>, tools: List<ToolDefinition>?, onDelta: ((LlmStreamDelta) -> Unit)?): LlmResponse {
             requests += messages
+            offeredTools += tools.orEmpty()
             val response = responses[minOf(requests.lastIndex, responses.lastIndex)]
             if (response.content.isNotEmpty()) onDelta?.invoke(LlmStreamDelta(content = response.content))
             onDelta?.let { deltas += LlmStreamDelta(content = response.content) }
@@ -337,6 +339,93 @@ class AgentServiceTest {
 
         agent.sendMessage("two")
         assertEquals(1, agent.history.count { it.role == "system" })
+    }
+
+    @Test
+    fun readOnlyPermissionDoesNotOfferOrExecuteWriteTools() = runTest {
+        val script = Script(toolCall("create_playlist", id = "c1"), text("只能先说明"))
+        val write = FakeTool("create_playlist", isReadOnly = false)
+        val agent = service(script, listOf(write))
+        agent.runPolicy = AgentRunPolicy(permission = AgentPermission.READ_ONLY)
+
+        agent.sendMessage("建歌单")
+
+        assertTrue(script.offeredTools.first().none { it.name == "create_playlist" })
+        assertEquals(0, write.calls)
+    }
+
+    @Test
+    fun rejectedApprovalNeverExecutesTheWriteTool() = runTest {
+        val script = Script(toolCall("delete_playlist", id = "c1"), text("好的，不删除"))
+        val write = FakeTool("delete_playlist", isReadOnly = false)
+        val agent = service(script, listOf(write))
+        agent.runPolicy = AgentRunPolicy(confirmation = AgentConfirmation.ASK)
+        val requests = mutableListOf<ToolApprovalRequest>()
+        agent.approvalHandler = { request -> requests += request; false }
+
+        agent.sendMessage("删歌单")
+
+        assertEquals(1, requests.size)
+        assertEquals("delete_playlist", requests.single().toolName)
+        assertEquals(0, write.calls)
+        assertTrue(agent.history.first { it.role == "tool" }.content.contains("用户拒绝"))
+    }
+
+    @Test
+    fun taskConfirmationAsksOnlyOnceForTheSameTool() = runTest {
+        val script = Script(
+            LlmResponse(
+                toolCalls = listOf(
+                    ToolCall(id = "c1", name = "add_song_to_playlist", arguments = "{}"),
+                    ToolCall(id = "c2", name = "add_song_to_playlist", arguments = "{}"),
+                ),
+                finishReason = "tool_calls",
+            ),
+            text("完成"),
+        )
+        val write = FakeTool("add_song_to_playlist", isReadOnly = false)
+        val agent = service(script, listOf(write))
+        agent.runPolicy = AgentRunPolicy(confirmation = AgentConfirmation.TASK)
+        var approvals = 0
+        agent.approvalHandler = { approvals++; true }
+
+        agent.sendMessage("加两首")
+
+        assertEquals(1, approvals)
+        assertEquals(2, write.calls)
+    }
+
+    @Test
+    fun planModeAddsARequestOnlyConstraintAndHidesWriteTools() = runTest {
+        val script = Script(text("计划如下"))
+        val read = FakeTool("search_music")
+        val write = FakeTool("create_playlist", isReadOnly = false)
+        val agent = service(script, listOf(read, write))
+        agent.runPolicy = AgentRunPolicy(planMode = true)
+
+        agent.sendMessage("帮我规划")
+
+        assertTrue(script.requests.first().first().content.contains("计划模式"))
+        assertEquals(listOf("search_music"), script.offeredTools.first().map { it.name })
+        assertTrue(agent.history.none { it.role == "system" && it.content.contains("计划模式") })
+    }
+
+    @Test
+    fun restoredConversationKeepsTheModelContextAcrossProcessRestart() = runTest {
+        val script = Script(text("接着聊"))
+        val agent = service(script, emptyList())
+        agent.restoreConversation(
+            listOf(
+                ChatMessage("user", "我喜欢夜曲"),
+                ChatMessage("assistant", "记住啦"),
+            ),
+        )
+
+        agent.sendMessage("还记得吗")
+
+        val request = script.requests.single()
+        assertTrue(request.any { it.role == "user" && it.content == "我喜欢夜曲" })
+        assertTrue(request.any { it.role == "assistant" && it.content == "记住啦" })
     }
 
     @Test

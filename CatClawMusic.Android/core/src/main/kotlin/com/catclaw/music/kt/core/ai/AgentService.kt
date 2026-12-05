@@ -62,20 +62,53 @@ class AgentService(
      */
     private val toolMap: Map<String, AgentTool> =
         tools.associateBy({ it.name.lowercase() }, { it })
-    private val toolDefs: List<ToolDefinition> = tools.map { it.definition() }
+
+    /** ＋ 面板设置的实时策略；每一轮开始时读取，切换后立即影响下一次发送。 */
+    @Volatile
+    var runPolicy: AgentRunPolicy = AgentRunPolicy()
+
+    /** 写操作确认口。默认放行，聊天页会换成挂起等待用户决定的实现。 */
+    @Volatile
+    var approvalHandler: suspend (ToolApprovalRequest) -> Boolean = { true }
+
+    private val approvedForTask = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     val history = mutableListOf<ChatMessage>()
 
     fun clearConversation() = history.clear()
+
+    /** 把已经落库的历史重新装回模型上下文；只接收 user/assistant，避免把 UI 摘要当成工具协议。 */
+    suspend fun restoreConversation(messages: List<ChatMessage>) {
+        if (history.isNotEmpty() || messages.isEmpty()) return
+        awaitFixedPrefix()
+        history.addAll(messages.filter { it.role == "user" || it.role == "assistant" })
+        Conversation.trimConversation(history)
+    }
+
+    /** 旁路能力（如图片生成）产生的一问一答也进入后续模型上下文。 */
+    suspend fun recordExchange(userText: String, assistantText: String) {
+        if (history.isEmpty()) awaitFixedPrefix()
+        history.add(ChatMessage(role = "user", content = userText))
+        history.add(ChatMessage(role = "assistant", content = assistantText))
+        Conversation.trimConversation(history)
+    }
 
     data class Reply(val message: ChatMessage, val toolResults: List<ChatMessage>)
 
     suspend fun sendMessage(
         userMessage: String,
         onPartial: (ChatMessage) -> Unit = {},
+    ): ChatMessage = sendMessage(userMessage, emptyList(), onPartial)
+
+    /** 带附件的发送：图片进入多模态内容块，文本文件由客户端并入 user 正文。 */
+    suspend fun sendMessage(
+        userMessage: String,
+        attachments: List<ChatAttachment>,
+        onPartial: (ChatMessage) -> Unit = {},
     ): ChatMessage {
         if (history.isEmpty()) awaitFixedPrefix()
-        history.add(ChatMessage(role = "user", content = userMessage))
+        history.add(ChatMessage(role = "user", content = userMessage, attachments = attachments))
+        approvedForTask.clear()
 
         Conversation.trimConversation(history)
 
@@ -88,7 +121,7 @@ class AgentService(
 
         for (round in 0 until rounds) {
             val response = try {
-                chat(Conversation.buildRequestMessages(history), toolDefs) { delta ->
+                chat(buildPolicyRequest(), availableToolDefs()) { delta ->
                     if (delta.content.isEmpty() && delta.reasoningContent.isEmpty()) return@chat
                     onPartial(ChatMessage(role = "assistant", content = delta.content, reasoningContent = delta.reasoningContent))
                 }
@@ -198,6 +231,25 @@ class AgentService(
         }
     }
 
+    private fun availableToolDefs(): List<ToolDefinition> =
+        tools.filter { runPolicy.allows(it) }.map { it.definition() }
+
+    /** 计划模式只在本次请求里加约束，不污染持久历史；下一轮关闭计划模式后立刻恢复执行。 */
+    private fun buildPolicyRequest(): List<ChatMessage> {
+        val request = Conversation.buildRequestMessages(history).toMutableList()
+        if (runPolicy.planMode) {
+            request.add(
+                0,
+                ChatMessage(
+                    role = "system",
+                    content = "当前是计划模式：只允许使用只读工具收集信息，不得修改歌单、收藏、队列、播放器或下载文件。" +
+                        "请先给出清晰的分步计划、影响范围与待确认项，等待用户明确说继续后再执行。",
+                ),
+            )
+        }
+        return request
+    }
+
     private suspend fun executeTools(calls: List<ToolCall>): Map<String, String> = coroutineScope {
         val out = java.util.concurrent.ConcurrentHashMap<String, String>()
 
@@ -208,6 +260,29 @@ class AgentService(
                 out[call.id] = """{"error":"未知工具: ${escape(call.name)}",""" +
                     """"hint":"可用工具: ${toolMap.keys.joinToString(", ")}。请使用正确的工具名重新调用"}"""
                 return
+            }
+            if (!runPolicy.allows(tool)) {
+                log("权限策略拒绝工具 ${tool.name}")
+                out[call.id] = """{"error":"当前权限不允许调用 ${escape(tool.name)}",""" +
+                    """"hint":"请让用户切换＋面板里的权限，或改用只读方式完成"}"""
+                return
+            }
+            if (runPolicy.needsApproval(tool)) {
+                val key = tool.name.lowercase()
+                val approved = when (runPolicy.confirmation) {
+                    AgentConfirmation.ALWAYS -> true
+                    AgentConfirmation.ASK -> approvalHandler(
+                        ToolApprovalRequest(tool.name, tool.description, call.arguments),
+                    )
+                    AgentConfirmation.TASK -> approvedForTask.contains(key) || approvalHandler(
+                        ToolApprovalRequest(tool.name, tool.description, call.arguments),
+                    ).also { if (it) approvedForTask += key }
+                }
+                if (!approved) {
+                    out[call.id] = """{"error":"用户拒绝了 ${escape(tool.name)}",""" +
+                        """"hint":"不要重试该操作，请说明需要用户手动完成什么"}"""
+                    return
+                }
             }
             // 分派前先校验必填项：缺参数的调用让工具自己跑只会抛一句模型看不懂的异常，
             // 白烧一轮；直接把 schema 回给它才有机会改对（C# 同一位置同一动机）
@@ -222,10 +297,15 @@ class AgentService(
                 .let { truncateResult(it) }
         }
 
-        calls.filter { toolMap[it.name]?.isReadOnly == true }
-            .map { async { run(it) } }
-            .awaitAll()
-        calls.filterNot { toolMap[it.name]?.isReadOnly == true }.forEach { run(it) }
+        // 纯只读调用并行；写操作、下载与需要确认的调用逐个串行，避免同时弹多个确认窗。
+        calls.filter { call ->
+            val tool = toolMap[call.name.lowercase()]
+            tool?.isReadOnly == true && !runPolicy.needsApproval(tool)
+        }.map { async { run(it) } }.awaitAll()
+        calls.filterNot { call ->
+            val tool = toolMap[call.name.lowercase()]
+            tool?.isReadOnly == true && !runPolicy.needsApproval(tool)
+        }.forEach { run(it) }
 
         out.toMap()
     }

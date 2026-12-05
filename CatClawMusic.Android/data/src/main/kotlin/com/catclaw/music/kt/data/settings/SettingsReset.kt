@@ -55,6 +55,10 @@ class SettingsReset @Inject constructor(
             "netease_anon",
             "netease_fm",
         "unified_search",
+        // 聊天页用户自定义头像（聊天头像 URI）
+        "chat_avatar",
+        // 聊天页＋面板的权限 / 计划模式 / 确认方式
+        "chat_plus_policy",
     )
     }
 }

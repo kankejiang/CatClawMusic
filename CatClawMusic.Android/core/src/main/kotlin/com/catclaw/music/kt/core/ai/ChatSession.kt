@@ -30,6 +30,7 @@ data class Bubble(
     val steps: List<String> = emptyList(),
     val thinking: Boolean = false,
     val songs: List<Song> = emptyList(),
+    val attachments: List<ChatAttachment> = emptyList(),
 )
 
 /**
@@ -40,6 +41,8 @@ data class Bubble(
  */
 class ChatSession(
     private val agentSend: suspend (text: String, onPartial: (ChatMessage) -> Unit) -> ChatMessage,
+    /** 带附件的发送口；为空时 [send] 的附件路径回落到纯文本发送（保证旧单测与旧装配不受影响）。 */
+    private val agentSendAttachments: (suspend (text: String, attachments: List<ChatAttachment>, onPartial: (ChatMessage) -> Unit) -> ChatMessage)? = null,
     private val localCommand: suspend (text: String) -> ChatMessage? = { null },
     private val isConfigured: () -> Boolean = { true },
     private val persist: suspend (role: String, content: String) -> Unit = { _, _ -> },
@@ -53,6 +56,10 @@ class ChatSession(
 
     private val _thinking = MutableStateFlow(false)
     val thinking: StateFlow<Boolean> = _thinking.asStateFlow()
+
+    /** 每完成一轮回复（成功、停止、出错、本地指令都算）加一，语音通话用它等待本轮结束。 */
+    private val _completedTurns = MutableStateFlow(0)
+    val completedTurns: StateFlow<Int> = _completedTurns.asStateFlow()
 
     var oldestLoadedId = 0
         private set
@@ -104,19 +111,29 @@ class ChatSession(
     }
 
     /** [text] 由 UI 侧持有（Compose `rememberSaveable`），会话层不复制一份输入框状态 */
-    suspend fun send(text: String) {
+    suspend fun send(text: String) = send(text, emptyList())
+
+    /** 附件只留在本轮气泡里；落库时补一段文件名摘要，重启后仍能看出这条消息带过什么。 */
+    suspend fun send(text: String, attachments: List<ChatAttachment>) {
         val userMessage = text.trim()
-        if (userMessage.isEmpty()) return
+        if (userMessage.isEmpty() && attachments.isEmpty()) return
         loaded = true
 
-        append(Bubble(localIds.decrementAndGet(), "user", content = userMessage))
-        persistSafe("user", userMessage)
+        val shownText = userMessage.ifBlank { "请查看附件" }
+        append(Bubble(localIds.decrementAndGet(), "user", content = shownText, attachments = attachments))
+        val persistedText = if (attachments.isEmpty()) {
+            shownText
+        } else {
+            shownText + "\n\n[附件：" + attachments.joinToString("、") { it.name } + "]"
+        }
+        persistSafe("user", persistedText)
 
         if (!isConfigured()) {
             val reply = runCatching { localCommand(userMessage) }.getOrNull()
             val content = reply?.content?.takeIf { it.isNotBlank() } ?: NOT_CONFIGURED_HINT
             append(Bubble(localIds.decrementAndGet(), "assistant", content = content, songs = reply?.songs.orEmpty()))
             persistSafe("assistant", content)
+            _completedTurns.update { it + 1 }
             return
         }
 
@@ -126,7 +143,11 @@ class ChatSession(
         val toolNames = HashMap<String, String>()
 
         try {
-            val response = agentSend(userMessage) { partial -> onPartial(id, partial, toolNames) }
+            val response = if (attachments.isEmpty() || agentSendAttachments == null) {
+                agentSend(userMessage) { partial -> onPartial(id, partial, toolNames) }
+            } else {
+                agentSendAttachments(userMessage, attachments) { partial -> onPartial(id, partial, toolNames) }
+            }
             replace(id) { b ->
                 b.copy(
                     content = buildAssistantMessage(response),
@@ -158,7 +179,22 @@ class ChatSession(
             persistSafe("assistant", currentContent(id, "出错了喵。"))
         } finally {
             _thinking.value = false
+            _completedTurns.update { it + 1 }
         }
+    }
+
+    /** 图片生成等旁路能力完成后，把一问一答直接补进当前会话。 */
+    suspend fun appendExchange(
+        userText: String,
+        assistantText: String,
+        assistantAttachments: List<ChatAttachment> = emptyList(),
+    ) {
+        loaded = true
+        append(Bubble(localIds.decrementAndGet(), "user", content = userText))
+        append(Bubble(localIds.decrementAndGet(), "assistant", content = assistantText, attachments = assistantAttachments))
+        persistSafe("user", userText)
+        persistSafe("assistant", assistantText)
+        _completedTurns.update { it + 1 }
     }
 
     /** Agent 中段回调：工具步骤进折叠区，正文/推理增量进气泡本身 */

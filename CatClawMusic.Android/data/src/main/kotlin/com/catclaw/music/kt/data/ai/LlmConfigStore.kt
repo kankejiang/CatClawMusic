@@ -106,6 +106,7 @@ class LlmConfigStore @Inject constructor(
                 put("apiUrl", JsonPrimitive(c.apiUrl))
                 put("apiKey", JsonPrimitive(c.apiKey))
                 put("model", JsonPrimitive(c.model))
+                put("imageModel", JsonPrimitive(c.imageModel))
                 put("temperature", JsonPrimitive(c.temperature))
                 put("maxTokens", JsonPrimitive(c.maxTokens))
                 put("enabled", JsonPrimitive(c.enabled))
@@ -131,6 +132,7 @@ class LlmConfigStore @Inject constructor(
                 apiUrl = s("apiUrl", "https://api.deepseek.com/v1"),
                 apiKey = s("apiKey", ""),
                 model = s("model", "deepseek-v4-flash"),
+                imageModel = s("imageModel", ""),
                 temperature = d("temperature", 0.7),
                 maxTokens = i("maxTokens", 2048),
                 enabled = b("enabled", false),

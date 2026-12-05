@@ -1,5 +1,6 @@
 package com.catclaw.music.kt.data.ai
 
+import com.catclaw.music.kt.core.ai.LlmBinaryResult
 import com.catclaw.music.kt.core.ai.LlmHttpResult
 import com.catclaw.music.kt.core.ai.LlmTransport
 import java.util.concurrent.TimeUnit
@@ -66,6 +67,21 @@ class OkHttpLlmTransport(
             .build()
         client.newCall(request).execute().use { response ->
             return LlmHttpResult(response.code, response.body?.string().orEmpty())
+        }
+    }
+
+    override fun getBytes(url: String, headers: Map<String, String>): LlmBinaryResult {
+        val request = Request.Builder()
+            .url(url)
+            .get()
+            .apply { headers.forEach { (k, v) -> header(k, v) } }
+            .build()
+        client.newCall(request).execute().use { response ->
+            return LlmBinaryResult(
+                status = response.code,
+                mimeType = response.header("Content-Type").orEmpty().substringBefore(';').ifBlank { "image/png" },
+                bytes = response.body?.bytes() ?: ByteArray(0),
+            )
         }
     }
 }

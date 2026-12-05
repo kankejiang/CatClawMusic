@@ -245,6 +245,7 @@ class OpenAiCompatibleClientTest {
     ) : LlmTransport {
         val posted = mutableListOf<String>()
         val got = mutableListOf<String>()
+        val downloaded = mutableListOf<String>()
         var onLine: ((String) -> Unit)? = null
 
         override fun post(url: String, headers: Map<String, String>, body: String, forEachLine: (String) -> Unit): LlmHttpResult {
@@ -256,6 +257,11 @@ class OpenAiCompatibleClientTest {
         override fun get(url: String, headers: Map<String, String>): LlmHttpResult {
             got += url
             return responses[url] ?: LlmHttpResult(404, "")
+        }
+
+        override fun getBytes(url: String, headers: Map<String, String>): LlmBinaryResult {
+            downloaded += url
+            return LlmBinaryResult(200, "image/jpeg", byteArrayOf(1, 2, 3))
         }
     }
 
@@ -309,6 +315,69 @@ class OpenAiCompatibleClientTest {
         val error = runCatching { client.chat(listOf(ChatMessage("user", "hi"))) }.exceptionOrNull()
         assertTrue(error!!.message!!.contains("(400)"))
         assertTrue(error.message!!.length < 600)
+    }
+
+    @Test
+    fun imagesUseMultimodalBlocksAndTextFilesJoinTheTextBlock() {
+        val body = bodyFor(
+            LlmConfig(),
+            messages = listOf(
+                ChatMessage(
+                    role = "user",
+                    content = "看看这张图并结合文档",
+                    attachments = listOf(
+                        ChatAttachment("i1", ChatAttachmentKind.IMAGE, "cover.jpg", "image/jpeg", 12, dataUrl = "data:image/jpeg;base64,AAA"),
+                        ChatAttachment("f1", ChatAttachmentKind.FILE, "notes.md", "text/markdown", 8, textContent = "副歌部分"),
+                    ),
+                ),
+            ),
+        )
+        val content = ((obj(body)["messages"]!!.jsonArray()[0] as JsonObject)["content"]!! as kotlinx.serialization.json.JsonArray)
+        assertEquals(2, content.size)
+        val text = content[0] as JsonObject
+        assertEquals("text", text["type"]!!.jsonText())
+        assertTrue(text["text"]!!.jsonText().contains("[附件：notes.md"))
+        assertTrue(text["text"]!!.jsonText().contains("副歌部分"))
+        val image = content[1] as JsonObject
+        assertEquals("image_url", image["type"]!!.jsonText())
+        assertEquals("data:image/jpeg;base64,AAA", (image["image_url"] as JsonObject)["url"]!!.jsonText())
+    }
+
+    @Test
+    fun imageGenerationAcceptsBase64AndRemoteUrlResponses() {
+        val b64Transport = RecordingTransport(
+            responses = mapOf(
+                "https://a/v1/images/generations" to LlmHttpResult(200, """{"data":[{"b64_json":"QUJD"}]}"""),
+            ),
+        )
+        val b64Client = OpenAiCompatibleClient(
+            b64Transport,
+            configProvider = { LlmConfig(apiUrl = "https://a/v1", apiKey = "k", imageModel = "image-model") },
+        )
+        assertEquals("data:image/png;base64,QUJD", b64Client.generateImage("小猫"))
+        assertTrue(b64Transport.posted.single().endsWith("/v1/images/generations"))
+
+        val urlTransport = RecordingTransport(
+            responses = mapOf(
+                "https://a/v1/images/generations" to LlmHttpResult(200, """{"data":[{"url":"https://cdn/image.jpg"}]}"""),
+            ),
+        )
+        val urlClient = OpenAiCompatibleClient(
+            urlTransport,
+            configProvider = { LlmConfig(apiUrl = "https://a/v1", apiKey = "k") },
+        )
+        assertEquals("data:image/jpeg;base64,AQID", urlClient.generateImage("小猫"))
+        assertEquals(listOf("https://cdn/image.jpg"), urlTransport.downloaded)
+    }
+
+    @Test
+    fun imagesUrlFollowsTheSameVersionShape() {
+        assertEquals("https://x/v1/images/generations", OpenAiCompatibleClient.buildImagesUrl("https://x/v1"))
+        assertEquals("https://x/v1/images/generations", OpenAiCompatibleClient.buildImagesUrl("https://x"))
+        assertEquals(
+            "https://open.bigmodel.cn/api/paas/v4/images/generations",
+            OpenAiCompatibleClient.buildImagesUrl("https://open.bigmodel.cn/api/paas/v4"),
+        )
     }
 
     // ---- 小助手 ----
