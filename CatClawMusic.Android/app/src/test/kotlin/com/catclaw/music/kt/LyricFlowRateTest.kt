@@ -63,7 +63,8 @@ class LyricFlowRateTest {
         assertTrue("单句模式没有隐藏下一句", desktop.contains("nextLine.visibility = if (settings.doubleLine.value && nextText.isNotBlank())"))
         assertTrue("长句没有在句内换行", desktop.contains("SENTENCE_MAX_LINES = 2") && desktop.contains("maxLines = SENTENCE_MAX_LINES"))
         assertTrue("歌词没有强制居中", desktop.contains("FrameLayout.LayoutParams.MATCH_PARENT") && desktop.contains("gravity = Gravity.CENTER"))
-        assertTrue("没有换行上滚动画", desktop.contains("translationY(0f)") && desktop.contains("setDuration(280L)"))
+        assertTrue("换行没有对齐全屏歌词的 EaseInOutCubic", desktop.contains("PathInterpolator(0.65f, 0f, 0.35f, 1f)") && desktop.contains("duration = 380L"))
+        assertTrue("重启后位置不能被状态栏二次夹紧", desktop.contains("coerceIn(0, bottomLimit())"))
         assertTrue("粗体没真正生效", desktop.contains("isFakeBoldText = true"))
     }
 

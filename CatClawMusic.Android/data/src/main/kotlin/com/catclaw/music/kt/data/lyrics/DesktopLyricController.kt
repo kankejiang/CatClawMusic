@@ -1,7 +1,12 @@
 package com.catclaw.music.kt.data.lyrics
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -13,8 +18,9 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.net.toUri
@@ -121,6 +127,14 @@ class DesktopLyricController @Inject constructor(
             },
         )
     }
+    /** 歌词裁剪区：换句时旧块与新块在这里一上一下滚动，超出部分被裁掉。 */
+    private val lyricArea = FrameLayout(context).apply {
+        clipChildren = true
+        addView(
+            lyricBlock,
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT),
+        )
+    }
 
     /**
      * 锁定按钮，照 MAUI `DesktopLyricService`：14sp、歌词下方居中、锁定后隐藏。
@@ -147,6 +161,8 @@ class DesktopLyricController @Inject constructor(
 
     private var currentText = ""
     private var nextText = ""
+    private var scrollAnimator: ValueAnimator? = null
+    private var scrollSnapshot: ImageView? = null
     private var dragStartY = 0f
     private var dragStartParamsY = 0
 
@@ -169,14 +185,16 @@ class DesktopLyricController @Inject constructor(
             if (android.os.Build.VERSION.SDK_INT >= 28) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
+            // 恢复上次保存的绝对比例，不再用 topLimit 二次夹紧；否则拖到顶部后每次重启都会
+            // 被状态栏高度顶下去一段。拖动时仍由 dragListener 限制在状态栏下方。
             y = (screenHeight * settings.posYRatio.value)
                 .roundToInt()
-                .coerceIn(topLimit(), bottomLimit())
+                .coerceIn(0, bottomLimit())
         }
 
         container.removeAllViews()
         container.addView(
-            lyricBlock,
+            lyricArea,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -223,9 +241,7 @@ class DesktopLyricController @Inject constructor(
         if (!attached) return
         runCatching { windowManager.removeViewImmediate(container) }
         attached = false
-        lyricBlock.animate().cancel()
-        lyricBlock.translationY = 0f
-        lyricBlock.alpha = 1f
+        clearScroll()
         _visible.value = false
         status.setAttached(false)
         settings.onPosYChanged = null
@@ -251,7 +267,7 @@ class DesktopLyricController @Inject constructor(
         currentFill.fillProgress = presentation.fillProgress.toFloat().coerceIn(0f, 1f)
     }
 
-    /** 当前句变化时整块从下方滑入；下一句只作为预告，不参与填充。 */
+    /** 当前句变化时旧块向上退出、新块从下方进入，节奏对齐全屏歌词的 380ms EaseInOutCubic。 */
     private fun applyLyricText(current: String, next: String?) {
         val currentChanged = currentText != current
         val nextChanged = nextText != next.orEmpty()
@@ -259,30 +275,82 @@ class DesktopLyricController @Inject constructor(
             updateNextVisibility()
             return
         }
-        val animate = currentChanged && currentText.isNotBlank() && attached && lyricBlock.isAttachedToWindow
+        val animate = currentChanged && currentText.isNotBlank() && attached && lyricArea.isAttachedToWindow
+        clearScroll()
+        val snapshot = if (animate) snapshotLyricBlock() else null
+        val scrollDistance = currentFrame.height
+            .takeIf { it > 0 }
+            ?: (currentBase.lineHeight * SENTENCE_MAX_LINES).takeIf { it > 0 }
+            ?: (currentBase.textSize * 1.4f).toInt()
         currentText = current
         nextText = next.orEmpty()
-        lyricBlock.animate().cancel()
-        if (animate) {
-            val lineHeight = currentBase.lineHeight.takeIf { it > 0 } ?: (currentBase.textSize * 1.4f).toInt()
-            lyricBlock.translationY = lineHeight.toFloat()
-            lyricBlock.alpha = 0f
-        }
         currentBase.text = current
         currentFill.text = current
         nextLine.text = nextText
         updateNextVisibility()
-        if (animate) {
-            lyricBlock.animate()
-                .translationY(0f)
-                .alpha(1f)
-                .setDuration(280L)
-                .setInterpolator(DecelerateInterpolator())
-                .start()
+        if (animate && snapshot != null && scrollDistance > 0) {
+            scrollSnapshot = snapshot
+            lyricArea.addView(
+                snapshot,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+            lyricBlock.translationY = scrollDistance.toFloat()
+            startScroll(snapshot, scrollDistance)
         } else {
             lyricBlock.translationY = 0f
-            lyricBlock.alpha = 1f
         }
+    }
+
+    /** 把当前歌词块画成位图，做旧行的离场副本；只保留一帧，不参与后续填充。 */
+    private fun snapshotLyricBlock(): ImageView? {
+        val w = lyricBlock.width
+        val h = lyricBlock.height
+        if (w <= 0 || h <= 0) return null
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        lyricBlock.draw(Canvas(bitmap))
+        return ImageView(context).apply {
+            setImageBitmap(bitmap)
+            scaleType = ImageView.ScaleType.FIT_XY
+        }
+    }
+
+    private fun startScroll(snapshot: ImageView, distance: Int) {
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 380L
+            interpolator = PathInterpolator(0.65f, 0f, 0.35f, 1f)
+            addUpdateListener {
+                val fraction = it.animatedValue as Float
+                snapshot.translationY = -distance * fraction
+                lyricBlock.translationY = distance * (1f - fraction)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (scrollAnimator === animation) finishScroll()
+                }
+            })
+        }
+        scrollAnimator = animator
+        animator.start()
+    }
+
+    private fun finishScroll() {
+        scrollAnimator = null
+        scrollSnapshot?.let { lyricArea.removeView(it) }
+        scrollSnapshot = null
+        lyricBlock.translationY = 0f
+        lyricBlock.alpha = 1f
+    }
+
+    private fun clearScroll() {
+        scrollAnimator?.cancel()
+        scrollAnimator = null
+        scrollSnapshot?.let { lyricArea.removeView(it) }
+        scrollSnapshot = null
+        lyricBlock.translationY = 0f
+        lyricBlock.alpha = 1f
     }
 
     private fun updateNextVisibility() {
