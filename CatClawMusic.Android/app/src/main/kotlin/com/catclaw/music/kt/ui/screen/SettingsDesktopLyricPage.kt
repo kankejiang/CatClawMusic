@@ -15,10 +15,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -164,7 +169,147 @@ internal fun DesktopLyricSettingsScreen(onBack: () -> Unit, viewModel: SettingsV
                     current = highlightColor,
                     onPick = { viewModel.setDesktopLyricHighlightColor(it) },
                 )
+                RgbColorBand(
+                    title = stringResource(R.string.DesktopLyricTextRgb),
+                    color = textColor,
+                    onColor = { viewModel.setDesktopLyricTextColor(it) },
+                )
+                RgbColorBand(
+                    title = stringResource(R.string.DesktopLyricHighlightRgb),
+                    color = highlightColor,
+                    onColor = { viewModel.setDesktopLyricHighlightColor(it) },
+                )
             }
+        }
+
+        if (desktopWanted) {
+            Section(title = stringResource(R.string.DesktopLyricPreview), color = secondary) {
+                DesktopLyricPreview(
+                    textColor = textColor,
+                    highlightColor = highlightColor,
+                    doubleLine = doubleLine,
+                    fontSp = fontSp,
+                )
+                Text(
+                    text = stringResource(R.string.DesktopLyricPreviewHint),
+                    fontSize = 12.sp,
+                    color = secondary,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+/** RGB 三通道调色带：拖动任意通道即时改正文/高亮色。 */
+@Composable
+private fun RgbColorBand(title: String, color: Int, onColor: (Int) -> Unit) {
+    val palette = LocalCatClawPalette.current
+    val ink = Color(palette.textPrimary)
+    val sub = Color(palette.textSecondary)
+    val r = (color shr 16) and 0xFF
+    val g = (color shr 8) and 0xFF
+    val b = color and 0xFF
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text = title, color = ink, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(Color(color))
+                    .border(1.dp, ink.copy(alpha = 0.3f), CircleShape),
+            )
+            Text(
+                text = "#%06X".format(color and 0xFFFFFF),
+                color = sub,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(start = 6.dp),
+            )
+        }
+        RgbChannel("R", r, Color(0xFFFF0000)) { v -> onColor(argb(v, g, b)) }
+        RgbChannel("G", g, Color(0xFF00C853)) { v -> onColor(argb(r, v, b)) }
+        RgbChannel("B", b, Color(0xFF2962FF)) { v -> onColor(argb(r, g, v)) }
+    }
+}
+
+@Composable
+private fun RgbChannel(label: String, value: Int, tint: Color, onValue: (Int) -> Unit) {
+    val palette = LocalCatClawPalette.current
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(text = label, color = Color(palette.textSecondary), fontSize = 11.sp, modifier = Modifier.width(18.dp))
+        Box(modifier = Modifier.weight(1f)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .align(Alignment.Center)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Brush.horizontalGradient(listOf(Color.Black, tint))),
+            )
+            Slider(
+                value = value.toFloat(),
+                onValueChange = { onValue(it.roundToInt().coerceIn(0, 255)) },
+                valueRange = 0f..255f,
+                modifier = Modifier.fillMaxWidth(),
+                colors = SliderDefaults.colors(
+                    thumbColor = Color(palette.primary),
+                    activeTrackColor = Color.Transparent,
+                    inactiveTrackColor = Color.Transparent,
+                ),
+            )
+        }
+        Text(
+            text = value.toString(),
+            color = Color(palette.textSecondary),
+            fontSize = 11.sp,
+            modifier = Modifier.width(30.dp),
+            textAlign = TextAlign.End,
+        )
+    }
+}
+
+private fun argb(r: Int, g: Int, b: Int): Int =
+    0xFF000000.toInt() or (r.coerceIn(0, 255) shl 16) or (g.coerceIn(0, 255) shl 8) or b.coerceIn(0, 255)
+
+/** 设置页里按当前字体/颜色/单双句实时预览，不创建悬浮窗。 */
+@Composable
+private fun DesktopLyricPreview(
+    textColor: Int,
+    highlightColor: Int,
+    doubleLine: Boolean,
+    fontSp: Float,
+) {
+    val sample = "夜色刚好落在你的肩上"
+    val cut = (sample.length * 0.55f).toInt().coerceIn(1, sample.length - 1)
+    val line = buildAnnotatedString {
+        withStyle(SpanStyle(color = Color(textColor), fontWeight = FontWeight.Bold)) {
+            append(sample.take(cut))
+        }
+        withStyle(SpanStyle(color = Color(highlightColor), fontWeight = FontWeight.Bold)) {
+            append(sample.drop(cut))
+        }
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = line,
+            fontSize = fontSp.coerceIn(14f, 26f).sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (doubleLine) {
+            Text(
+                text = "下一句歌词会显示在这里",
+                color = Color(textColor),
+                fontSize = fontSp.coerceIn(14f, 26f).sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            )
         }
     }
 }

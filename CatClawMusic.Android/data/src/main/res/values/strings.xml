@@ -5,6 +5,7 @@
     <!-- 通知栏两个自定义按钮的文案（对应 MAUI `ForegroundPlayerService` 那两个 CustomAction） -->
     <string name="notif_desktop_lyric_on">桌面歌词</string>
     <string name="notif_desktop_lyric_off">关闭桌面歌词</string>
+    <string name="notif_desktop_lyric_locked">桌面歌词已锁定，点击关闭</string>
     <string name="notif_favorite_add">收藏</string>
     <string name="notif_favorite_remove">取消收藏</string>
 </resources>

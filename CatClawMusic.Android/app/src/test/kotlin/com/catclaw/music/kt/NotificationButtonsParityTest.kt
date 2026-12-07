@@ -79,6 +79,7 @@ class NotificationButtonsParityTest {
             "图标要指向 app 自己的 drawable",
             playbackModule.contains("R.drawable.ic_notif_lyric_on") &&
                 playbackModule.contains("R.drawable.ic_notif_lyric_off") &&
+                playbackModule.contains("R.drawable.ic_notif_lyric_locked") &&
                 // 通知栏用自己的 24dp 心形，不借界面的大图标（重量要和 media3 细线按钮一致）
                 playbackModule.contains("R.drawable.ic_notif_favorite") &&
                 playbackModule.contains("R.drawable.ic_notif_favorite_border"),

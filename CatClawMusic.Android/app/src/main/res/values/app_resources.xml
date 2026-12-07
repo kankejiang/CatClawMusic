@@ -42,13 +42,16 @@
     <string name="DesktopLyricDesc">悬浮显示歌词、逐字高亮、拖动定位</string>
     <string name="DesktopLyricEnable">开启桌面歌词</string>
     <string name="DesktopLyricEnableDesc">在其他应用上方悬浮显示歌词</string>
+    <string name="DesktopLyricTextRgb">文字颜色 RGB 调色带</string>
+    <string name="DesktopLyricHighlightRgb">高亮颜色 RGB 调色带</string>
+    <string name="DesktopLyricPreviewHint">按当前字号、颜色和单双句实时预览；实际悬浮窗位置不受影响。</string>
     <string name="DesktopLyricDoubleLine">双句歌词</string>
     <string name="DesktopLyricDoubleLineDesc">关闭只显示当前一句；开启显示当前句和下一句，长句仍在句内换行</string>
     <string name="DesktopLyricFontSize">字号</string>
     <string name="DesktopLyricHighlightColor">高亮颜色</string>
     <string name="DesktopLyricLockPosition">锁定位置</string>
     <string name="DesktopLyricLockPositionDesc">锁定后不可拖动</string>
-    <string name="DesktopLyricPreview">预览</string>
+    <string name="DesktopLyricPreview">歌词预览</string>
     <string name="DesktopLyricSubtitle">在其他应用上方显示歌词，支持逐字填充和拖动定位。</string>
     <string name="DesktopLyricTextColor">文字颜色</string>
     <string name="DesktopLyricTips">使用提示</string>

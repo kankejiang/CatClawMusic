@@ -42,13 +42,16 @@
     <string name="DesktopLyricDesc">Floating lyrics, karaoke highlight, drag to reposition</string>
     <string name="DesktopLyricEnable">Enable Desktop Lyrics</string>
     <string name="DesktopLyricEnableDesc">Show floating lyrics over other apps</string>
+    <string name="DesktopLyricTextRgb">Text RGB color bands</string>
+    <string name="DesktopLyricHighlightRgb">Highlight RGB color bands</string>
+    <string name="DesktopLyricPreviewHint">Live preview with current size, colors and sentence mode; the actual overlay position is unchanged.</string>
     <string name="DesktopLyricDoubleLine">Two-sentence lyrics</string>
     <string name="DesktopLyricDoubleLineDesc">Off shows only the current sentence; on also previews the next sentence; long sentences still wrap</string>
     <string name="DesktopLyricFontSize">Font Size</string>
     <string name="DesktopLyricHighlightColor">Highlight Color</string>
     <string name="DesktopLyricLockPosition">Lock Position</string>
     <string name="DesktopLyricLockPositionDesc">Disable dragging when locked</string>
-    <string name="DesktopLyricPreview">Preview</string>
+    <string name="DesktopLyricPreview">Lyrics preview</string>
     <string name="DesktopLyricSubtitle">Display lyrics over other apps with karaoke-style fill and drag positioning.</string>
     <string name="DesktopLyricTextColor">Text Color</string>
     <string name="DesktopLyricTips">Tips</string>

@@ -37,7 +37,9 @@ class NotificationButtonVariantsTest {
         assertTrue("缺少空心图标资源 ic_notif_lyric_off.xml", File(repoRoot, "app/src/main/res/drawable/ic_notif_lyric_off.xml").isFile)
         assertTrue("DI 没注入 desktopLyricOn", playbackModule.contains("desktopLyricOn = R.drawable.ic_notif_lyric_on"))
         assertTrue("DI 没注入 desktopLyricOff", playbackModule.contains("desktopLyricOff = R.drawable.ic_notif_lyric_off"))
-        assertTrue("按钮没用状态选图标", service.contains("if (lyricsOn) icons.desktopLyricOn else icons.desktopLyricOff"))
+        assertTrue("缺少锁定图标资源 ic_notif_lyric_locked.xml", File(repoRoot, "app/src/main/res/drawable/ic_notif_lyric_locked.xml").isFile)
+        assertTrue("DI 没注入 desktopLyricLocked", playbackModule.contains("desktopLyricLocked = R.drawable.ic_notif_lyric_locked"))
+        assertTrue("按钮没用三态图标", service.contains("lyricsLocked -> icons.desktopLyricLocked"))
     }
 
     @Test
@@ -51,5 +53,12 @@ class NotificationButtonVariantsTest {
         assertTrue("没有监听收藏变化", service.contains("observeFavorites()"))
         val favoriteToggle = service.substringAfter("private fun toggleFavoriteFromNotification()")
         assertTrue("通知栏点收藏后没有重摆按钮", favoriteToggle.contains("refreshNotificationButtons()"))
+    }
+
+    @Test
+    fun `锁定后通知栏关闭再打开是解锁态`() {
+        val toggle = service.substringAfter("private fun toggleDesktopLyricFromNotification()")
+        assertTrue("打开桌面歌词前没有清锁定", toggle.contains("desktopLyric.setLocked(false)") && toggle.indexOf("desktopLyric.setLocked(false)") < toggle.indexOf("desktopLyric.setEnabled(true)"))
+        assertTrue("锁定状态没有驱动通知按钮", service.contains("desktopLyric.locked.collect"))
     }
 }

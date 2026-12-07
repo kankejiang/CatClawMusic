@@ -16,6 +16,8 @@ class NotificationIcons(
     val desktopLyricOn: Int,
     /** 桌面歌词**关**（空心面板） */
     val desktopLyricOff: Int,
+    /** 桌面歌词已开启但位置锁定 */
+    val desktopLyricLocked: Int,
     val favoriteOn: Int,
     val favoriteOff: Int,
 )

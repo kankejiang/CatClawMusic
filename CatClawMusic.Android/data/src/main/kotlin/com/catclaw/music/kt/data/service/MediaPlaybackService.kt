@@ -98,6 +98,7 @@ class MediaPlaybackService : MediaSessionService() {
         refreshNotificationButtons()
         serviceScope.launch {
             launch { desktopLyric.enabled.collect { refreshNotificationButtons() } }
+            launch { desktopLyric.locked.collect { refreshNotificationButtons() } }
             // 收藏一变化就重摆按钮：应用内点收藏、通知栏点收藏都会走到这里（Room 的 Flow 自己负责通知）
             launch {
                 runCatching { libraryDao.observeFavorites().collect { refreshNotificationButtons() } }
@@ -204,17 +205,27 @@ class MediaPlaybackService : MediaSessionService() {
                 song != null && runCatching { libraryDao.isFavorite(song.id) }.getOrDefault(false)
             }
             val lyricsOn = desktopLyric.enabled.value
+            val lyricsLocked = lyricsOn && desktopLyric.locked.value
             target.setCustomLayout(
                 listOf(
                     CommandButton.Builder()
                         .setDisplayName(
                             getString(
-                                if (lyricsOn) R.string.notif_desktop_lyric_off
-                                else R.string.notif_desktop_lyric_on,
+                                when {
+                                    lyricsLocked -> R.string.notif_desktop_lyric_locked
+                                    lyricsOn -> R.string.notif_desktop_lyric_off
+                                    else -> R.string.notif_desktop_lyric_on
+                                },
                             ),
                         )
-                        // 开/关两套图标：SystemUI 统一染色，只能靠形状区分
-                        .setIconResId(if (lyricsOn) icons.desktopLyricOn else icons.desktopLyricOff)
+                        // 关/开/锁定三套图标：SystemUI 统一染色，只能靠形状区分
+                        .setIconResId(
+                            when {
+                                lyricsLocked -> icons.desktopLyricLocked
+                                lyricsOn -> icons.desktopLyricOn
+                                else -> icons.desktopLyricOff
+                            },
+                        )
                         .setSessionCommand(SessionCommand(ACTION_LYRICS, Bundle.EMPTY))
                         .build(),
                     CommandButton.Builder()
@@ -244,7 +255,9 @@ class MediaPlaybackService : MediaSessionService() {
      */
     private fun toggleDesktopLyricFromNotification() {
         if (desktopLyric.enabled.value) {
+            // 锁定时第一下是关闭；同时清掉锁定，保证下次从通知栏打开一定是解锁态。
             desktopLyric.setEnabled(false)
+            if (desktopLyric.locked.value) desktopLyric.setLocked(false)
             return
         }
         if (!OverlayPermission.granted(this)) {
@@ -253,6 +266,8 @@ class MediaPlaybackService : MediaSessionService() {
             }
             return
         }
+        // 重新打开永远回到解锁态，避免用户上次锁定后新窗口不能拖动。
+        if (desktopLyric.locked.value) desktopLyric.setLocked(false)
         desktopLyric.setEnabled(true)
     }
 

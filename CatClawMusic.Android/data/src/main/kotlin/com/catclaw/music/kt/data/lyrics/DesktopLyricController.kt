@@ -298,22 +298,27 @@ class DesktopLyricController @Inject constructor(
                 ),
             )
             lyricBlock.translationY = scrollDistance.toFloat()
+            lyricBlock.setLayerType(View.LAYER_TYPE_HARDWARE, null)
             startScroll(snapshot, scrollDistance)
         } else {
             lyricBlock.translationY = 0f
         }
     }
 
-    /** 把当前歌词块画成位图，做旧行的离场副本；只保留一帧，不参与后续填充。 */
+    /**
+     * 只截当前句，不截下一句。
+     * 旧块如果连下一句一起截，滚动时旧“下一句”和新“当前句”是同一句，会重叠成拖影。
+     */
     private fun snapshotLyricBlock(): ImageView? {
-        val w = lyricBlock.width
-        val h = lyricBlock.height
+        val w = currentFrame.width
+        val h = currentFrame.height
         if (w <= 0 || h <= 0) return null
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        lyricBlock.draw(Canvas(bitmap))
+        currentFrame.draw(Canvas(bitmap))
         return ImageView(context).apply {
             setImageBitmap(bitmap)
             scaleType = ImageView.ScaleType.FIT_XY
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
         }
     }
 
@@ -342,6 +347,7 @@ class DesktopLyricController @Inject constructor(
         scrollSnapshot = null
         lyricBlock.translationY = 0f
         lyricBlock.alpha = 1f
+        lyricBlock.setLayerType(View.LAYER_TYPE_NONE, null)
     }
 
     private fun clearScroll() {
@@ -351,6 +357,7 @@ class DesktopLyricController @Inject constructor(
         scrollSnapshot = null
         lyricBlock.translationY = 0f
         lyricBlock.alpha = 1f
+        lyricBlock.setLayerType(View.LAYER_TYPE_NONE, null)
     }
 
     private fun updateNextVisibility() {

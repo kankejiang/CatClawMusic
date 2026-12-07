@@ -173,6 +173,7 @@ object PlaybackModule {
         // 开/关各一张：SystemUI 会给图标统一染色，形态差异只能靠**形状**表达（实心 vs 空心）
         desktopLyricOn = R.drawable.ic_notif_lyric_on,
         desktopLyricOff = R.drawable.ic_notif_lyric_off,
+        desktopLyricLocked = R.drawable.ic_notif_lyric_locked,
         // 通知栏用自己那套 24dp 心形，不借界面的大图标：要和 media3 的细线按钮同一种重量
         favoriteOn = R.drawable.ic_notif_favorite,
         favoriteOff = R.drawable.ic_notif_favorite_border,
