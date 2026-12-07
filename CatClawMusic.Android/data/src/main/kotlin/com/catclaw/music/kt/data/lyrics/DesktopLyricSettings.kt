@@ -30,9 +30,6 @@ class DesktopLyricSettings @Inject constructor(
     private val _highlightColor = MutableStateFlow(prefs.getInt(KEY_HL, DEFAULT_HL))
     val highlightColor: StateFlow<Int> = _highlightColor.asStateFlow()
 
-    private val _bgOpacity = MutableStateFlow(prefs.getFloat(KEY_BG, DEFAULT_BG))
-    val bgOpacity: StateFlow<Float> = _bgOpacity.asStateFlow()
-
     /** 纵向位置：自屏幕顶部起算的高度比例，与 C# `DesktopPosY` 同义 */
     private val _posYRatio = MutableStateFlow(readClamped(KEY_Y, DEFAULT_Y, 0.1f, 0.95f))
     val posYRatio: StateFlow<Float> = _posYRatio.asStateFlow()
@@ -76,8 +73,6 @@ class DesktopLyricSettings @Inject constructor(
         onStyleChanged?.invoke()
     }
 
-    fun setBgOpacity(value: Float) = write(KEY_BG, _bgOpacity, value.coerceIn(0f, 1f))
-
     /** 存比例而不是存像素，换屏幕/转屏后位置仍然一致（与 C# 同做法） */
     fun savePosYRatio(ratio: Float, screenHeightPx: Int) {
         val v = ratio.coerceIn(MIN_Y, MAX_Y)
@@ -112,7 +107,6 @@ class DesktopLyricSettings @Inject constructor(
         const val MAX_FONT = 32f
         const val DEFAULT_TEXT = 0xB3FFFFFF.toInt()
         const val DEFAULT_HL = 0xFFFFE082.toInt()
-        const val DEFAULT_BG = 0.3f
         /**
          * 设置页给的两排色板（正文 / 高亮共用）。后六个是 C# `DesktopLyricPage.xaml`
          * 那六个色块的 ARGB，第一个纯白是本端补的——正文默认就是接近白的颜色，
@@ -123,13 +117,12 @@ class DesktopLyricSettings @Inject constructor(
             0xFFEC407A.toInt(), 0xFFEF5350.toInt(), 0xFF26C6DA.toInt(), 0xFFFFCA28.toInt(),
         )
         const val DEFAULT_Y = 0.75f
-        const val MIN_Y = 0.1f
+        const val MIN_Y = 0f
         const val MAX_Y = 0.95f
 
         private const val KEY_FONT = "font_size_sp"
         private const val KEY_TEXT = "text_color"
         private const val KEY_HL = "highlight_color"
-        private const val KEY_BG = "bg_opacity"
         private const val KEY_Y = "pos_y_ratio"
         private const val KEY_LOCKED = "locked"
         private const val KEY_ENABLED = "enabled"

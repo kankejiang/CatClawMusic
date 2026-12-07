@@ -88,7 +88,6 @@ internal fun DesktopLyricSettingsScreen(onBack: () -> Unit, viewModel: SettingsV
     val desktopAttached by viewModel.desktopLyricAttached.collectAsStateWithLifecycle()
     val locked by viewModel.desktopLyricLocked.collectAsStateWithLifecycle()
     val fontSp by viewModel.desktopLyricFontSize.collectAsStateWithLifecycle()
-    val bgOpacity by viewModel.desktopLyricBgOpacity.collectAsStateWithLifecycle()
     val textColor by viewModel.desktopLyricTextColor.collectAsStateWithLifecycle()
     val highlightColor by viewModel.desktopLyricHighlightColor.collectAsStateWithLifecycle()
 
@@ -145,14 +144,6 @@ internal fun DesktopLyricSettingsScreen(onBack: () -> Unit, viewModel: SettingsV
                     steps = (DesktopLyricSettings.MAX_FONT - DesktopLyricSettings.MIN_FONT).toInt() - 1,
                     label = fontSp.toInt().toString(),
                     onValue = { viewModel.setDesktopLyricFontSize(it) },
-                )
-                SliderRow(
-                    title = stringResource(R.string.DesktopLyricBgOpacity),
-                    value = bgOpacity,
-                    valueRange = 0f..1f,
-                    steps = 19,
-                    label = "${(bgOpacity * 100).toInt()}%",
-                    onValue = { viewModel.setDesktopLyricBgOpacity(it) },
                 )
                 // 这两个颜色悬浮窗一直在读（DesktopLyricController 的 textBase / textFill），
                 // 之前设置页没有入口，等于"引擎可配、用户不可配"

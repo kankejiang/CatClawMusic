@@ -5,7 +5,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.provider.Settings
 import android.text.TextUtils
@@ -27,11 +26,13 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 
 /** 是否授予「显示在其他应用上层」 */
@@ -121,11 +122,17 @@ class DesktopLyricController @Inject constructor(
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.RGBA_8888,
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = (screenHeight * settings.posYRatio.value).roundToInt()
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            y = (screenHeight * settings.posYRatio.value)
+                .roundToInt()
+                .coerceIn(topLimit(), bottomLimit())
         }
 
         container.removeAllViews()
@@ -142,7 +149,6 @@ class DesktopLyricController @Inject constructor(
         )
         lockButton.setOnClickListener { settings.setLocked(!settings.locked.value) }
         applyTextStyle()
-        applyBackground()
         container.setOnTouchListener(dragListener)
         applyLock(settings.locked.value)
 
@@ -183,7 +189,6 @@ class DesktopLyricController @Inject constructor(
     fun refreshStyle() {
         if (!attached) return
         applyTextStyle()
-        applyBackground()
     }
 
     /** 用当前行 + 填充进度刷新；空行时保留上一行不闪空 */
@@ -221,8 +226,7 @@ class DesktopLyricController @Inject constructor(
             }
             MotionEvent.ACTION_MOVE -> {
                 val next = (dragStartParamsY + (event.rawY - dragStartY)).roundToInt()
-                val max = context.resources.displayMetrics.heightPixels
-                moveVertical(next.coerceIn(0, max))
+                moveVertical(next.coerceIn(topLimit(), bottomLimit()))
                 true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -263,16 +267,19 @@ class DesktopLyricController @Inject constructor(
         lockButton.setTextColor(settings.textColor.value)
     }
 
-    private fun applyBackground() {
-        val opacity = settings.bgOpacity.value
-        if (opacity <= 0.01f) {
-            container.setBackgroundColor(Color.TRANSPARENT)
-            return
-        }
-        container.background = GradientDrawable().apply {
-            setColor(Color.argb((opacity * 255).roundToInt(), 0, 0, 0))
-            cornerRadius = dp(16).toFloat()
-        }
+    private fun systemDimen(name: String, fallbackDp: Int): Int {
+        val id = context.resources.getIdentifier(name, "dimen", "android")
+        return if (id > 0) context.resources.getDimensionPixelSize(id) else dp(fallbackDp)
+    }
+
+    /** 窗口顶边最小 Y：状态栏正下方，允许把歌词拖到状态栏下面而不是卡在 10% 屏高处。 */
+    private fun topLimit(): Int = systemDimen("status_bar_height", 24) + dp(2)
+
+    /** 窗口底边最大 Y：不让歌词整行拖出屏幕。 */
+    private fun bottomLimit(): Int {
+        val screenHeight = context.resources.displayMetrics.heightPixels
+        val navHeight = systemDimen("navigation_bar_height", 48)
+        return (screenHeight - navHeight - container.height).coerceAtLeast(topLimit())
     }
 
     private fun dp(value: Int): Int = (value * density).roundToInt()
@@ -288,6 +295,7 @@ class DesktopLyricController @Inject constructor(
  * 由前台服务启动，因此 App 退到后台 / 锁屏继续播放时桌面歌词仍然更新。
  */
 @Singleton
+@OptIn(ExperimentalCoroutinesApi::class)
 class DesktopLyricHost @Inject constructor(
     private val controller: DesktopLyricController,
     private val settings: DesktopLyricSettings,
@@ -329,11 +337,13 @@ class DesktopLyricHost @Inject constructor(
                 }
             }
             launch {
-                player.positionMsFlow(200).collect { position ->
-                    if (controller.visible.value) {
-                        controller.updateFor(loadedLyrics, position)
+                controller.visible
+                    .flatMapLatest { visible -> player.positionMsFlow(if (visible) 16L else 250L) }
+                    .collect { position ->
+                        if (controller.visible.value) {
+                            controller.updateFor(loadedLyrics, position)
+                        }
                     }
-                }
             }
         }
     }

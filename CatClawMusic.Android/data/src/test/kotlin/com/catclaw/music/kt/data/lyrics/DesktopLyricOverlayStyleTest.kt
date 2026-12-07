@@ -35,7 +35,7 @@ class DesktopLyricOverlayStyleTest {
             assertTrue("安卓悬浮窗缺了 $needed", androidSrc.contains(needed))
         }
         assertTrue("锁定按钮（🔒）没实现", androidSrc.contains("LOCK_GLYPH"))
-        assertTrue("背景圆角不是 MAUI 的 16dp", androidSrc.contains("cornerRadius = dp(16)"))
+        assertTrue("桌面歌词背景必须已删除", !androidSrc.contains("cornerRadius = dp(16)"))
         // 锁定后窗口不吃触摸，按钮必须藏起来，否则留下一个点不动的假控件
         assertTrue("锁定后没隐藏锁定按钮", Regex("""if \(locked\) View\.GONE""").containsMatchIn(androidSrc))
     }

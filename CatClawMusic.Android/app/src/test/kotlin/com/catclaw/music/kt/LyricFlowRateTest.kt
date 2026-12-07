@@ -55,6 +55,14 @@ class LyricFlowRateTest {
     }
 
     @Test
+    fun `桌面歌词可见时也按 16ms 更新`() {
+        val desktop = source("data/src/main/kotlin/com/catclaw/music/kt/data/lyrics/DesktopLyricController.kt")
+        assertTrue("桌面歌词仍停在 200ms 轮询", desktop.contains("positionMsFlow(if (visible) 16L else 250L)"))
+        assertTrue("桌面歌词背景必须删掉", !desktop.contains("setBgOpacity") && !desktop.contains("applyBackground()"))
+        assertTrue("顶部位置要允许停到状态栏下方", desktop.contains("fun topLimit()") && desktop.contains("FLAG_LAYOUT_IN_SCREEN"))
+    }
+
+    @Test
     fun `可见时两条流都提到 16ms`() {
         val lv = source("app/src/main/kotlin/com/catclaw/music/kt/ui/lyrics/LyricsViewModel.kt")
         val pv = source("app/src/main/kotlin/com/catclaw/music/kt/ui/playback/PlayingViewModel.kt")
