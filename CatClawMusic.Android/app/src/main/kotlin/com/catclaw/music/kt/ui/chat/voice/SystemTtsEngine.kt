@@ -1,6 +1,9 @@
 package com.catclaw.music.kt.ui.chat.voice
 
 import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -14,11 +17,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Android 系统 TTS：不在 APK 里带模型，也不需要额外下载，直接使用设备已安装的语音引擎。
+ * Android 系统 TTS：不在 APK 里带模型，直接使用设备已安装的语音引擎。
  *
- * 与 Edge 的区别：
- *  - 完全离线、不花流量，但音色取决于用户装了什么引擎（讯飞语记、VoxEngine、小米语音等）；
- *  - 部分 ROM 没有 TTS 引擎或没有中文数据，这时会在通话里返回明确的失败原因。
+ * 兼容性处理（真机上「系统语音合成不可用」的常见来源）：
+ *  - 默认引擎没初始化成功：依次尝试系统里其他引擎，而不是一次失败就判死；
+ *  - 首次冷启动慢：默认引擎给 10s，其他引擎各给 5s；
+ *  - 只有英文数据：明确提示安装中文语音包，而不是笼统说没有引擎；
+ *  - Android 11+ 包可见性：Manifest 声明 TTS_SERVICE 查询，getEngines 才拿得到列表。
+ *
+ * 创建 TextToSpeech 统一投到主线程，初始化等待仍在 IO 线程，不阻塞 UI。
  */
 @Singleton
 class SystemTtsEngine @Inject constructor(
@@ -36,11 +43,16 @@ class SystemTtsEngine @Inject constructor(
     @Volatile
     private var currentLatch: CountDownLatch? = null
 
+    @Volatile
+    private var lastError: String? = null
+
     override suspend fun speak(text: String): Result<Unit> = withContext(Dispatchers.IO) {
         if (text.isBlank()) return@withContext Result.success(Unit)
         stopped = false
         val engine = ensureEngine()
-            ?: return@withContext Result.failure(IllegalStateException("系统语音合成不可用，请安装 TTS 引擎"))
+            ?: return@withContext Result.failure(
+                IllegalStateException(lastError ?: "系统语音合成不可用，请检查系统 TTS 设置"),
+            )
 
         val latch = CountDownLatch(1)
         currentLatch = latch
@@ -87,25 +99,91 @@ class SystemTtsEngine @Inject constructor(
         tts?.let { return it }
         synchronized(lock) {
             tts?.let { return it }
-            val ready = CountDownLatch(1)
-            var status = TextToSpeech.ERROR
-            val engine = TextToSpeech(context) { s ->
-                status = s
-                ready.countDown()
+            lastError = null
+            @Suppress("DEPRECATION")
+            val engines = runCatching {
+                context.packageManager.queryIntentServices(
+                    Intent("android.intent.action.TTS_SERVICE"),
+                    0,
+                ).mapNotNull { it.serviceInfo?.packageName }
+            }.getOrNull().orEmpty().distinct()
+            // null = 系统默认引擎；再逐个尝试列表里的其他引擎，避免默认引擎损坏时直接失败。
+            val candidates = buildList<String?> {
+                add(null)
+                addAll(engines)
+            }.distinct()
+
+            var sawMissingChinese = false
+            for (candidate in candidates) {
+                val engine = initEngine(candidate) ?: continue
+                val language = setChineseLanguage(engine)
+                if (language == null) {
+                    sawMissingChinese = true
+                    runCatching { engine.shutdown() }
+                    continue
+                }
+                tts = engine
+                return engine
             }
-            val initialized = ready.await(8, TimeUnit.SECONDS)
-            if (!initialized || status != TextToSpeech.SUCCESS) {
-                runCatching { engine.shutdown() }
-                return null
+
+            lastError = when {
+                engines.isEmpty() && candidates.size == 1 ->
+                    "系统没有安装 TTS 引擎；请安装/启用系统语音引擎，或在 AI 设置里切回 Edge 在线语音"
+                sawMissingChinese ->
+                    "系统语音引擎缺少中文语音数据；请安装中文语音包，或在 AI 设置里切回 Edge 在线语音"
+                else ->
+                    "系统语音引擎初始化失败；请检查系统 TTS 默认引擎，或在 AI 设置里切回 Edge 在线语音"
             }
-            val lang = engine.setLanguage(Locale.SIMPLIFIED_CHINESE)
-            if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
-                runCatching { engine.shutdown() }
-                return null
-            }
-            tts = engine
-            return engine
+            return null
         }
+    }
+
+    private fun initEngine(engineName: String?): TextToSpeech? {
+        val ready = CountDownLatch(1)
+        val created = CountDownLatch(1)
+        var status = TextToSpeech.ERROR
+        var engine: TextToSpeech? = null
+
+        // 部分 ROM 的引擎要求 TextToSpeech 在主线程创建；初始化等待仍在调用线程。
+        Handler(Looper.getMainLooper()).post {
+            engine = runCatching {
+                if (engineName == null) {
+                    TextToSpeech(context) { s ->
+                        status = s
+                        ready.countDown()
+                    }
+                } else {
+                    TextToSpeech(context, { s ->
+                        status = s
+                        ready.countDown()
+                    }, engineName)
+                }
+            }.getOrNull()
+            created.countDown()
+        }
+
+        if (!created.await(5, TimeUnit.SECONDS)) return null
+        val instance = engine ?: return null
+        val timeout = if (engineName == null) 10L else 5L
+        val initialized = ready.await(timeout, TimeUnit.SECONDS)
+        if (!initialized || status != TextToSpeech.SUCCESS) {
+            runCatching { instance.shutdown() }
+            return null
+        }
+        return instance
+    }
+
+    /** 返回 null 表示引擎没有可用的中文；兼容返回 LANG_AVAILABLE / LANG_COUNTRY_* 的引擎。 */
+    private fun setChineseLanguage(engine: TextToSpeech): Int? {
+        val locales = listOf(Locale.SIMPLIFIED_CHINESE, Locale.CHINA, Locale.CHINESE)
+        for (locale in locales) {
+            val result = runCatching { engine.setLanguage(locale) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+            if (result >= TextToSpeech.LANG_AVAILABLE) {
+                runCatching { engine.setSpeechRate(1.0f) }
+                return result
+            }
+        }
+        return null
     }
 
     override fun stop() {
@@ -119,6 +197,7 @@ class SystemTtsEngine @Inject constructor(
         synchronized(lock) {
             runCatching { tts?.shutdown() }
             tts = null
+            lastError = null
         }
     }
 }

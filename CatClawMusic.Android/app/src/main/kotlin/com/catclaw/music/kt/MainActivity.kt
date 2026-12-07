@@ -1,6 +1,7 @@
 package com.catclaw.music.kt
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.LocaleList
@@ -8,6 +9,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.catclaw.music.kt.ui.CatClawRoot
+import com.catclaw.music.kt.ui.FloatingAssistantLauncher
+import com.catclaw.music.kt.ui.FloatingBallOverlay
+import com.catclaw.music.kt.ui.FloatingBallOverlayService
+import com.catclaw.music.kt.ui.FloatingBallPreferences
 import com.catclaw.music.kt.ui.settings.AppLocale
 import com.catclaw.music.kt.ui.theme.CatClawTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -43,5 +48,43 @@ class MainActivity : ComponentActivity() {
                 CatClawRoot()
             }
         }
+
+        FloatingBallPreferences.attach(this)
+        FloatingBallOverlay.attach(this)
+        FloatingBallOverlayService.sync(this)
+        consumeChatIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeChatIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        FloatingBallOverlay.attach(this)
+        FloatingBallOverlay.onAppForeground()
+        FloatingBallOverlayService.sync(this)
+    }
+
+    override fun onPause() {
+        FloatingBallOverlay.onAppBackground()
+        super.onPause()
+    }
+
+    private fun consumeChatIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_CHAT, false) == true) {
+            val startVoice = intent.getBooleanExtra(EXTRA_START_VOICE, false)
+            intent.removeExtra(EXTRA_OPEN_CHAT)
+            intent.removeExtra(EXTRA_START_VOICE)
+            FloatingAssistantLauncher.requestChatFromOverlay()
+            if (startVoice) FloatingAssistantLauncher.requestExternalVoice()
+        }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_CHAT = "com.catclaw.music.kt.OPEN_CHAT"
+        const val EXTRA_START_VOICE = "com.catclaw.music.kt.START_VOICE"
     }
 }

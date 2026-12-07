@@ -31,6 +31,11 @@ data class LlmConfig(
     val responseFormat: String = "text",
     /** 含推理 token 的最大输出；0 表示用模型默认上限 */
     val maxCompletionTokens: Int = 0,
+    /**
+     * 模型上下文窗口（输入 + 输出）。0 表示用 [AgentContextBudget.DEFAULT_WINDOW]。
+     * 只影响请求前裁剪/压缩，不会改变实际发送的模型参数。
+     */
+    val contextWindowTokens: Int = 0,
     /** C# 侧已不再发送显式 prompt_cache_key（只有 DeepSeek 认，其他家会 400），此字段仅作配置展示 */
     val contextCaching: Boolean = true,
 ) {

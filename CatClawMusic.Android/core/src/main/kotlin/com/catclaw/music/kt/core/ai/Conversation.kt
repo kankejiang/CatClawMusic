@@ -136,18 +136,42 @@ object Conversation {
     }
 
     /**
-     * 发给 API 前的请求级裁剪：在 [estimateTokens] 超预算时，从头删第一个非 system 段，
-     * 直到不超或不足 [MIN_MESSAGES] 条。返回的是**副本**，不动真实历史。
+     * 发给 API 前的请求级裁剪：**固定保留 system 与最新 user 段**，再从后往前补旧段，
+     * 直到接近预算。返回的是副本，不动真实历史。
+     *
+     * 旧实现从最前面删第一个非 system 段，长工具轮次里会把“用户到底要什么”删掉，
+     * 只留下 tool 结果给模型；这里改成以最新 user 为锚点，最坏情况也只是少带旧历史，
+     * 不会丢当前请求。
      */
-    fun buildRequestMessages(history: List<ChatMessage>): List<ChatMessage> {
-        val messages = history.toMutableList()
-        var bounds = segmentBounds(messages)
-        while (messages.size > MIN_MESSAGES && estimateTokens(messages) > TOKEN_BUDGET) {
-            val victim = bounds.firstOrNull { messages[it.first].role != "system" } ?: break
-            for (i in victim.last downTo victim.first) messages.removeAt(i)
-            bounds = segmentBounds(messages)
+    fun buildRequestMessages(
+        history: List<ChatMessage>,
+        budgetTokens: Int = TOKEN_BUDGET,
+    ): List<ChatMessage> {
+        val systems = history.filter { it.role == "system" }
+        val nonSystem = history.filter { it.role != "system" }
+        if (nonSystem.isEmpty()) return systems
+
+        val bounds = segmentBounds(nonSystem)
+        val currentUser = bounds.indexOfLast { nonSystem[it.first].role == "user" }
+        val keepFrom = if (currentUser >= 0) currentUser else bounds.lastIndex
+
+        // 先放最新的段（含当前 user 及之后的 assistant/tool），再向前补旧段。
+        val selected = ArrayDeque<ChatMessage>()
+        for (i in keepFrom until bounds.size) {
+            for (j in bounds[i]) selected.addLast(nonSystem[j])
         }
-        sanitizeToolMessagePairs(messages)
-        return messages
+        var start = keepFrom
+        while (start > 0) {
+            val previous = bounds[start - 1]
+            val candidate = systems + selected + nonSystem.subList(previous.first, previous.last + 1)
+            if (estimateTokens(candidate) > budgetTokens) break
+            for (j in previous.last downTo previous.first) selected.addFirst(nonSystem[j])
+            start--
+        }
+
+        val result = (systems + selected).toMutableList()
+        sanitizeToolMessagePairs(result)
+        return result
     }
+
 }

@@ -3,37 +3,35 @@ package com.catclaw.music.kt.ui.chat
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.catclaw.music.kt.core.ai.AgentConfirmation
 import com.catclaw.music.kt.core.ai.AgentPermission
+import com.catclaw.music.kt.core.ai.AgentConfirmation
 import com.catclaw.music.kt.core.ai.AgentRunPolicy
 import com.catclaw.music.kt.core.ai.AgentService
 import com.catclaw.music.kt.core.ai.ChatAttachment
-import com.catclaw.music.kt.core.ai.ChatAttachmentKind
 import com.catclaw.music.kt.core.ai.ChatMessage
 import com.catclaw.music.kt.core.ai.ChatSession
-import com.catclaw.music.kt.core.ai.OpenAiCompatibleClient
 import com.catclaw.music.kt.core.ai.StoredMessage
 import com.catclaw.music.kt.core.ai.ToolApprovalRequest
 import com.catclaw.music.kt.core.model.Song
 import com.catclaw.music.kt.core.playback.PlayerController
+import com.catclaw.music.kt.data.ai.AgentPlanStore
+import com.catclaw.music.kt.core.ai.AgentVoiceOptions
 import com.catclaw.music.kt.data.ai.ChatMemoryStore
+import com.catclaw.music.kt.ui.chat.voice.TtsSettingsStore
 import com.catclaw.music.kt.data.ai.LlmConfigStore
 import com.catclaw.music.kt.data.db.ChatDao
 import com.catclaw.music.kt.data.db.entity.ChatMessageEntity
 import com.catclaw.music.kt.data.service.PlaybackSessionStarter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Yuki 聊天页的宿主，对应 MAUI `SearchViewModel` 的聊天域分部。
@@ -43,13 +41,14 @@ import kotlinx.coroutines.withContext
 class ChatViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val agent: AgentService,
-    private val llmClient: OpenAiCompatibleClient,
     private val chatDao: ChatDao,
     private val configStore: LlmConfigStore,
     private val player: PlayerController,
     private val session: PlaybackSessionStarter,
     private val words: com.catclaw.music.kt.core.ai.YukiWordLibrary,
     private val memory: ChatMemoryStore,
+    private val planStore: AgentPlanStore,
+    private val ttsStore: TtsSettingsStore,
 ) : ViewModel() {
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -58,6 +57,17 @@ class ChatViewModel @Inject constructor(
         agentSend = { text, onPartial -> agent.sendMessage(text, onPartial) },
         agentSendAttachments = { text, attachments, onPartial ->
             agent.sendMessage(text, attachments, onPartial)
+        },
+        agentSendVoice = { text, onPartial ->
+            agent.sendMessage(
+                text,
+                emptyList(),
+                onPartial = onPartial,
+                voice = AgentVoiceOptions(
+                    extraPrompt = ttsStore.voicePrompt.value,
+                    thinkingEnabled = ttsStore.voiceThinking.value,
+                ),
+            )
         },
         localCommand = { text ->
             // 顺序照 MAUI：基础播放指令 → 人格词库回复 → 都没有才落到"未配置"提示
@@ -90,6 +100,7 @@ class ChatViewModel @Inject constructor(
     val messages = chat.messages
     val thinking = chat.thinking
     val completedTurns = chat.completedTurns
+    val agentPlan = planStore.plan
 
     /** 顶栏标题：当前生效的模型配置名（MAUI 的 `AgentName` 同源） */
     val title = configStore.currentName
@@ -100,9 +111,6 @@ class ChatViewModel @Inject constructor(
     private val _approval = MutableStateFlow<ToolApprovalRequest?>(null)
     val approval: StateFlow<ToolApprovalRequest?> = _approval.asStateFlow()
     private var approvalResult: CompletableDeferred<Boolean>? = null
-
-    private val _generatingImage = MutableStateFlow(false)
-    val generatingImage: StateFlow<Boolean> = _generatingImage.asStateFlow()
 
     private var sendJob: Job? = null
 
@@ -141,10 +149,17 @@ class ChatViewModel @Inject constructor(
     }
 
     /** 语音通话用：等这一轮完整结束后返回最新回复文本。 */
-    suspend fun sendAndAwait(text: String): String {
-        val before = chat.completedTurns.value
-        send(text)
-        chat.completedTurns.first { it > before }
+    suspend fun sendAndAwait(text: String): String = sendAndStream(text) {}
+
+    /**
+     * 语音通话的流式入口：正文增量实时回调，聊天气泡/持久化仍走 [ChatSession]。
+     * 调用方负责在结束前把剩余文本 flush 给 TTS。
+     */
+    suspend fun sendAndStream(text: String, onDelta: (String) -> Unit): String {
+        if (sendJob?.isActive == true) return ""
+        chat.send(text, emptyList(), onDelta, voiceMode = true)
+        // ChatSession 的消息列表是最新在前（append 用 listOf(bubble) + it），
+        // 所以最新回复是 firstOrNull，不是 lastOrNull；后者会永远拿到最早的历史问候。
         return chat.messages.value.firstOrNull { it.role == "assistant" }?.content.orEmpty()
     }
 
@@ -167,41 +182,19 @@ class ChatViewModel @Inject constructor(
 
     fun setPlanMode(enabled: Boolean) = updatePolicy(_policy.value.copy(planMode = enabled))
 
-    fun setConfirmation(confirmation: AgentConfirmation) =
-        updatePolicy(_policy.value.copy(confirmation = confirmation))
+    fun approvePlan() {
+        planStore.approve() ?: return
+        updatePolicy(_policy.value.copy(planMode = false))
+        viewModelScope.launch { chat.send("计划已批准，请按上面的步骤开始执行。") }
+    }
+
+    fun revisePlan() {
+        planStore.clearReview()
+        updatePolicy(_policy.value.copy(planMode = true))
+    }
 
     fun resolveApproval(approved: Boolean) {
         approvalResult?.complete(approved)
-    }
-
-    /** 图片生成走独立的 `/images/generations`，结果作为一条带图片附件的回复进入当前会话。 */
-    fun generateImage(prompt: String) {
-        if (_generatingImage.value || prompt.isBlank()) return
-        _generatingImage.value = true
-        viewModelScope.launch {
-            val userText = "生成图片：$prompt"
-            val result = runCatching {
-                withContext(Dispatchers.IO) { llmClient.generateImage(prompt) }
-            }
-            if (result.isSuccess) {
-                val dataUrl = result.getOrThrow()
-                val image = ChatAttachment(
-                    id = UUID.randomUUID().toString(),
-                    kind = ChatAttachmentKind.IMAGE,
-                    name = "generated.png",
-                    mimeType = "image/png",
-                    sizeBytes = dataUrl.substringAfter(',', "").length.toLong() * 3 / 4,
-                    dataUrl = dataUrl,
-                )
-                chat.appendExchange(userText, "图片已生成喵。", listOf(image))
-                agent.recordExchange(userText, "已按要求生成一张图片。")
-            } else {
-                val reason = result.exceptionOrNull()?.message.orEmpty().ifBlank { "未知错误" }
-                chat.appendExchange(userText, "图片生成失败：$reason")
-                agent.recordExchange(userText, "图片生成失败：$reason")
-            }
-            _generatingImage.value = false
-        }
     }
 
     private fun updatePolicy(policy: AgentRunPolicy) {

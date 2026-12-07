@@ -61,6 +61,7 @@ class SettingsReset @Inject constructor(
         "chat_plus_policy",
         // 语音通话的合成方式：Edge 在线 / Android 系统 TTS
         "voice_tts",
+        "agent_plan",
     )
     }
 }

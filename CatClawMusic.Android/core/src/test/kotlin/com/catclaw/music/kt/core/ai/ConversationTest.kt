@@ -145,6 +145,43 @@ class ConversationTest {
         assertEquals(6, msgs.size)
     }
 
+
+    /** 长历史里最老的段先被裁，但最新 user 必须永远在请求里。 */
+    @Test
+    fun requestKeepsLatestUserEvenWhenOlderSegmentsExceedBudget() {
+        val huge = "x".repeat(60_000)
+        val msgs = mutableListOf(sys("s"))
+        repeat(8) { i ->
+            msgs.add(user("old$i $huge"))
+            msgs.add(bot("answer$i"))
+        }
+        msgs.add(user("current question"))
+        val request = Conversation.buildRequestMessages(msgs, budgetTokens = 2_000)
+
+        assertEquals("current question", request.last { it.role == "user" }.content)
+        assertEquals(1, request.count { it.role == "system" })
+        assertTrue(Conversation.estimateTokens(request) <= 2_000 || request.size <= Conversation.MIN_MESSAGES)
+    }
+
+    @Test
+    fun requestKeepsCurrentToolPairWhenTrimming() {
+        val huge = "y".repeat(30_000)
+        val msgs = mutableListOf(
+            sys("s"),
+            user("old"),
+            bot("old answer"),
+            user("current"),
+            botCalls("c9"),
+            tool("c9", huge),
+        )
+        val request = Conversation.buildRequestMessages(msgs, budgetTokens = 1_500)
+        val roles = request.map { it.role }
+        assertTrue(roles.contains("user"))
+        assertEquals("current", request.last { it.role == "user" }.content)
+        Conversation.sanitizeToolMessagePairs(request.toMutableList())
+        assertEquals(roles, request.map { it.role })
+    }
+
     @Test
     fun requestLevelTrimLeavesNoDanglingToolPair() {
         val msgs = mutableListOf(

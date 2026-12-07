@@ -117,6 +117,7 @@ class LlmConfigStore @Inject constructor(
                 put("presencePenalty", JsonPrimitive(c.presencePenalty))
                 put("responseFormat", JsonPrimitive(c.responseFormat))
                 put("maxCompletionTokens", JsonPrimitive(c.maxCompletionTokens))
+                put("contextWindowTokens", JsonPrimitive(c.contextWindowTokens))
                 put("contextCaching", JsonPrimitive(c.contextCaching))
             },
         )
@@ -143,6 +144,7 @@ class LlmConfigStore @Inject constructor(
                 presencePenalty = d("presencePenalty", 0.0),
                 responseFormat = s("responseFormat", "text"),
                 maxCompletionTokens = i("maxCompletionTokens", 0),
+                contextWindowTokens = i("contextWindowTokens", 0),
                 contextCaching = b("contextCaching", true),
             )
         }

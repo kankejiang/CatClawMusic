@@ -229,4 +229,30 @@ class ChatSessionTest {
         empty.session.send("在吗")
         assertEquals("处理完成喵。", empty.session.messages.value[0].content)
     }
+    @Test
+    fun voiceModeUsesVoiceSenderAndStreamsDeltasToTheCaller() = runTest {
+        val deltas = mutableListOf<String>()
+        var normalSenderCalled = false
+        var voiceSenderCalled = false
+        val session = ChatSession(
+            agentSend = { _, _ ->
+                normalSenderCalled = true
+                ChatMessage(role = "assistant", content = "normal")
+            },
+            agentSendVoice = { _, onPartial ->
+                voiceSenderCalled = true
+                onPartial(ChatMessage(role = "assistant", content = "第一句。"))
+                ChatMessage(role = "assistant", content = "第一句。第二句。")
+            },
+            persist = { _, _ -> },
+        )
+
+        session.send("你好", emptyList(), onAssistantDelta = { deltas += it }, voiceMode = true)
+
+        assertTrue(voiceSenderCalled)
+        assertFalse(normalSenderCalled)
+        assertEquals(listOf("第一句。"), deltas)
+        assertEquals("第一句。第二句。", session.messages.value.first { it.role == "assistant" }.content)
+    }
+
 }

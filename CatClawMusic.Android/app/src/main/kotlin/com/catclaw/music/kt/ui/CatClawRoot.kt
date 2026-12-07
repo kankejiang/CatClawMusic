@@ -33,6 +33,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import com.catclaw.music.kt.ui.chat.ChatPlusHost
+import com.catclaw.music.kt.ui.chat.ChatViewModel
+import com.catclaw.music.kt.ui.chat.voice.VoiceModelViewModel
 import com.catclaw.music.kt.ui.theme.BarGlass
 import com.catclaw.music.kt.ui.theme.glassCard
 import com.catclaw.music.kt.ui.theme.LocalBackdropState
@@ -173,6 +176,9 @@ val LocalSleepTimerOpener = androidx.compose.runtime.staticCompositionLocalOf<()
 @Composable
 fun CatClawRoot() {
     val rootNavController = rememberNavController()
+    // 悬浮球与聊天页共用一个 ChatViewModel：悬浮球发的消息、语音回复和聊天记录必须是同一份。
+    val chatViewModel: ChatViewModel = hiltViewModel()
+    val voiceViewModel: VoiceModelViewModel = hiltViewModel()
     // 从歌单 tab 点网易云歌单时，先把歌单对象带到在线音乐路由，进来后由该页消费掉
     var pendingNeteasePlaylist by remember { mutableStateOf<OnlinePlaylist?>(null) }
     var pendingLxPlaylist by remember { mutableStateOf<com.catclaw.music.kt.lxmusic.LxPlaylistItem?>(null) }
@@ -184,6 +190,14 @@ fun CatClawRoot() {
     var settingsDest by remember { mutableStateOf(SettingsDest.Hub) }
     // 横屏设置内嵌状态：true 时盖在 pager 区域上（左侧导航栏保留），不跳全屏路由
     var inlineSettings by remember { mutableStateOf(false) }
+    LaunchedEffect(FloatingAssistantLauncher.overlayChatRequest) {
+        if (FloatingAssistantLauncher.overlayChatRequest > 0) {
+            if (rootNavController.currentDestination?.route != ROUTE_TABS) {
+                rootNavController.popBackStack(ROUTE_TABS, false)
+            }
+            FloatingAssistantLauncher.openChat()
+        }
+    }
     ProvidePageBackdrop {
     NavHost(
         navController = rootNavController,
@@ -230,6 +244,7 @@ fun CatClawRoot() {
             val landscapeNow = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
                 android.content.res.Configuration.ORIENTATION_LANDSCAPE
             TabsHost(
+                chatViewModel = chatViewModel,
                 onOpenSettings = {
                     if (landscapeNow) {
                         inlineSettings = true
@@ -312,6 +327,16 @@ fun CatClawRoot() {
             }
         }
     }
+    FloatingAssistantBallHost(
+        chatViewModel = chatViewModel,
+        voiceModelManager = voiceViewModel.manager,
+        onOpenChat = {
+            if (rootNavController.currentDestination?.route != ROUTE_TABS) {
+                rootNavController.popBackStack(ROUTE_TABS, false)
+            }
+            FloatingAssistantLauncher.openChat()
+        },
+    )
     }
 }
 
@@ -349,6 +374,7 @@ private fun ThemedSurface(content: @Composable () -> Unit) {
 
 @Composable
 private fun TabsHost(
+    chatViewModel: ChatViewModel,
     onOpenSettings: () -> Unit,
     // 音乐库的资料库卡要用：远程音乐与下载管理都不是本页内容，得从壳层跳整页
     onOpenRemote: () -> Unit,
@@ -380,6 +406,11 @@ private fun TabsHost(
     val pagerState = rememberPagerState(
         initialPage = AppearanceSettings.startupToPagerPage(themeViewModel.startupIndex.value),
     ) { PAGE_COUNT }
+    LaunchedEffect(FloatingAssistantLauncher.pageRequest) {
+        if (FloatingAssistantLauncher.pageRequest > 0) {
+            scope.launch { pagerState.animateScrollToPage(PAGE_DISCOVER) }
+        }
+    }
     // 底栏选中态：点击的那一下立刻亮（页面先切），横滑则等停稳后再跟上
     var tabSelection by remember {
         mutableIntStateOf((pagerState.currentPage - 1).coerceIn(0, TopTab.entries.size - 1))
@@ -589,6 +620,7 @@ private fun TabsHost(
                             // 普通三页不画状态栏后面的区域，头部从状态栏下方开始
                             2 -> Box(Modifier.fillMaxSize()) {
                                 SearchScreen(
+                                    chatViewModel = chatViewModel,
                                     active = pagerState.currentPage == 2,
                                     entranceDir = discoverEntranceDir,
                                     entranceSession = discoverEntranceSession,
@@ -955,6 +987,8 @@ private fun TabsHost(
             }
             // 歌曲长按菜单：同理放在根层，面板才是真液态玻璃（Dialog 是另一个窗口，采不到背景）
             SongMenuHost()
+            // ＋ 面板与播放页「更多」菜单同一个根层挂点，复用同一套液态玻璃
+            ChatPlusHost()
             // 分享二选一：与长按菜单同一套根层 / 液态玻璃语言
             ShareOptionsHost()
             // 音效页：MAUI 从播放页 modal push 出去，这里同样盖满整屏（不占 pager 槽位）

@@ -67,6 +67,8 @@ import com.catclaw.music.kt.data.db.SongListItem
 import com.catclaw.music.kt.data.db.toSong
 import com.catclaw.music.kt.data.netease.NeteaseSongMapper
 import com.catclaw.music.kt.ui.chat.ChatScreen
+import com.catclaw.music.kt.ui.chat.ChatViewModel
+import com.catclaw.music.kt.ui.FloatingAssistantLauncher
 import com.catclaw.music.kt.ui.stats.ListeningStatsScreen
 import com.catclaw.music.kt.ui.library.LibraryViewModel
 import com.catclaw.music.kt.ui.search.SearchViewModel
@@ -106,6 +108,7 @@ import java.util.Calendar
 @Composable
 fun SearchScreen(
     active: Boolean,
+    chatViewModel: ChatViewModel,
     onOpenSettings: () -> Unit = {},
     onChatOpen: (Boolean) -> Unit = {},
     /** 货架右上「查看全部」的去处：切到音乐库并直接打开对应列表 */
@@ -155,6 +158,12 @@ fun SearchScreen(
     // 还要看 active：Pager 不会销毁别的页，横滑走开时这个标志仍是 true，
     // 只按覆盖层标志上报会让别的 tab 也永久没有底栏
     LaunchedEffect(chatMode, active) { onChatOpen(chatMode && active) }
+    LaunchedEffect(FloatingAssistantLauncher.chatRequest) {
+        if (FloatingAssistantLauncher.chatRequest > 0) chatMode = true
+    }
+    LaunchedEffect(chatMode, active) {
+        FloatingAssistantLauncher.chatOpen = chatMode && active
+    }
     // 系统返回键必须先退掉本页的覆盖层。整个 app 之前没有任何 BackHandler：
     // 覆盖层开着按返回会直接退出应用（真机上验到过），而覆盖层里往往正是用户刚看的东西
     BackHandler(enabled = chatMode && active) { chatMode = false }
@@ -301,7 +310,7 @@ fun SearchScreen(
 
         // 聊天是盖在发现页上的一层（MAUI 同为 overlay 而非独立路由），退出后搜索结果原样保留
         SlideUpPage(visible = chatMode) {
-            ChatScreen(onBack = { chatMode = false })
+            ChatScreen(onBack = { chatMode = false }, viewModel = chatViewModel)
         }
 
         // 歌手/专辑下钻与歌曲详情：与统计页同一写法 —— 这一层自己铺背景并接管状态栏留白。

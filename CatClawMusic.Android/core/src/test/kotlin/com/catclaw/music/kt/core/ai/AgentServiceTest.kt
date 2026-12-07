@@ -29,6 +29,21 @@ class AgentServiceTest {
         }
     }
 
+    private class TerminalTool(
+        override val name: String = "exit_plan_mode",
+    ) : AgentTool {
+        override val description: String = "finish plan"
+        override val properties: Map<String, ToolParamSchema> = emptyMap()
+        override val required: List<String> = emptyList()
+        override val isReadOnly: Boolean = true
+        override val terminal: Boolean = true
+        var calls = 0
+        override suspend fun execute(argumentsJson: String): String {
+            calls++
+            return """{"success":true}"""
+        }
+    }
+
     private class Script(vararg val responses: LlmResponse) {
         val requests = mutableListOf<List<ChatMessage>>()
         val offeredTools = mutableListOf<List<ToolDefinition>>()
@@ -430,13 +445,45 @@ class AgentServiceTest {
 
     @Test
     fun longToolResultsAreTruncatedWithAMarker() = runTest {
-        val huge = (1..900).joinToString("\n") { "line $it" }
+        val huge = (1..2500).joinToString("\n") { "line $it" }
         val script = Script(toolCall("big", id = "c"), text("ok"))
         val agent = service(script, listOf(FakeTool("big", reply = huge)))
         agent.sendMessage("go")
 
         val toolMsg = agent.history.first { it.role == "tool" }
-        assertTrue(toolMsg.content.endsWith("[结果已截断]"))
+        assertTrue(toolMsg.content.contains("结果已裁剪"))
         assertTrue(toolMsg.content.lines().size <= Conversation.KEEP_SEGMENTS * 100)
     }
+    @Test
+    fun terminalToolStopsTheToolLoopAfterOneRound() = runTest {
+        val script = Script(toolCall("exit_plan_mode", id = "p"), text("should not be used"))
+        val tool = TerminalTool()
+        val agent = service(script, listOf(tool))
+        agent.runPolicy = AgentRunPolicy(planMode = true)
+
+        val reply = agent.sendMessage("plan it")
+
+        assertEquals(1, tool.calls)
+        assertEquals(1, script.requests.size)
+        assertTrue(reply.content.contains("计划"))
+        assertEquals("plan_review", agent.lastTrace?.stopReason)
+    }
+
+    @Test
+    fun exitPlanModeToolIsOnlyAdvertisedInPlanMode() = runTest {
+        val script = Script(text("ok"))
+        val tool = TerminalTool()
+        val agent = service(script, listOf(tool))
+        agent.runPolicy = AgentRunPolicy(planMode = false)
+        agent.sendMessage("hi")
+        assertTrue(script.offeredTools.first().none { it.name == "exit_plan_mode" })
+
+        agent.clearConversation()
+        val planScript = Script(text("ok"))
+        val planAgent = service(planScript, listOf(tool))
+        planAgent.runPolicy = AgentRunPolicy(planMode = true)
+        planAgent.sendMessage("plan")
+        assertTrue(planScript.offeredTools.first().any { it.name == "exit_plan_mode" })
+    }
+
 }

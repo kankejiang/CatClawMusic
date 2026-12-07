@@ -31,29 +31,15 @@ data class AgentRunPolicy(
     val confirmation: AgentConfirmation = AgentConfirmation.ALWAYS,
 ) {
     fun allows(tool: AgentTool): Boolean {
-        if (planMode && !isSafeRead(tool)) return false
+        if (planMode && tool.risk != AgentToolRisk.READ) return false
         return when (permission) {
             AgentPermission.FULL -> true
-            AgentPermission.LIBRARY -> tool.name.lowercase() !in EXTERNAL_WRITE_TOOLS
-            AgentPermission.READ_ONLY -> isSafeRead(tool)
+            AgentPermission.LIBRARY -> tool.risk != AgentToolRisk.EXTERNAL
+            AgentPermission.READ_ONLY -> tool.risk == AgentToolRisk.READ
         }
     }
 
-    fun needsApproval(tool: AgentTool): Boolean = !isSafeRead(tool)
-
-    private fun isSafeRead(tool: AgentTool): Boolean =
-        tool.isReadOnly && tool.name.lowercase() !in SIDE_EFFECT_READ_TOOLS
-
-    private companion object {
-        /** 标成只读是为了并行下载，但它们会入队下载任务，权限上必须按写操作处理。 */
-        val SIDE_EFFECT_READ_TOOLS = setOf("kuwo_download", "netease_download")
-        val EXTERNAL_WRITE_TOOLS = setOf(
-            "download_file",
-            "kuwo_download",
-            "netease_download",
-            "update_music_source",
-        )
-    }
+    fun needsApproval(tool: AgentTool): Boolean = tool.risk != AgentToolRisk.READ
 }
 
 /** 等待用户决定的工具调用。参数保留原始 JSON，UI 可以直接展示。 */

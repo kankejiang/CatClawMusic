@@ -5,6 +5,27 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
+enum class AgentToolGroup {
+    CORE,
+    PLAYBACK,
+    LIBRARY,
+    WEB,
+    DOWNLOAD,
+    SOURCE,
+    PLAN,
+    SKILL,
+}
+
+/**
+ * 工具的风险等级。写操作/外部副作用不再靠工具名硬编码判断：
+ * READ 可并行、可只读模式；WRITE 改本地状态；EXTERNAL 会下载文件、改音源或产生外部可见结果。
+ */
+enum class AgentToolRisk {
+    READ,
+    WRITE,
+    EXTERNAL,
+}
+
 /** 一个可被模型调用的工具。[isReadOnly] 决定它能否与同轮的其他只读工具并行执行 */
 interface AgentTool {
     val name: String
@@ -12,6 +33,18 @@ interface AgentTool {
     val properties: Map<String, ToolParamSchema>
     val required: List<String>
     val isReadOnly: Boolean
+
+    /** 工具分组；用于按能力和技能动态暴露工具，不把 26 个 schema 每轮都发给模型。 */
+    val group: AgentToolGroup get() = AgentToolGroup.CORE
+
+    /** 风险等级；权限判断从它推导，不再维护工具名白名单。 */
+    val risk: AgentToolRisk get() = if (isReadOnly) AgentToolRisk.READ else AgentToolRisk.WRITE
+
+    /**
+     * 调用成功后结束本轮工具循环（如计划模式的 exit_plan_mode）。
+     * 默认 false；普通工具不能因为返回一句话就擅自停掉循环。
+     */
+    val terminal: Boolean get() = false
 
     suspend fun execute(argumentsJson: String): String
 
@@ -43,6 +76,13 @@ class AgentService(
         tools: List<ToolDefinition>?,
         onDelta: ((LlmStreamDelta) -> Unit)?,
     ) -> LlmResponse,
+    /** 可选的带 effort 覆盖的通道；语音通话关闭思考时用它传 disabled。 */
+    private val chatWithEffort: (suspend (
+        messages: List<ChatMessage>,
+        tools: List<ToolDefinition>?,
+        onDelta: ((LlmStreamDelta) -> Unit)?,
+        effortOverride: String?,
+    ) -> LlmResponse)? = null,
     private val tools: List<AgentTool>,
     private val systemPrompt: () -> String,
     private val maxToolRounds: () -> Int = { AgentRunSettings.DEFAULT_MAX_TOOL_ROUNDS },
@@ -54,6 +94,26 @@ class AgentService(
     private val searchSongs: suspend (keyword: String) -> List<Song> = { emptyList() },
     /** 当前音量百分比，本地音量命令要在它基础上 ±10 */
     private val volumePercent: () -> Int = { 100 },
+    /** 模型上下文窗口；0 = 使用保守默认值 */
+    private val contextWindowTokens: () -> Int = { 0 },
+    /** 输出预留；0 = 使用默认值 */
+    private val maxOutputTokens: () -> Int = { 0 },
+    /**
+     * 旧对话摘要器。默认用当前 chat 通道做一次无工具请求；单测可注入假实现。
+     * 返回 null/空串表示摘要不可用，调用方会退回确定性裁剪。
+     */
+    private val summarizer: suspend (String) -> String? = { transcript ->
+        runCatching {
+            chat(
+                listOf(
+                    ChatMessage("system", COMPACTION_SYSTEM_PROMPT),
+                    ChatMessage("user", transcript),
+                ),
+                null,
+                null,
+            ).content
+        }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+    },
     private val log: (String) -> Unit = {},
 ) {
     /**
@@ -73,9 +133,27 @@ class AgentService(
 
     private val approvedForTask = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
+    /** 最近一轮的执行轨迹，供诊断/测试读取 */
+    var lastTrace: AgentTrace? = null
+        private set(value) {
+            field = value
+            AgentTraceLog.record(value)
+        }
+
+    /** 同一旧历史前缀只摘要一次；下一轮用户消息后边界变化会重新计算 */
+    private var compactionCache: CompactionCache? = null
+
+    /** 本会话已加载的技能；下载/音源类工具在加载对应技能后才暴露，减少常驻 schema。 */
+    private val loadedSkills = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
     val history = mutableListOf<ChatMessage>()
 
-    fun clearConversation() = history.clear()
+    fun clearConversation() {
+        history.clear()
+        loadedSkills.clear()
+        compactionCache = null
+        lastTrace = null
+    }
 
     /** 把已经落库的历史重新装回模型上下文；只接收 user/assistant，避免把 UI 摘要当成工具协议。 */
     suspend fun restoreConversation(messages: List<ChatMessage>) {
@@ -105,6 +183,8 @@ class AgentService(
         userMessage: String,
         attachments: List<ChatAttachment>,
         onPartial: (ChatMessage) -> Unit = {},
+        /** 非空表示语音通话：加通话风格提示并可按开关禁用思考。 */
+        voice: AgentVoiceOptions? = null,
     ): ChatMessage {
         if (history.isEmpty()) awaitFixedPrefix()
         history.add(ChatMessage(role = "user", content = userMessage, attachments = attachments))
@@ -118,12 +198,43 @@ class AgentService(
 
         var lastToolKey: String? = null
         var lastToolRepeat = 0
+        val budget = AgentContextBudget.resolve(contextWindowTokens(), maxOutputTokens())
+        val trace = AgentTrace(estimatedTokens = Conversation.estimateTokens(history))
+
+        fun onDelta(delta: LlmStreamDelta) {
+            if (delta.content.isEmpty() && delta.reasoningContent.isEmpty()) return
+            onPartial(ChatMessage(role = "assistant", content = delta.content, reasoningContent = delta.reasoningContent))
+        }
+
+        // 语音默认关思考：只覆盖本次请求，不写回全局配置。
+        val effortOverride = if (voice != null && !voice.thinkingEnabled) "disabled" else null
+        val callChat: suspend (List<ChatMessage>) -> LlmResponse = { req ->
+            chatWithEffort?.invoke(req, availableToolDefs(), ::onDelta, effortOverride)
+                ?: chat(req, availableToolDefs(), ::onDelta)
+        }
 
         for (round in 0 until rounds) {
+            trace.rounds = round + 1
+            var request = try {
+                prepareRequest(budget, voice = voice)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                log("上下文准备失败: ${error.message}")
+                return addAssistant("抱歉，AI 服务请求失败：${error.message}")
+            }
             val response = try {
-                chat(buildPolicyRequest(), availableToolDefs()) { delta ->
-                    if (delta.content.isEmpty() && delta.reasoningContent.isEmpty()) return@chat
-                    onPartial(ChatMessage(role = "assistant", content = delta.content, reasoningContent = delta.reasoningContent))
+                try {
+                    callChat(request)
+                } catch (error: Exception) {
+                    if (isContextOverflow(error)) {
+                        log("检测到上下文超限，压缩后重试一次: ${error.message}")
+                        trace.compactions += 1
+                        request = prepareRequest(budget, forceCompact = true, voice = voice)
+                        callChat(request)
+                    } else {
+                        throw error
+                    }
                 }
                     .also { log("LLM 响应 content='${it.content.take(200)}' toolCalls=${it.toolCalls.size} finish=${it.finishReason}") }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -131,6 +242,8 @@ class AgentService(
                 throw cancelled
             } catch (error: Exception) {
                 log("LLM 请求失败: ${error.message}")
+                trace.stopReason = "error"
+                lastTrace = trace
                 return addAssistant("抱歉，AI 服务请求失败：${error.message}")
             }
 
@@ -140,12 +253,15 @@ class AgentService(
             }
 
             if (response.toolCalls.isEmpty()) {
+                trace.stopReason = "assistant"
+                lastTrace = trace
                 return ChatMessage(
                     role = "assistant",
                     content = response.content,
                     reasoningContent = reasoning.toString().ifEmpty { null },
                 ).also { history.add(it) }
             }
+            trace.toolCalls += response.toolCalls.size
 
             val assistantMsg = ChatMessage(
                 role = "assistant",
@@ -164,12 +280,23 @@ class AgentService(
             if (lastToolRepeat >= DEAD_LOOP_REPEATS) {
                 val name = response.toolCalls[0].name
                 log("工具 $name 连续重复调用 $DEAD_LOOP_REPEATS 次，判定死循环，中断")
+                trace.stopReason = "dead_loop"
+                lastTrace = trace
                 return addAssistant(
                     "抱歉喵，$name 连续多次没有返回有效结果，我换个方式处理一下：${response.content.ifEmpty { "请稍后再试" }}",
                 )
             }
 
             val results = executeTools(response.toolCalls)
+            val terminalCall = response.toolCalls.firstOrNull { call ->
+                val tool = toolMap[call.name.lowercase()]
+                tool?.terminal == true && results[call.id]?.contains("\"success\":true") == true
+            }
+            if (terminalCall != null) {
+                trace.stopReason = "plan_review"
+                lastTrace = trace
+                return addAssistant(response.content.ifBlank { "计划已整理好，等大人确认后我再开始执行喵。" })
+            }
             for (call in response.toolCalls) {
                 val toolMsg = ChatMessage(
                     role = "tool",
@@ -181,6 +308,8 @@ class AgentService(
             }
         }
 
+        trace.stopReason = "max_rounds"
+        lastTrace = trace
         return addAssistant("操作步骤过多，已停止执行。请尝试简化你的请求。")
     }
 
@@ -232,22 +361,142 @@ class AgentService(
     }
 
     private fun availableToolDefs(): List<ToolDefinition> =
-        tools.filter { runPolicy.allows(it) }.map { it.definition() }
+        tools.filter { tool ->
+            runPolicy.allows(tool) &&
+                (tool.name != "exit_plan_mode" || runPolicy.planMode) &&
+                exposedBySkill(tool)
+        }.map { it.definition() }
+
+    /** 下载/音源类工具默认收起；模型必须先用 load_skill 读取流程，下一步才看得到这些工具。 */
+    private fun exposedBySkill(tool: AgentTool): Boolean = when (tool.group) {
+        AgentToolGroup.DOWNLOAD ->
+            "download-workflow" in loadedSkills || "music-source-repair" in loadedSkills
+        AgentToolGroup.SOURCE -> "music-source-repair" in loadedSkills
+        else -> true
+    }
 
     /** 计划模式只在本次请求里加约束，不污染持久历史；下一轮关闭计划模式后立刻恢复执行。 */
-    private fun buildPolicyRequest(): List<ChatMessage> {
-        val request = Conversation.buildRequestMessages(history).toMutableList()
+    private fun buildPolicyRequest(
+        messages: List<ChatMessage>,
+        voice: AgentVoiceOptions? = null,
+    ): List<ChatMessage> {
+        val request = messages.toMutableList()
         if (runPolicy.planMode) {
             request.add(
                 0,
                 ChatMessage(
                     role = "system",
                     content = "当前是计划模式：只允许使用只读工具收集信息，不得修改歌单、收藏、队列、播放器或下载文件。" +
-                        "请先给出清晰的分步计划、影响范围与待确认项，等待用户明确说继续后再执行。",
+                        "请先用 update_plan 维护步骤，完成后调用 exit_plan_mode 提交计划；等待用户批准，不要执行写操作。",
+                ),
+            )
+        }
+        if (voice != null) {
+            val extra = voice.extraPrompt.trim().take(VOICE_EXTRA_PROMPT_MAX)
+            request.add(
+                0,
+                ChatMessage(
+                    role = "system",
+                    content = buildString {
+                        append(VOICE_CALL_PROMPT)
+                        if (!voice.thinkingEnabled) append("\n本次不要展开推理过程，直接给最终回答。")
+                        if (extra.isNotEmpty()) append("\n\n用户对本次语音通话的额外要求：\n").append(extra)
+                    },
                 ),
             )
         }
         return request
+    }
+
+    /**
+     * 请求前准备：先按压力裁剪工具结果，再用“固定当前 user”的规则组装；
+     * 仍然超过触发线时，把当前 user 之前的旧段摘要掉。摘要失败就退回确定性裁剪。
+     */
+    private suspend fun prepareRequest(
+        budget: AgentContextBudget.Budget,
+        forceCompact: Boolean = false,
+        voice: AgentVoiceOptions? = null,
+    ): List<ChatMessage> {
+        val pressure = forceCompact || Conversation.estimateTokens(history) > budget.triggerTokens
+        if (pressure) pruneToolResults()
+        val base = Conversation.buildRequestMessages(history, budget.budgetTokens)
+        if (!pressure) return buildPolicyRequest(base, voice)
+
+        val compacted = compactOldHistory(budget, forceCompact)
+        val chosen = compacted ?: base
+        return buildPolicyRequest(chosen, voice)
+    }
+
+    /** 工具结果超阈值才裁；不改变用户/assistant 文本，也不改变 tool 配对 */
+    private fun pruneToolResults() {
+        for (i in history.indices) {
+            val message = history[i]
+            if (message.role == "tool" && message.content.length > ToolResultPruner.THRESHOLD_CHARS) {
+                history[i] = message.copy(content = ToolResultPruner.prune(message.content))
+            }
+        }
+    }
+
+    private suspend fun compactOldHistory(
+        budget: AgentContextBudget.Budget,
+        force: Boolean,
+    ): List<ChatMessage>? {
+        val currentUser = history.indexOfLast { it.role == "user" }
+        if (currentUser <= 0) return null
+        val old = history.subList(0, currentUser).filter { it.role != "system" }
+        if (old.isEmpty()) return null
+
+        val prefixHash = old.hashCode()
+        val cached = compactionCache
+        val summary = if (!force && cached != null && cached.boundary == currentUser && cached.prefixHash == prefixHash) {
+            cached.summary
+        } else {
+            val transcript = buildTranscript(old)
+            val generated = summarizer(transcript)?.takeIf { it.isNotBlank() } ?: return null
+            compactionCache = CompactionCache(currentUser, prefixHash, generated)
+            generated
+        }
+
+        val messages = ArrayList<ChatMessage>(history.size)
+        messages.addAll(history.filter { it.role == "system" })
+        messages.add(ChatMessage("system", "[较早对话摘要]\n$summary"))
+        messages.addAll(history.subList(currentUser, history.size))
+        Conversation.sanitizeToolMessagePairs(messages)
+        return Conversation.buildRequestMessages(messages, budget.budgetTokens)
+    }
+
+    private fun buildTranscript(messages: List<ChatMessage>): String {
+        val builder = StringBuilder()
+        for (message in messages) {
+            val who = when (message.role) {
+                "assistant" -> "Yuki"
+                "tool" -> "工具"
+                else -> "用户"
+            }
+            if (message.content.isNotBlank()) {
+                if (builder.isNotEmpty()) builder.append('\n')
+                builder.append(who).append(": ").append(message.content)
+            }
+            message.toolCalls?.forEach { call ->
+                if (builder.isNotEmpty()) builder.append('\n')
+                builder.append("Yuki 调用工具: ").append(call.name).append(' ').append(call.arguments.take(500))
+            }
+            if (builder.length >= COMPACTION_INPUT_MAX) break
+        }
+        return if (builder.length > COMPACTION_INPUT_MAX) builder.substring(0, COMPACTION_INPUT_MAX) else builder.toString()
+    }
+
+    private fun parseLoadedSkillName(arguments: String): String? = runCatching {
+        val obj = kotlinx.serialization.json.Json.parseToJsonElement(arguments) as? kotlinx.serialization.json.JsonObject
+        (obj?.get("name") as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim()?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
+    private fun isContextOverflow(error: Throwable): Boolean {
+        val text = error.message.orEmpty().lowercase()
+        return listOf(
+            "context length", "context window", "maximum context", "too many tokens",
+            "reduce the length", "token limit", "prompt is too long",
+        ).any { it in text }
     }
 
     private suspend fun executeTools(calls: List<ToolCall>): Map<String, String> = coroutineScope {
@@ -265,6 +514,15 @@ class AgentService(
                 log("权限策略拒绝工具 ${tool.name}")
                 out[call.id] = """{"error":"当前权限不允许调用 ${escape(tool.name)}",""" +
                     """"hint":"请让用户切换＋面板里的权限，或改用只读方式完成"}"""
+                return
+            }
+            if (tool.terminal && !runPolicy.planMode) {
+                out[call.id] = """{"error":"exit_plan_mode 只能在计划模式使用"}"""
+                return
+            }
+            if (!exposedBySkill(tool)) {
+                out[call.id] = """{"error":"该工具需要先加载对应技能",""" +
+                    """"hint":"请先调用 load_skill，例如 download-workflow 或 music-source-repair"}"""
                 return
             }
             if (runPolicy.needsApproval(tool)) {
@@ -292,9 +550,15 @@ class AgentService(
                 out[call.id] = invalid
                 return
             }
-            out[call.id] = runCatching { tool.execute(call.arguments) }
+            val rawResult = runCatching { tool.execute(call.arguments) }
+            if (tool.name == "load_skill" && rawResult.isSuccess &&
+                rawResult.getOrNull()?.contains("\"error\"") != true
+            ) {
+                parseLoadedSkillName(call.arguments)?.let { loadedSkills.add(it) }
+            }
+            out[call.id] = rawResult
                 .getOrElse { """{"error":"工具执行失败: ${escape(it.message.orEmpty())}"}""" }
-                .let { truncateResult(it) }
+                .let { ToolResultPruner.prune(it) }
         }
 
         // 纯只读调用并行；写操作、下载与需要确认的调用逐个串行，避免同时弹多个确认窗。
@@ -389,14 +653,19 @@ class AgentService(
         return null
     }
 
+    private data class CompactionCache(val boundary: Int, val prefixHash: Int, val summary: String)
+
     private companion object {
+        const val COMPACTION_INPUT_MAX = 24_000
+        const val VOICE_CALL_PROMPT =
+            "当前是语音通话，回答会立刻被朗读出来：像打电话一样口语化，通常 1-2 句，先给结论；不要 Markdown、列表、链接、代码块；不要念工具名或执行步骤。需要工具时直接调用，不要用长句解释。"
+        const val VOICE_EXTRA_PROMPT_MAX = 1_200
+        const val COMPACTION_SYSTEM_PROMPT = "你是对话压缩器。请把较早的对话压成一段给后续模型看的事实摘要：保留用户目标、已确认事实、已经执行过的动作、失败原因和待办；删除寒暄、重复和无关细节；不超过 600 字，不要编造。"
         const val DEAD_LOOP_REPEATS = 3
         const val PERSONALITY_MAX = 2000
         const val MEMORY_LINES = 15
         const val MEMORY_MAX = 300
         const val LIBRARY_MAX = 600
-        const val RESULT_MAX_LINES = 400
-        const val RESULT_MAX_BYTES = 24_000
 
         /** 搜索动词按长度降序，先匹长的（"搜一下" 不该被 "搜" 截断成剩余 "一下"） */
         val SEARCH_VERBS = listOf(
@@ -433,13 +702,5 @@ class AgentService(
 
         fun escape(value: String): String = value.replace("\\", "\\\\").replace("\"", "\\\"")
 
-        /** 行数 + 字节双限，保留头部并打截断标记（对齐 C# `AgentToolDispatch.TruncateResult`） */
-        fun truncateResult(value: String): String {
-            val lines = value.lines()
-            if (lines.size <= RESULT_MAX_LINES && value.length <= RESULT_MAX_BYTES) return value
-            val kept = lines.take(RESULT_MAX_LINES).joinToString("\n")
-            val clipped = if (kept.length > RESULT_MAX_BYTES) kept.substring(0, RESULT_MAX_BYTES) else kept
-            return clipped + "\n…[结果已截断]"
-        }
     }
 }

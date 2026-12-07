@@ -43,6 +43,8 @@ class ChatSession(
     private val agentSend: suspend (text: String, onPartial: (ChatMessage) -> Unit) -> ChatMessage,
     /** 带附件的发送口；为空时 [send] 的附件路径回落到纯文本发送（保证旧单测与旧装配不受影响）。 */
     private val agentSendAttachments: (suspend (text: String, attachments: List<ChatAttachment>, onPartial: (ChatMessage) -> Unit) -> ChatMessage)? = null,
+    /** 语音通话的发送口：与普通聊天共用气泡/持久化，但会带通话选项。 */
+    private val agentSendVoice: (suspend (text: String, onPartial: (ChatMessage) -> Unit) -> ChatMessage)? = null,
     private val localCommand: suspend (text: String) -> ChatMessage? = { null },
     private val isConfigured: () -> Boolean = { true },
     private val persist: suspend (role: String, content: String) -> Unit = { _, _ -> },
@@ -114,7 +116,13 @@ class ChatSession(
     suspend fun send(text: String) = send(text, emptyList())
 
     /** 附件只留在本轮气泡里；落库时补一段文件名摘要，重启后仍能看出这条消息带过什么。 */
-    suspend fun send(text: String, attachments: List<ChatAttachment>) {
+    suspend fun send(
+        text: String,
+        attachments: List<ChatAttachment>,
+        /** 每段正文增量；语音通话用它边生成边播报，普通聊天不传。 */
+        onAssistantDelta: ((String) -> Unit)? = null,
+        voiceMode: Boolean = false,
+    ) {
         val userMessage = text.trim()
         if (userMessage.isEmpty() && attachments.isEmpty()) return
         loaded = true
@@ -142,11 +150,26 @@ class ChatSession(
         _thinking.value = true
         val toolNames = HashMap<String, String>()
 
+        var emittedDelta = false
+        fun handlePartial(partial: ChatMessage) {
+            onPartial(id, partial, toolNames)
+            if (onAssistantDelta != null && partial.role == "assistant" && partial.content.isNotEmpty()) {
+                emittedDelta = true
+                onAssistantDelta.invoke(partial.content)
+            }
+        }
+
         try {
-            val response = if (attachments.isEmpty() || agentSendAttachments == null) {
-                agentSend(userMessage) { partial -> onPartial(id, partial, toolNames) }
-            } else {
-                agentSendAttachments(userMessage, attachments) { partial -> onPartial(id, partial, toolNames) }
+            val response = when {
+                voiceMode && agentSendVoice != null ->
+                    agentSendVoice.invoke(userMessage) { partial -> handlePartial(partial) }
+                attachments.isEmpty() || agentSendAttachments == null ->
+                    agentSend(userMessage) { partial -> handlePartial(partial) }
+                else ->
+                    agentSendAttachments.invoke(userMessage, attachments) { partial -> handlePartial(partial) }
+            }
+            if (onAssistantDelta != null && !emittedDelta && response.content.isNotBlank()) {
+                onAssistantDelta.invoke(response.content)
             }
             replace(id) { b ->
                 b.copy(

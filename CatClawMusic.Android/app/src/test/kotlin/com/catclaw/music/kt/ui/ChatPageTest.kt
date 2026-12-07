@@ -78,17 +78,23 @@ class ChatPageTest {
         assertTrue("设置里要有语音模型卡", settings.contains("VoiceInputCard("))
     }
 
-    /** ＋ 面板的五个入口与三项策略都必须是真实能力，不能再弹「暂未接入」或保存无效开关。 */
+    /** ＋ 面板的四个入口与两项策略都必须是真实能力；生成与手机操控已按需求移除。 */
     @Test
     fun `加号面板全部接入真实功能`() {
         assertTrue("相册应走系统选择器", chatScreen.contains("ActivityResultContracts.GetContent()"))
         assertTrue("拍照应走相机预览结果", chatScreen.contains("ActivityResultContracts.TakePicturePreview()"))
         assertTrue("文件应走 SAF", chatScreen.contains("ActivityResultContracts.OpenDocument()"))
-        assertTrue("生成应打开图片生成面板", chatScreen.contains("GenerateImageSheet("))
+        assertFalse("生成功能应已移除", chatScreen.contains("GenerateImageSheet("))
         assertTrue("通话应创建语音通话会话", chatScreen.contains("VoiceCallSession("))
         assertTrue("权限应写入 Agent 策略", chatScreen.contains("viewModel::setPermission"))
         assertTrue("计划模式应写入 Agent 策略", chatScreen.contains("viewModel::setPlanMode"))
-        assertTrue("确认方式应写入 Agent 策略", chatScreen.contains("viewModel::setConfirmation"))
+        assertFalse("手机操控/确认方式应已移除", chatScreen.contains("chat_plus_section_phone"))
+        assertTrue("权限应展开下拉菜单", chatScreen.contains("permissionOpen"))
+        assertTrue("面板应登记到根层", chatScreen.contains("setChatPlusRequest"))
+        assertTrue("根层应渲染 ChatPlusHost", source("app/src/main/kotlin/com/catclaw/music/kt/ui/CatClawRoot.kt").contains("ChatPlusHost()"))
+        assertTrue("计划卡应显示在聊天页", chatScreen.contains("ChatPlanCard("))
+        assertTrue("计划批准应走 ViewModel", chatScreen.contains("viewModel::approvePlan"))
+        assertFalse("权限不应再点击循环切换", chatScreen.contains("values.indexOf(policy.permission) + 1"))
         assertFalse("不能再保留未接入 Toast", chatScreen.contains("chat_plus_unsupported"))
         assertFalse("不能再保留未接入角标", chatScreen.contains("chat_plus_unavailable_badge"))
 
@@ -117,6 +123,95 @@ class ChatPageTest {
         assertTrue("要有用户头像 URI 的持久化存储", avatar.contains("class ChatAvatarStore") || avatar.contains("object ChatAvatarStore"))
         assertTrue("要有 save(context, uri) 给后续设置页调用", avatar.contains("fun save(context: Context, uri: String?)"))
         assertTrue("默认头像要能回落到程序画的占位", avatar.contains("DefaultUserAvatar"))
+    }
+
+    @Test
+    fun `悬浮球全屏按住说话并原地编辑`() {
+        val ball = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingAssistantBall.kt")
+        assertTrue("长按要出全屏遮罩", ball.contains("HoldOverlay("))
+        assertTrue("长按要等 550ms，不能一点就说话", ball.contains("delay(550)"))
+        assertTrue("要接本地流式听写", ball.contains("VoiceInputController(voiceModelManager)"))
+        assertTrue("松手要直接发送", ball.contains("chatViewModel.sendAndStream(clean)"))
+        assertTrue("左滑/右滑要有取消/编辑两个选择", ball.contains("HoldChoice.CANCEL") && ball.contains("HoldChoice.EDIT"))
+        assertTrue("编辑要留在遮罩里，不能跳聊天页", ball.contains("BasicTextField("))
+        assertTrue("编辑时要有一个发送按钮", ball.contains("OverlayButton(text = \"发送\""))
+        assertTrue("不能自己另开通话 Activity", !ball.contains("startActivity") && !ball.contains("VoiceCallSession"))
+
+        val root = source("app/src/main/kotlin/com/catclaw/music/kt/ui/CatClawRoot.kt")
+        assertTrue("根层要挂悬浮球", root.contains("FloatingAssistantBallHost("))
+        assertTrue("聊天页和悬浮球要共用同一个 ChatViewModel", root.contains("val chatViewModel: ChatViewModel = hiltViewModel()"))
+        val search = source("app/src/main/kotlin/com/catclaw/music/kt/ui/screen/SearchScreen.kt")
+        assertTrue("聊天页要接收共享 ViewModel", search.contains("ChatScreen(onBack = { chatMode = false }, viewModel = chatViewModel)"))
+        val viewModel = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatViewModel.kt")
+        assertTrue("语音发送要拿到最新一条回复（消息列表最新在前）", viewModel.contains("chat.messages.value.firstOrNull { it.role == \"assistant\" }"))
+    }
+
+    @Test
+    fun `应用外录音要有麦克风前台服务`() {
+        val manifest = File(root, "app/src/main/AndroidManifest.xml").readText()
+        val service = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlayService.kt")
+        val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingVoiceOverlay.kt")
+        assertTrue("要声明麦克风前台服务权限", manifest.contains("FOREGROUND_SERVICE_MICROPHONE"))
+        assertTrue("要注册 microphone 类型服务", manifest.contains("FloatingBallOverlayService") && manifest.contains("foregroundServiceType=\"microphone\""))
+        assertTrue("服务要调用 startForeground 和 microphone 类型", service.contains("ServiceCompat.startForeground") && service.contains("FOREGROUND_SERVICE_TYPE_MICROPHONE"))
+        assertTrue("开悬浮窗时启动保活服务", service.contains("fun sync(") && overlay.contains("FloatingBallOverlayService.sync(app)"))
+    }
+
+    @Test
+    fun `应用外悬浮球支持长按进语音`() {
+        val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
+        val activity = source("app/src/main/kotlin/com/catclaw/music/kt/MainActivity.kt")
+        val chat = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatScreen.kt")
+        assertTrue("系统悬浮球要单独识别长按", overlay.contains("postDelayed") && overlay.contains("LONG_PRESS"))
+        val voice = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingVoiceOverlay.kt")
+        assertTrue("长按要直接开系统全屏语音层", overlay.contains("FloatingVoiceOverlay.show(context)"))
+        assertTrue("语音页必须是半透明系统悬浮窗", voice.contains("TYPE_APPLICATION_OVERLAY") && voice.contains("PANEL_ALPHA"))
+        assertTrue("语音页要有听写和对话链路", voice.contains("renderListening") && voice.contains("askAi"))
+        assertTrue("外部语音 Agent 要能注入", File(root, "app/src/main/kotlin/com/catclaw/music/kt/di/FloatingVoiceAgentModule.kt").isFile)
+    }
+
+    @Test
+    fun `AI 设置里能开启应用外悬浮球并申请悬浮窗权限`() {
+        val manifest = File(root, "app/src/main/AndroidManifest.xml").readText()
+        val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
+        val setting = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlaySetting.kt")
+        val ai = source("app/src/main/kotlin/com/catclaw/music/kt/ui/settings/AiSettingsScreen.kt")
+        val chat = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatScreen.kt")
+        val prefs = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallPreferences.kt")
+        assertTrue("要声明 SYSTEM_ALERT_WINDOW", manifest.contains("SYSTEM_ALERT_WINDOW"))
+        assertTrue("要用系统悬浮窗", overlay.contains("TYPE_APPLICATION_OVERLAY") && overlay.contains("OverlayPermission.granted"))
+        assertTrue("应用外悬浮球要能拖动吸附", overlay.contains("snapToEdge") && overlay.contains("ACTION_MOVE"))
+        assertTrue("退出应用才显示，回前台要收起", overlay.contains("onAppBackground") && overlay.contains("onAppForeground"))
+        assertTrue("开关要申请悬浮窗权限", setting.contains("OverlayPermission.requestIntent") && setting.contains("setSystemEnabled"))
+        assertTrue("AI 设置里要有这个功能", ai.contains("SystemFloatingBallSettingRow(card = true)"))
+        assertTrue("快捷设置里也能开关", chat.contains("SystemFloatingBallSettingRow()"))
+        assertTrue("系统悬浮球开关要持久化", prefs.contains("systemEnabled") && prefs.contains("KEY_SYSTEM_ENABLED"))
+    }
+
+    @Test
+    fun `聊天页右上角有 AI 快捷设置和悬浮球开关`() {
+        val chat = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatScreen.kt")
+        val prefs = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallPreferences.kt")
+        val ball = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingAssistantBall.kt")
+        assertTrue("聊天页要有设置入口", chat.contains("ChatSettingsTile") && chat.contains("AiQuickSettingsDialog"))
+        assertTrue("快捷设置要能开关悬浮球", chat.contains("悬浮球") && chat.contains("FloatingBallPreferences.setEnabled"))
+        assertTrue("设置入口要能进 AI 设置", chat.contains("AiSettingsScreen") && chat.contains("AI 服务与模型"))
+        assertTrue("设置入口要能进语音模型", chat.contains("语音模型") && chat.contains("voiceSheet = true"))
+        assertTrue("悬浮球开关要持久化", prefs.contains("SharedPreferences") && prefs.contains("fun setEnabled"))
+        assertTrue("根层要按开关隐藏悬浮球", ball.contains("ballEnabled && !FloatingAssistantLauncher.chatOpen"))
+    }
+
+    @Test
+    fun `EVA 悬浮球会按场景和位置换表情并吸附边缘`() {
+        val ball = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingAssistantBall.kt")
+        assertTrue("要用 AnimatedImageDrawable 播放 GIF", ball.contains("AnimatedImageDrawable"))
+        assertTrue("GIF 要从 drawable 解码", ball.contains("ImageDecoder.decodeDrawable"))
+        assertTrue("悬浮球要缩小到 46dp", ball.contains("StickerSize = 46.dp"))
+        assertTrue("拖完要吸附屏幕边缘", ball.contains("fun snapToEdge()") && ball.contains("animate("))
+        assertTrue("播放状态要接 PlayingViewModel", ball.contains("PlayingViewModel") && ball.contains("playState.isPlaying"))
+        assertTrue("音乐/说出/倾听/待机要分开映射", ball.contains("EvaState.MUSIC") && ball.contains("EvaState.SPEAKING") && ball.contains("EvaState.LISTEN_LEFT") && ball.contains("EvaState.IDLE_LEFT"))
+        assertTrue("左右位置要选不同朝向", ball.contains("fun sideIdle()") && ball.contains("fun sideListen()") && ball.contains("fun sideClick()"))
+        assertTrue("上下文表情资源都要存在", listOf("eva_idle_left", "eva_idle_right", "eva_listen_left", "eva_listen_right", "eva_connecting", "eva_happy", "eva_greet_left", "eva_greet_right", "eva_music", "eva_announce").all { File(root, "app/src/main/res/drawable-nodpi/$it.gif").isFile })
     }
 
     @Test

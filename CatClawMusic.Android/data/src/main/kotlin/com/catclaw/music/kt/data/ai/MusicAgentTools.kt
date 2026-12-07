@@ -5,7 +5,12 @@ import com.catclaw.music.kt.core.ai.WebFetchGateway
 import com.catclaw.music.kt.core.ai.WebOutcome
 import com.catclaw.music.kt.core.ai.WebSearcher
 import com.catclaw.music.kt.core.ai.MusicSourceRegistry
+import com.catclaw.music.kt.core.ai.AgentPlanStep
+import com.catclaw.music.kt.core.ai.AgentSkills
+import com.catclaw.music.kt.core.ai.AgentPlanStepStatus
 import com.catclaw.music.kt.core.ai.AgentTool
+import com.catclaw.music.kt.core.ai.AgentToolGroup
+import com.catclaw.music.kt.core.ai.AgentToolRisk
 import com.catclaw.music.kt.core.ai.ToolParamSchema
 import com.catclaw.music.kt.core.model.Song
 import com.catclaw.music.kt.core.net.HtmlText
@@ -25,6 +30,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -104,6 +110,8 @@ class MusicAgentTools @Inject constructor(
     private val downloads: com.catclaw.music.kt.core.ai.DownloadEnqueuer? = null,
     private val web: com.catclaw.music.kt.core.ai.WebFetchGateway? = null,
     private val browser: com.catclaw.music.kt.core.ai.BrowserNavigator? = null,
+    /** 计划状态；测试可不传，真机由 Hilt 注入 */
+    private val planStore: AgentPlanStore? = null,
 ) {
 
     val all: List<AgentTool> by lazy {
@@ -113,6 +121,7 @@ class MusicAgentTools @Inject constructor(
             CreatePlaylist(), AddSongToPlaylist(), RemoveSongFromPlaylist(), ListPlaylists(),
             GetPlaylistSongs(), DeletePlaylist(), AddToPlayQueue(), GetListeningStats(), FetchWebPage(),
             UpdateMusicSource(), KuwoDownload(), NeteaseDownload(), DownloadFile(), WebSearch(), BrowserOpen(),
+            UpdatePlan(), ExitPlanMode(), LoadSkill(),
         )
     }
 
@@ -355,6 +364,7 @@ class MusicAgentTools @Inject constructor(
     }
 
     inner class FetchWebPage : AgentTool {
+        override val group = AgentToolGroup.WEB
         override val name = "fetch_web_page"
         override val description =
             "抓取指定网页的正文内容（输入 URL），返回页面标题与可读文本。" +
@@ -404,6 +414,7 @@ class MusicAgentTools @Inject constructor(
      * `isReadOnly = true` 同 C#：它只读网页，不改播放器状态，可以和别的只读工具并行分派。
      */
     inner class BrowserOpen : AgentTool {
+        override val group = AgentToolGroup.WEB
         override val name = "browser_open"
         override val description =
             "打开内置浏览器加载指定网页，并读取页面渲染后的正文内容。" +
@@ -432,6 +443,8 @@ class MusicAgentTools @Inject constructor(
     }
 
     inner class UpdateMusicSource : AgentTool {
+        override val group = AgentToolGroup.SOURCE
+        override val risk = AgentToolRisk.EXTERNAL
         override val name = "update_music_source"
         override val description =
             "更新音乐源接口配置（酷我/网易云等），提交后自动验证可用性。当 kuwo_download / netease_download " +
@@ -589,6 +602,8 @@ class MusicAgentTools @Inject constructor(
 
     /** 酷我：免费直连且有真无损 FLAC，所以 C# 把它列为"下载某首歌"的首选 */
     inner class KuwoDownload : AgentTool {
+        override val group = AgentToolGroup.DOWNLOAD
+        override val risk = AgentToolRisk.EXTERNAL
         private val delegate = SourceDownloadTool(
             name = "kuwo_download",
             sourceId = "kuwo",
@@ -605,6 +620,8 @@ class MusicAgentTools @Inject constructor(
     }
 
     inner class NeteaseDownload : AgentTool {
+        override val group = AgentToolGroup.DOWNLOAD
+        override val risk = AgentToolRisk.EXTERNAL
         private val delegate = SourceDownloadTool(
             name = "netease_download",
             sourceId = "netease",
@@ -621,6 +638,8 @@ class MusicAgentTools @Inject constructor(
     }
 
     inner class DownloadFile : AgentTool {
+        override val group = AgentToolGroup.DOWNLOAD
+        override val risk = AgentToolRisk.EXTERNAL
         override val name = "download_file"
         override val description =
             "下载文件到本地（如音乐、图片、文档、安装包等），下载任务会出现在应用的下载管理里，支持查看进度。" +
@@ -650,6 +669,7 @@ class MusicAgentTools @Inject constructor(
     }
 
     inner class WebSearch : AgentTool {
+        override val group = AgentToolGroup.WEB
         override val name = "web_search"
         override val description =
             "在互联网上搜索信息，返回标题、链接与摘要，可以搜索新闻、知识、音乐资讯等内容。" +
@@ -808,6 +828,106 @@ class MusicAgentTools @Inject constructor(
             return resultJson("success" to true, "message" to "歌单已删除")
         }
     }
+
+    inner class LoadSkill : AgentTool {
+        override val group = AgentToolGroup.SKILL
+        override val name = "load_skill"
+        override val description =
+            "加载复杂流程的完整操作步骤。遇到下载、音源修复、联网查资料、歌单整理等任务时，" +
+                "先加载对应技能再执行；不要凭技能目录的一句话猜步骤。"
+        override val properties = mapOf(
+            "name" to ToolParamSchema(
+                "string",
+                "技能名：music-source-repair / download-workflow / web-research / playlist-curation",
+            ),
+        )
+        override val required = listOf("name")
+        override val isReadOnly = true
+
+        override suspend fun execute(argumentsJson: String): String {
+            val name = argString(argumentsJson, "name").trim()
+            val skill = AgentSkills.byName(name)
+                ?: return resultJson(
+                    "error" to "未知技能: $name",
+                    "available" to AgentSkills.all.joinToString(", ") { it.name },
+                )
+            return resultJson(
+                "name" to skill.name,
+                "description" to skill.description,
+                "content" to skill.body,
+            )
+        }
+    }
+
+    inner class UpdatePlan : AgentTool {
+        override val group = AgentToolGroup.PLAN
+        override val name = "update_plan"
+        override val description =
+            "维护当前多步任务的计划。objective 是目标；steps_json 是 JSON 数组，" +
+                "每项形如 {\"title\":\"步骤\",\"status\":\"pending|in_progress|completed\"}。整表替换，最多 12 步。"
+        override val properties = mapOf(
+            "objective" to ToolParamSchema("string", "这次任务的最终目标"),
+            "steps_json" to ToolParamSchema("string", "步骤 JSON 数组；status 可省略，默认 pending"),
+        )
+        override val required = listOf("objective", "steps_json")
+        override val isReadOnly = true
+
+        override suspend fun execute(argumentsJson: String): String {
+            val store = planStore ?: return resultJson("error" to "计划存储未接线")
+            val objective = argString(argumentsJson, "objective").trim()
+            val steps = parsePlanSteps(argString(argumentsJson, "steps_json"))
+            if (steps.isEmpty()) return resultJson("error" to "steps_json 必须是非空数组，每项至少包含 title")
+            store.update(objective, steps)
+            return resultJson(
+                "success" to true,
+                "steps" to steps.size,
+                "completed" to steps.count { it.status == AgentPlanStepStatus.COMPLETED },
+                "in_progress" to steps.firstOrNull { it.status == AgentPlanStepStatus.IN_PROGRESS }?.title.orEmpty(),
+            )
+        }
+    }
+
+    inner class ExitPlanMode : AgentTool {
+        override val group = AgentToolGroup.PLAN
+        override val name = "exit_plan_mode"
+        override val description =
+            "计划模式下提交最终计划，结束本轮规划并等待用户批准。plan 是完整 Markdown 计划，" +
+                "必须包含目标、步骤、影响范围、风险与待确认项；调用后不要继续执行写操作。"
+        override val properties = mapOf(
+            "plan" to ToolParamSchema("string", "完整 Markdown 计划，建议以 # 标题开头"),
+        )
+        override val required = listOf("plan")
+        override val isReadOnly = true
+        override val terminal = true
+
+        override suspend fun execute(argumentsJson: String): String {
+            val store = planStore ?: return resultJson("error" to "计划存储未接线")
+            val markdown = argString(argumentsJson, "plan").trim()
+            if (markdown.isBlank()) return resultJson("error" to "plan 不能为空")
+            store.review(markdown)
+            return resultJson(
+                "success" to true,
+                "status" to "awaiting_approval",
+                "message" to "计划已提交，等待用户批准；不要继续执行写操作",
+            )
+        }
+    }
+
+}
+
+private fun parsePlanSteps(raw: String): List<AgentPlanStep> {
+    val array = runCatching { Json.parseToJsonElement(raw) as? JsonArray }.getOrNull() ?: return emptyList()
+    return array.mapNotNull { element ->
+        val obj = element as? JsonObject ?: return@mapNotNull null
+        val title = (obj["title"] as? JsonPrimitive)?.content?.trim().orEmpty()
+        if (title.isEmpty()) return@mapNotNull null
+        val rawStatus = (obj["status"] as? JsonPrimitive)?.content.orEmpty()
+        AgentPlanStep(
+            title = title.take(120),
+            status = AgentPlanStepStatus.entries.firstOrNull { it.name.equals(rawStatus, ignoreCase = true) }
+                ?: AgentPlanStepStatus.PENDING,
+        )
+    }.take(12)
 }
 
 /** 播放模式的文字说明，供「切换模式」类工具与状态展示复用 */

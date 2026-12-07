@@ -23,6 +23,8 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,11 +49,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -79,6 +84,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -94,8 +101,9 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.catclaw.music.kt.R
-import com.catclaw.music.kt.core.ai.AgentConfirmation
 import com.catclaw.music.kt.core.ai.AgentPermission
+import com.catclaw.music.kt.core.ai.AgentPlan
+import com.catclaw.music.kt.core.ai.AgentPlanStepStatus
 import com.catclaw.music.kt.core.ai.AgentRunPolicy
 import com.catclaw.music.kt.core.ai.Bubble
 import com.catclaw.music.kt.core.ai.ChatAttachment
@@ -105,14 +113,21 @@ import com.catclaw.music.kt.ui.playback.PlayingViewModel
 import com.catclaw.music.kt.ui.player.CoverTile
 import com.catclaw.music.kt.ui.chat.voice.VoiceInputController
 import com.catclaw.music.kt.ui.chat.voice.EdgeTtsEngine
+import com.catclaw.music.kt.ui.chat.voice.CallSpeechCapture
 import com.catclaw.music.kt.ui.chat.voice.SystemTtsEngine
 import com.catclaw.music.kt.ui.chat.voice.TtsEngineKind
 import com.catclaw.music.kt.ui.chat.voice.TtsSettingsViewModel
 import com.catclaw.music.kt.ui.chat.voice.VoiceTts
 import com.catclaw.music.kt.ui.chat.voice.VoiceModelManager
 import com.catclaw.music.kt.ui.chat.voice.VoiceModelViewModel
+import com.catclaw.music.kt.ui.FloatingAssistantLauncher
+import com.catclaw.music.kt.ui.FloatingBallPreferences
+import com.catclaw.music.kt.ui.SystemFloatingBallSettingRow
+import com.catclaw.music.kt.ui.settings.AiSettingsScreen
 import com.catclaw.music.kt.ui.theme.BackTile
+import com.catclaw.music.kt.ui.theme.catClawBackground
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
+import com.catclaw.music.kt.ui.theme.liquidGlass
 import com.catclaw.music.kt.ui.theme.badgeTintOn
 import com.catclaw.music.kt.ui.theme.glassCard
 import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
@@ -149,13 +164,17 @@ fun ChatScreen(
     val title by viewModel.title.collectAsStateWithLifecycle()
     val policy by viewModel.policy.collectAsStateWithLifecycle()
     val approval by viewModel.approval.collectAsStateWithLifecycle()
-    val generatingImage by viewModel.generatingImage.collectAsStateWithLifecycle()
+    val agentPlan by viewModel.agentPlan.collectAsStateWithLifecycle()
     var text by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     // agent 抓网页时顶部会出现的小窗（可手动关）；宿主登记在 AgentBrowserPreview 里做
     val browserPreview = remember { AgentBrowserPreviewController() }
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
+    var quickSettingsOpen by remember { mutableStateOf(false) }
+    var aiSettingsOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { FloatingBallPreferences.attach(context) }
+    val ballEnabled by FloatingBallPreferences.enabled.collectAsStateWithLifecycle()
 
     // 语音输入（DSH Go / 微信式：文字模式长按输入框 / 语音模式按住「按住 说话」）
     val voiceVm: VoiceModelViewModel = hiltViewModel()
@@ -174,10 +193,10 @@ fun ChatScreen(
     var voicePartial by remember { mutableStateOf("") }
     var voiceLevel by remember { mutableFloatStateOf(0f) }
     var voiceCancelArmed by remember { mutableStateOf(false) }
+    var externalVoice by remember { mutableStateOf(false) }
     var voiceSheet by remember { mutableStateOf(false) }
     var inputMode by rememberSaveable { mutableStateOf(InputMode.TEXT) }
     var plusOpen by remember { mutableStateOf(false) }
-    var generateOpen by remember { mutableStateOf(false) }
     var attachments by remember { mutableStateOf<List<ChatAttachment>>(emptyList()) }
     var attachmentBusy by remember { mutableStateOf(false) }
     var callState by remember { mutableStateOf<VoiceCallState?>(null) }
@@ -186,6 +205,7 @@ fun ChatScreen(
     // 没权限时先弹说明窗，再引导去系统弹窗 / 系统设置（用户要求：不要只 Toast）
     var voicePermissionDialog by remember { mutableStateOf(false) }
     var voicePermissionBlocked by remember { mutableStateOf(false) }
+    var handledExternalVoice by rememberSaveable { mutableStateOf(0) }
 
     DisposableEffect(Unit) {
         onDispose { voiceController.release(); edgeTtsEngine.release(); systemTtsEngine.release() }
@@ -207,6 +227,7 @@ fun ChatScreen(
         voicePartial = ""
         voiceLevel = 0f
         voiceCancelArmed = false
+        externalVoice = false
     }
 
     fun voiceFailure(message: String) {
@@ -293,6 +314,76 @@ fun ChatScreen(
         }
     }
 
+    /** 应用外悬浮球长按：进入 App 后直接开录，说完点一下（或静音端点）发送。 */
+    fun startExternalVoice() {
+        if (voicePhase != VoicePhase.IDLE) return
+        keyboard?.hide()
+        if (!hasMicPermission(context)) {
+            val frameworkGranted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO,
+            ) == PackageManager.PERMISSION_GRANTED
+            voicePermissionBlocked = frameworkGranted
+            voicePermissionDialog = true
+            return
+        }
+        if (!voiceState.isReady) {
+            voiceSheet = true
+            return
+        }
+        externalVoice = true
+        voiceKind = VoiceKind.VOICE
+        voicePhase = VoicePhase.PREPARING
+        voicePartial = ""
+        voiceCancelArmed = false
+        voiceScope.launch {
+            val prepared = voiceController.prepare()
+            if (prepared.isFailure) {
+                externalVoice = false
+                voiceFailure(prepared.exceptionOrNull()?.message.orEmpty())
+                return@launch
+            }
+            if (voicePhase != VoicePhase.PREPARING) {
+                externalVoice = false
+                return@launch
+            }
+            voicePhase = VoicePhase.RECORDING
+            voiceController.start(
+                onPartial = { voicePartial = it },
+                onVolume = { voiceLevel = it },
+                onFinished = { finalText ->
+                    val canceled = voiceCancelArmed
+                    resetVoiceUi()
+                    if (!canceled && finalText.isBlank()) {
+                        Toast.makeText(context, R.string.voice_empty_hint, Toast.LENGTH_SHORT).show()
+                    }
+                    if (!canceled && finalText.isNotBlank()) {
+                        if (thinking) {
+                            text = if (text.isBlank()) finalText else text + finalText
+                            inputMode = InputMode.TEXT
+                            Toast.makeText(context, R.string.voice_ready_hint, Toast.LENGTH_SHORT).show()
+                        } else {
+                            viewModel.send(finalText, attachments)
+                            attachments = emptyList()
+                            Toast.makeText(context, R.string.voice_sent_hint, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                onError = { message ->
+                    externalVoice = false
+                    voiceFailure(message)
+                },
+            )
+        }
+    }
+
+    LaunchedEffect(FloatingAssistantLauncher.externalVoiceRequest) {
+        val request = FloatingAssistantLauncher.externalVoiceRequest
+        if (request > handledExternalVoice) {
+            handledExternalVoice = request
+            if (voicePhase == VoicePhase.IDLE) startExternalVoice()
+        }
+    }
     fun moveVoicePress(upward: Boolean) {
         voiceCancelArmed = upward
     }
@@ -378,12 +469,14 @@ fun ChatScreen(
         plusOpen = false
         resumePlaybackAfterCall = playingViewModel.state.value.isPlaying
         if (resumePlaybackAfterCall) playingViewModel.toggle()
+        val capture = CallSpeechCapture(voiceVm.manager)
+        capture.pause = ttsSettings.voicePause.value
         val session = VoiceCallSession(
-            voiceController = voiceController,
+            capture = capture,
             ttsEngine = ttsEngine,
             greeting = context.getString(R.string.chat_call_greeting),
             scope = voiceScope,
-            sendAndAwait = viewModel::sendAndAwait,
+            sendAndStream = viewModel::sendAndStream,
             onState = { callState = it },
         )
         callSession = session
@@ -439,7 +532,34 @@ fun ChatScreen(
 
     // ＋ 面板压着聊天页时，系统返回键先关面板（否则会直接退出聊天）
     BackHandler(enabled = plusOpen) { plusOpen = false }
-    BackHandler(enabled = generateOpen) { generateOpen = false }
+    // ＋ 面板交给根层画：聊天页在 backdropSource 内部，自己画液态玻璃会采到自己。
+    // 根层挂点与播放页「更多」菜单同一个，直接复用那套真玻璃。
+    DisposableEffect(plusOpen, policy) {
+        if (plusOpen) {
+            val request = ChatPlusRequest {
+                PlusPanel(
+                    policy = policy,
+                    onPermissionChange = viewModel::setPermission,
+                    onPlanChange = viewModel::setPlanMode,
+                    onTile = { tile ->
+                        when (tile) {
+                            PlusTile.ALBUM -> launchSafely { albumLauncher.launch("image/*") }
+                            PlusTile.CAMERA -> launchSafely { cameraLauncher.launch(null) }
+                            PlusTile.FILE -> launchSafely { fileLauncher.launch(arrayOf("*/*")) }
+                            PlusTile.CALL -> startVoiceCall()
+                        }
+                        plusOpen = false
+                    },
+                    onDismiss = { plusOpen = false },
+                )
+            }
+            setChatPlusRequest(request)
+            onDispose { setChatPlusRequest(null) }
+        } else {
+            setChatPlusRequest(null)
+            onDispose {}
+        }
+    }
     BackHandler(enabled = callSession != null) { endVoiceCall() }
 
     // 语音：返回键先取消录音、再关下载面板，最后才是退出聊天
@@ -449,6 +569,8 @@ fun ChatScreen(
     }
     BackHandler(enabled = voiceSheet) { voiceSheet = false }
     BackHandler(enabled = voicePermissionDialog) { voicePermissionDialog = false }
+    BackHandler(enabled = quickSettingsOpen) { quickSettingsOpen = false }
+    BackHandler(enabled = aiSettingsOpen) { aiSettingsOpen = false }
 
     // 滚到列表末端（= 最旧的一侧）时翻下一页。判据挂在**可见项**上而不是 `messages.size` 上：
     // 挂消息数的话只有来新消息才顺带判一次，用户往上滚到顶什么都等不到
@@ -474,7 +596,7 @@ fun ChatScreen(
                 .fillMaxSize()
                 .imePadding(),
         ) {
-            ChatHeader(onBack = onBack)
+            ChatHeader(onBack = onBack, onSettings = { quickSettingsOpen = true })
 
             AgentBrowserPreview(controller = browserPreview)
 
@@ -502,6 +624,15 @@ fun ChatScreen(
                         onCopy = { content -> copyToClipboard(context, content) },
                     )
                 }
+            }
+
+            agentPlan?.let { plan ->
+                Spacer(Modifier.height(8.dp))
+                ChatPlanCard(
+                    plan = plan,
+                    onApprove = viewModel::approvePlan,
+                    onRevise = viewModel::revisePlan,
+                )
             }
 
             ChatDock(
@@ -533,39 +664,8 @@ fun ChatScreen(
             )
         }
 
-        if (plusOpen) {
-            PlusPanel(
-                policy = policy,
-                onPermissionChange = viewModel::setPermission,
-                onPlanChange = viewModel::setPlanMode,
-                onConfirmChange = viewModel::setConfirmation,
-                onTile = { tile ->
-                    when (tile) {
-                        PlusTile.ALBUM -> launchSafely { albumLauncher.launch("image/*") }
-                        PlusTile.CAMERA -> launchSafely { cameraLauncher.launch(null) }
-                        PlusTile.FILE -> launchSafely { fileLauncher.launch(arrayOf("*/*")) }
-                        PlusTile.GENERATE -> generateOpen = true
-                        PlusTile.CALL -> startVoiceCall()
-                    }
-                    plusOpen = false
-                },
-                onDismiss = { plusOpen = false },
-            )
-        }
-
-        if (generateOpen) {
-            GenerateImageSheet(
-                busy = generatingImage,
-                onGenerate = { prompt ->
-                    generateOpen = false
-                    viewModel.generateImage(prompt)
-                },
-                onDismiss = { generateOpen = false },
-            )
-        }
-
         callState?.let { state ->
-            VoiceCallOverlay(state = state, onHangUp = { endVoiceCall() })
+            VoiceCallOverlay(state = state, onHangUp = { endVoiceCall() }, onInterrupt = { callSession?.interrupt() })
         }
 
         approval?.let { request ->
@@ -583,6 +683,8 @@ fun ChatScreen(
                 partial = voicePartial,
                 level = voiceLevel,
                 cancelArmed = voiceCancelArmed,
+                auto = externalVoice,
+                onAutoStop = { endVoicePress(canceled = false) },
             )
         }
 
@@ -603,6 +705,212 @@ fun ChatScreen(
                 onDismiss = { voicePermissionDialog = false },
             )
         }
+
+        if (quickSettingsOpen) {
+            AiQuickSettingsDialog(
+                ballEnabled = ballEnabled,
+                onBallEnabledChange = { FloatingBallPreferences.setEnabled(context, it) },
+                onOpenAiSettings = {
+                    quickSettingsOpen = false
+                    aiSettingsOpen = true
+                },
+                onOpenVoiceSettings = {
+                    quickSettingsOpen = false
+                    voiceSheet = true
+                },
+                onDismiss = { quickSettingsOpen = false },
+            )
+        }
+
+        if (aiSettingsOpen) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .catClawBackground()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+            ) {
+                AiSettingsScreen(onBack = { aiSettingsOpen = false })
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiQuickSettingsDialog(
+    ballEnabled: Boolean,
+    onBallEnabledChange: (Boolean) -> Unit,
+    onOpenAiSettings: () -> Unit,
+    onOpenVoiceSettings: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = LocalCatClawPalette.current
+    val ink = Color(palette.textPrimary)
+    val sub = Color(palette.textSecondary)
+    val accent = Color(palette.primaryLight)
+    val scrimInteraction = remember { MutableInteractionSource() }
+    val cardInteraction = remember { MutableInteractionSource() }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.52f))
+                .clickable(
+                    interactionSource = scrimInteraction,
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                    .glassCard(palette = palette, corner = 28)
+                    .clickable(interactionSource = cardInteraction, indication = null) {}
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(38.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(ink.copy(alpha = 0.16f)),
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("AI 设置", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = ink)
+                        Spacer(Modifier.height(3.dp))
+                        Text("常用功能，改完立即生效", fontSize = 11.sp, color = sub.copy(alpha = 0.65f))
+                    }
+                    Text(
+                        text = "完成",
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onDismiss)
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = accent,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .toggleable(
+                            value = ballEnabled,
+                            onValueChange = onBallEnabledChange,
+                        )
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    QuickGlyph("球", accent)
+                    Spacer(Modifier.width(11.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("应用内悬浮球", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = ink)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            if (ballEnabled) "只在猫爪音乐内显示" else "已关闭，不显示小助手",
+                            fontSize = 10.5.sp,
+                            color = sub.copy(alpha = 0.62f),
+                        )
+                    }
+                    Switch(
+                        checked = ballEnabled,
+                        onCheckedChange = null,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = accent.copy(alpha = 0.85f),
+                            uncheckedThumbColor = ink.copy(alpha = 0.75f),
+                            uncheckedTrackColor = Color.White.copy(alpha = 0.12f),
+                            uncheckedBorderColor = Color.White.copy(alpha = 0.18f),
+                        ),
+                    )
+                }
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    color = ink.copy(alpha = 0.07f),
+                )
+                SystemFloatingBallSettingRow()
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    color = ink.copy(alpha = 0.07f),
+                )
+                QuickSettingsLink(
+                    glyph = "AI",
+                    title = "AI 服务与模型",
+                    subtitle = "服务商、API Key、模型、记忆",
+                    accent = accent,
+                    onClick = onOpenAiSettings,
+                )
+                QuickSettingsLink(
+                    glyph = "声",
+                    title = "语音模型",
+                    subtitle = "本地语音识别模型的下载与管理",
+                    accent = accent,
+                    onClick = onOpenVoiceSettings,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "悬浮球开关保存在本机，下次启动仍然生效。",
+                    fontSize = 9.5.sp,
+                    color = sub.copy(alpha = 0.42f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickSettingsLink(
+    glyph: String,
+    title: String,
+    subtitle: String,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    val palette = LocalCatClawPalette.current
+    val ink = Color(palette.textPrimary)
+    val sub = Color(palette.textSecondary)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        QuickGlyph(glyph, accent)
+        Spacer(Modifier.width(11.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = ink)
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, fontSize = 10.5.sp, color = sub.copy(alpha = 0.62f))
+        }
+        Text("›", fontSize = 22.sp, color = sub.copy(alpha = 0.5f))
+    }
+}
+
+@Composable
+private fun QuickGlyph(glyph: String, accent: Color) {
+    val shape = RoundedCornerShape(11.dp)
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(shape)
+            .background(accent.copy(alpha = 0.12f))
+            .border(1.dp, accent.copy(alpha = 0.22f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(glyph, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accent)
     }
 }
 
@@ -650,7 +958,10 @@ private fun openAppSettings(context: Context) {
 }
 
 @Composable
-private fun ChatHeader(onBack: () -> Unit) {
+private fun ChatHeader(
+    onBack: () -> Unit,
+    onSettings: () -> Unit,
+) {
     val palette = LocalCatClawPalette.current
     Row(
         modifier = Modifier
@@ -684,6 +995,30 @@ private fun ChatHeader(onBack: () -> Unit) {
                 )
             }
         }
+        Spacer(Modifier.width(8.dp))
+        ChatSettingsTile(onClick = onSettings)
+    }
+}
+
+@Composable
+private fun ChatSettingsTile(onClick: () -> Unit) {
+    val palette = LocalCatClawPalette.current
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(shape)
+            .background(Color(palette.textPrimary).copy(alpha = 0.09f))
+            .border(1.dp, Color(palette.textPrimary).copy(alpha = 0.15f), shape)
+            .clickable(onClickLabel = "AI 设置") { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_ai_settings),
+            contentDescription = "AI 设置",
+            tint = Color(palette.textPrimary).copy(alpha = 0.88f),
+            modifier = Modifier.size(21.dp),
+        )
     }
 }
 
@@ -758,6 +1093,128 @@ private fun ChatMessageRow(
                 )
             }
         }
+    }
+}
+
+/** 聊天页底部的计划/任务卡：与 ＋ 面板同一套玻璃语言，不遮挡输入行。 */
+@Composable
+private fun ChatPlanCard(
+    plan: AgentPlan,
+    onApprove: () -> Unit,
+    onRevise: () -> Unit,
+) {
+    val palette = LocalCatClawPalette.current
+    val ink = Color(palette.textPrimary)
+    val sub = Color(palette.textSecondary)
+    val accent = Color(highlightOnGlassCard(palette))
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .glassCard(palette = palette, corner = 18)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.chat_plan_title),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = ink,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "${plan.completed}/${plan.steps.size}",
+                fontSize = 11.sp,
+                color = sub,
+            )
+        }
+        if (plan.objective.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = plan.objective,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                color = sub,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        plan.steps.take(4).forEach { step ->
+            Spacer(Modifier.height(5.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = when (step.status) {
+                        AgentPlanStepStatus.COMPLETED -> "✓"
+                        AgentPlanStepStatus.IN_PROGRESS -> "●"
+                        AgentPlanStepStatus.PENDING -> "○"
+                    },
+                    fontSize = 11.sp,
+                    color = if (step.status == AgentPlanStepStatus.COMPLETED) accent else sub,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = step.title,
+                    fontSize = 11.5.sp,
+                    color = if (step.status == AgentPlanStepStatus.IN_PROGRESS) ink else sub,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (plan.steps.size > 4) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "+${plan.steps.size - 4}",
+                fontSize = 10.5.sp,
+                color = sub.copy(alpha = 0.7f),
+            )
+        }
+        if (plan.awaitingApproval) {
+            Spacer(Modifier.height(9.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlanButton(
+                    text = stringResource(R.string.chat_plan_approve),
+                    primary = true,
+                    onClick = onApprove,
+                    modifier = Modifier.weight(1f),
+                )
+                PlanButton(
+                    text = stringResource(R.string.chat_plan_revise),
+                    primary = false,
+                    onClick = onRevise,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanButton(
+    text: String,
+    primary: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalCatClawPalette.current
+    val ink = Color(palette.textPrimary)
+    Box(
+        modifier = modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (primary) Color(palette.primary).copy(alpha = 0.22f)
+                else ink.copy(alpha = 0.07f),
+            )
+            .border(
+                1.dp,
+                if (primary) Color(palette.primary).copy(alpha = 0.45f) else ink.copy(alpha = 0.13f),
+                RoundedCornerShape(12.dp),
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ink)
     }
 }
 
@@ -1093,8 +1550,8 @@ private enum class VoiceKind { VOICE, EDIT }
 /** 输入栏模式：文字 / 语音 */
 private enum class InputMode { TEXT, VOICE }
 
-/** ＋ 面板的五个入口 */
-private enum class PlusTile { ALBUM, CAMERA, FILE, GENERATE, CALL }
+/** ＋ 面板的四个入口 */
+private enum class PlusTile { ALBUM, CAMERA, FILE, CALL }
 
 private const val MAX_ATTACHMENTS = 6
 
@@ -1203,7 +1660,7 @@ private fun ChatMiniPlayer(playingViewModel: PlayingViewModel) {
                 .fillMaxWidth()
                 .height(2.dp),
         ) {
-            drawRect(color = Color.White.copy(alpha = 0.10f))
+            drawRect(color = Color(palette.textPrimary).copy(alpha = 0.10f))
             drawRect(
                 color = progressColor,
                 size = Size(width = this.size.width * fraction, height = this.size.height),
@@ -1492,6 +1949,8 @@ private fun VoiceHoldOverlay(
     partial: String,
     level: Float,
     cancelArmed: Boolean,
+    auto: Boolean = false,
+    onAutoStop: () -> Unit = {},
 ) {
     val palette = LocalCatClawPalette.current
     val ink = Color(palette.textPrimary)
@@ -1506,11 +1965,17 @@ private fun VoiceHoldOverlay(
     }
     val shape = RoundedCornerShape(18.dp)
     val showText = kind == VoiceKind.EDIT && partial.isNotBlank()
+    val tapSource = remember { MutableInteractionSource() }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.38f)),
+            .background(Color.Black.copy(alpha = 0.38f))
+            .clickable(
+                enabled = auto,
+                interactionSource = tapSource,
+                indication = null,
+            ) { onAutoStop() },
     ) {
         Column(
             modifier = Modifier
@@ -1586,38 +2051,44 @@ private fun VoiceHoldOverlay(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = stringResource(
-                        when {
-                            cancelArmed -> R.string.voice_hold_cancel_hint
-                            kind == VoiceKind.EDIT -> R.string.voice_hint_edit
-                            else -> R.string.voice_hold_hint
-                        },
-                    ),
+                    text = if (auto) {
+                        "点一下结束并发送 · 返回键取消"
+                    } else {
+                        stringResource(
+                            when {
+                                cancelArmed -> R.string.voice_hold_cancel_hint
+                                kind == VoiceKind.EDIT -> R.string.voice_hint_edit
+                                else -> R.string.voice_hold_hint
+                            },
+                        )
+                    },
                     fontSize = 13.sp,
                     color = onVoice.copy(alpha = 0.9f),
                 )
             }
         }
 
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 22.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            VoiceZone(
-                label = stringResource(R.string.voice_zone_cancel),
-                active = cancelArmed,
-            )
-            VoiceZone(
-                label = stringResource(
-                    if (kind == VoiceKind.EDIT) R.string.voice_zone_edit else R.string.voice_zone_transcribe,
-                ),
-                active = !cancelArmed,
-            )
+        if (!auto) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 22.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                VoiceZone(
+                    label = stringResource(R.string.voice_zone_cancel),
+                    active = cancelArmed,
+                )
+                VoiceZone(
+                    label = stringResource(
+                        if (kind == VoiceKind.EDIT) R.string.voice_zone_edit else R.string.voice_zone_transcribe,
+                    ),
+                    active = !cancelArmed,
+                )
+            }
         }
     }
 }
@@ -1956,40 +2427,35 @@ private fun VoiceTextButton(label: String, color: Color, onClick: () -> Unit) {
 
 
 /**
- * ＋ 面板：五个真实入口 + 本对话（权限 / 计划模式）+ 手机操控（确认方式）。
+ * ＋ 面板：相册 / 拍照 / 文件 / 语音通话四个真实入口 + 本对话（权限 / 计划模式）。
  *
- * 相册/拍照/文件会读取内容并进入消息；生成走图片端点；通话复用离线识别 + Edge 在线语音。
- * 权限、计划模式与确认方式由 [AgentRunPolicy] 直接约束 Agent 的工具集合与执行过程。
+ * 面板由 [ChatPlusHost] 在 CatClawRoot 根层绘制，和播放页「更多」菜单同级；
+ * 这里直接用那套 liquidGlass，不再自己录 backdrop / 拼模糊。
  */
 @Composable
 private fun PlusPanel(
     policy: AgentRunPolicy,
     onPermissionChange: (AgentPermission) -> Unit,
     onPlanChange: (Boolean) -> Unit,
-    onConfirmChange: (AgentConfirmation) -> Unit,
     onTile: (PlusTile) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val palette = LocalCatClawPalette.current
     val ink = Color(palette.textPrimary)
     val sub = Color(palette.textSecondary)
+    val accent = Color(highlightOnGlassCard(palette))
     val permissionLabels = mapOf(
         AgentPermission.FULL to stringResource(R.string.chat_plus_perm_full),
         AgentPermission.LIBRARY to stringResource(R.string.chat_plus_perm_workspace),
         AgentPermission.READ_ONLY to stringResource(R.string.chat_plus_perm_readonly),
     )
-    val confirmLabels = mapOf(
-        AgentConfirmation.ALWAYS to stringResource(R.string.chat_plus_confirm_always),
-        AgentConfirmation.ASK to stringResource(R.string.chat_plus_confirm_ask),
-        AgentConfirmation.TASK to stringResource(R.string.chat_plus_confirm_task),
-    )
     val tiles = listOf(
         PlusTileSpec(PlusTile.ALBUM, R.drawable.ic_photo, R.string.chat_plus_album, palette.primary),
         PlusTileSpec(PlusTile.CAMERA, R.drawable.ic_camera, R.string.chat_plus_camera, palette.primaryLight),
         PlusTileSpec(PlusTile.FILE, R.drawable.ic_nav_folder, R.string.chat_plus_file, palette.accent),
-        PlusTileSpec(PlusTile.GENERATE, R.drawable.ic_spark, R.string.chat_plus_generate, palette.primaryDark),
         PlusTileSpec(PlusTile.CALL, R.drawable.ic_call, R.string.chat_plus_call, palette.primary),
     )
+    var permissionOpen by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -2002,15 +2468,8 @@ private fun PlusPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(10.dp)
-                .clip(RoundedCornerShape(30.dp))
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color(palette.backgroundStops.first().argb).copy(alpha = 0.98f),
-                        1f to Color(palette.backgroundStops.last().argb).copy(alpha = 0.98f),
-                    ),
-                )
-                .border(1.dp, ink.copy(alpha = 0.18f), RoundedCornerShape(30.dp))
+                .padding(horizontal = 10.dp, vertical = 12.dp)
+                .liquidGlass(palette = palette, corner = 28)
                 .clickable(enabled = false) {}
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -2026,7 +2485,7 @@ private fun PlusPanel(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 tiles.forEach { spec ->
                     PlusTileItem(
@@ -2051,11 +2510,44 @@ private fun PlusPanel(
                 PlusPanelRow(
                     label = stringResource(R.string.chat_plus_permission),
                     value = permissionLabels.getValue(policy.permission),
-                    onClick = {
-                        val values = AgentPermission.entries
-                        onPermissionChange(values[(values.indexOf(policy.permission) + 1) % values.size])
-                    },
+                    chevron = if (permissionOpen) "\u2303" else "\u2304",
+                    onClick = { permissionOpen = !permissionOpen },
                 )
+                if (permissionOpen) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                    ) {
+                        AgentPermission.entries.forEach { permission ->
+                            val selected = permission == policy.permission
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (selected) Color(palette.primary).copy(alpha = 0.12f)
+                                        else Color.Transparent,
+                                    )
+                                    .clickable {
+                                        onPermissionChange(permission)
+                                        permissionOpen = false
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = permissionLabels.getValue(permission),
+                                    fontSize = 13.5.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (selected) accent else ink,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                if (selected) Text("\u2713", fontSize = 13.sp, color = accent)
+                            }
+                        }
+                    }
+                }
                 PlusPanelRow(
                     label = stringResource(R.string.chat_plus_plan),
                     value = null,
@@ -2071,27 +2563,6 @@ private fun PlusPanel(
                                 uncheckedTrackColor = ink.copy(alpha = 0.18f),
                             ),
                         )
-                    },
-                )
-            }
-
-            Text(
-                text = stringResource(R.string.chat_plus_section_phone),
-                fontSize = 12.sp,
-                color = sub,
-                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp, start = 2.dp),
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .glassCard(palette = palette, corner = 18),
-            ) {
-                PlusPanelRow(
-                    label = stringResource(R.string.chat_plus_confirm),
-                    value = confirmLabels.getValue(policy.confirmation),
-                    onClick = {
-                        val values = AgentConfirmation.entries
-                        onConfirmChange(values[(values.indexOf(policy.confirmation) + 1) % values.size])
                     },
                 )
             }
@@ -2119,6 +2590,7 @@ private fun PlusTileItem(spec: PlusTileSpec, modifier: Modifier, onClick: () -> 
     val palette = LocalCatClawPalette.current
     val ink = Color(palette.textPrimary)
     val tint = Color(spec.tint)
+    val shape = RoundedCornerShape(18.dp)
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
@@ -2129,14 +2601,33 @@ private fun PlusTileItem(spec: PlusTileSpec, modifier: Modifier, onClick: () -> 
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(shape)
                 .background(
-                    Brush.verticalGradient(
-                        0f to tint.copy(alpha = 0.32f),
-                        1f to tint.copy(alpha = 0.14f),
+                    Brush.linearGradient(
+                        listOf(
+                            tint.copy(alpha = 0.30f),
+                            ink.copy(alpha = 0.05f),
+                            tint.copy(alpha = 0.10f),
+                        ),
                     ),
                 )
-                .border(1.dp, tint.copy(alpha = 0.38f), RoundedCornerShape(18.dp)),
+                .background(
+                    Brush.verticalGradient(
+                        0f to ink.copy(alpha = 0.16f),
+                        0.45f to Color.Transparent,
+                    ),
+                )
+                .border(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            ink.copy(alpha = 0.30f),
+                            tint.copy(alpha = 0.22f),
+                            ink.copy(alpha = 0.06f),
+                        ),
+                    ),
+                    shape,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -2161,6 +2652,7 @@ private fun PlusPanelRow(
     label: String,
     value: String?,
     onClick: () -> Unit,
+    chevron: String = "›",
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val palette = LocalCatClawPalette.current
@@ -2178,7 +2670,7 @@ private fun PlusPanelRow(
         if (value != null) {
             Text(text = value, fontSize = 12.5.sp, color = sub)
             Spacer(Modifier.width(4.dp))
-            Text(text = "›", fontSize = 16.sp, color = sub.copy(alpha = 0.7f))
+            Text(text = chevron, fontSize = 16.sp, color = sub.copy(alpha = 0.7f))
         } else {
             trailing?.invoke()
         }

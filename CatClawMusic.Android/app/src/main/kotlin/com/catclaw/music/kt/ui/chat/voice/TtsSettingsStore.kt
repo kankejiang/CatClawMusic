@@ -36,6 +36,36 @@ class TtsSettingsStore @Inject constructor(
         prefs.edit().putString(KEY_ENGINE, kind.name).apply()
     }
 
+    private val _voicePrompt = MutableStateFlow(prefs.getString(KEY_VOICE_PROMPT, "").orEmpty())
+    val voicePrompt: StateFlow<String> = _voicePrompt.asStateFlow()
+
+    /** 默认关闭：语音通话优先首句速度，需要更稳的推理时再打开。 */
+    private val _voiceThinking = MutableStateFlow(prefs.getBoolean(KEY_VOICE_THINKING, false))
+    val voiceThinking: StateFlow<Boolean> = _voiceThinking.asStateFlow()
+
+    private val _voicePause = MutableStateFlow(
+        TurnPause.entries.firstOrNull {
+            it.name.equals(prefs.getString(KEY_VOICE_PAUSE, TurnPause.NORMAL.name), ignoreCase = true)
+        } ?: TurnPause.NORMAL,
+    )
+    val voicePause: StateFlow<TurnPause> = _voicePause.asStateFlow()
+
+    fun setVoicePrompt(value: String) {
+        val clipped = value.take(1_200)
+        _voicePrompt.value = clipped
+        prefs.edit().putString(KEY_VOICE_PROMPT, clipped).apply()
+    }
+
+    fun setVoiceThinking(enabled: Boolean) {
+        _voiceThinking.value = enabled
+        prefs.edit().putBoolean(KEY_VOICE_THINKING, enabled).apply()
+    }
+
+    fun setVoicePause(pause: TurnPause) {
+        _voicePause.value = pause
+        prefs.edit().putString(KEY_VOICE_PAUSE, pause.name).apply()
+    }
+
     private fun load(): TtsEngineKind = runCatching {
         TtsEngineKind.valueOf(prefs.getString(KEY_ENGINE, TtsEngineKind.EDGE.name) ?: TtsEngineKind.EDGE.name)
     }.getOrDefault(TtsEngineKind.EDGE)
@@ -43,6 +73,9 @@ class TtsSettingsStore @Inject constructor(
     private companion object {
         const val PREFS = "voice_tts"
         const val KEY_ENGINE = "engine"
+        const val KEY_VOICE_PROMPT = "voice_prompt"
+        const val KEY_VOICE_THINKING = "voice_thinking"
+        const val KEY_VOICE_PAUSE = "voice_pause"
     }
 }
 
@@ -52,6 +85,12 @@ class TtsSettingsViewModel @Inject constructor(
 ) : ViewModel() {
 
     val engine: StateFlow<TtsEngineKind> = store.engine
+    val voicePrompt: StateFlow<String> = store.voicePrompt
+    val voiceThinking: StateFlow<Boolean> = store.voiceThinking
+    val voicePause: StateFlow<TurnPause> = store.voicePause
 
     fun setEngine(kind: TtsEngineKind) = store.setEngine(kind)
+    fun setVoicePrompt(value: String) = store.setVoicePrompt(value)
+    fun setVoiceThinking(enabled: Boolean) = store.setVoiceThinking(enabled)
+    fun setVoicePause(pause: TurnPause) = store.setVoicePause(pause)
 }

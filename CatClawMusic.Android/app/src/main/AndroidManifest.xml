@@ -29,6 +29,7 @@
     <!-- 后台播放保活 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" android:minSdkVersion="34" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" android:minSdkVersion="34" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- 通知栏播放控制器（Android 13+） -->
@@ -51,11 +52,18 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
-    <!-- 桌面歌词悬浮窗 -->
+    <!-- 桌面歌词 / 应用外悬浮球：显示在其他应用上层 -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- 音频可视化 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Android 11+ 包可见性：系统 TTS 需要查询已安装引擎，否则 getEngines() 可能为空 -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
         android:name=".CatClawApplication"
@@ -99,6 +107,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 应用外悬浮球麦克风保活：没有这个前台服务，退到后台后 Recording 会被系统拒绝 -->
+        <service
+            android:name=".ui.FloatingBallOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="microphone"
+            android:stopWithTask="false" />
+
         <!-- 诊断包分享：按文件授权给接收方，不放开整个目录 -->
         <provider
             android:name="androidx.core.content.FileProvider"

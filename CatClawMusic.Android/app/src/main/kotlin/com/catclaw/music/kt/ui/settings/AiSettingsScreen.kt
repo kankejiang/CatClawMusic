@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,15 +40,18 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.catclaw.music.kt.R
 import com.catclaw.music.kt.core.ai.ChatMemoryRules
+import com.catclaw.music.kt.core.ai.AgentTraceLog
 import com.catclaw.music.kt.core.ai.LlmConfig
 import com.catclaw.music.kt.core.ai.LlmProviderInfo
 import com.catclaw.music.kt.core.theme.CatClawPalette
 import com.catclaw.music.kt.ui.theme.BackTile
+import com.catclaw.music.kt.ui.SystemFloatingBallSettingRow
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.PillLabel
 import com.catclaw.music.kt.ui.chat.voice.VoiceModelManager
 import com.catclaw.music.kt.ui.chat.voice.VoiceModelViewModel
 import com.catclaw.music.kt.ui.chat.voice.TtsEngineKind
+import com.catclaw.music.kt.ui.chat.voice.TurnPause
 import com.catclaw.music.kt.ui.chat.voice.TtsSettingsViewModel
 import com.catclaw.music.kt.ui.theme.glassCard
 import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
@@ -78,7 +82,9 @@ fun AiSettingsPanel(viewModel: SettingsViewModel = hiltViewModel()) {
     }
     var apiKey by remember(current?.apiKey) { mutableStateOf(current?.apiKey.orEmpty()) }
     var model by remember(current?.model) { mutableStateOf(current?.model.orEmpty()) }
-    var imageModel by remember(current?.imageModel) { mutableStateOf(current?.imageModel.orEmpty()) }
+    var contextWindow by remember(current?.contextWindowTokens) {
+        mutableStateOf(current?.contextWindowTokens?.takeIf { it > 0 }?.toString().orEmpty())
+    }
 
     var providerOpen by remember { mutableStateOf(false) }
     var modelOpen by remember { mutableStateOf(false) }
@@ -127,7 +133,6 @@ fun AiSettingsPanel(viewModel: SettingsViewModel = hiltViewModel()) {
                             // 换服务商 = 换一家账号体系：Key 与模型都要重来
                             apiKey = ""
                             model = p.defaultModel
-                            imageModel = ""
                             fetched = null
                             statusOk = null
                         },
@@ -194,7 +199,6 @@ fun AiSettingsPanel(viewModel: SettingsViewModel = hiltViewModel()) {
                         apiUrl = provider.defaultApiUrl,
                         apiKey = apiKey.trim(),
                         model = model.ifBlank { provider.defaultModel },
-                        imageModel = imageModel.trim(),
                         enabled = true,
                     )
                     viewModel.fetchModels(draft) { list ->
@@ -290,13 +294,20 @@ fun AiSettingsPanel(viewModel: SettingsViewModel = hiltViewModel()) {
         }
     }
 
-    // ④ 图片生成模型（＋ 面板的「生成」使用；留空则回落到当前对话模型）
+    // ④ 上下文窗口
     AiCard {
-        AiLabel(stringResource(R.string.ai_image_model), sub)
+        AiLabel(stringResource(R.string.ai_context_window), sub)
+        Text(
+            text = stringResource(R.string.ai_context_window_hint),
+            fontSize = 11.sp,
+            lineHeight = 16.sp,
+            color = sub.copy(alpha = 0.75f),
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(48.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(ink.copy(alpha = 0.05f))
                 .border(1.dp, ink.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
@@ -304,23 +315,72 @@ fun AiSettingsPanel(viewModel: SettingsViewModel = hiltViewModel()) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicTextField(
-                value = imageModel,
-                onValueChange = { imageModel = it },
+                value = contextWindow,
+                onValueChange = { input -> contextWindow = input.filter(Char::isDigit).take(7) },
                 singleLine = true,
                 textStyle = TextStyle(color = ink, fontSize = 14.sp),
                 modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    if (contextWindow.isEmpty()) {
+                        Text("32768", fontSize = 14.sp, color = sub.copy(alpha = 0.55f))
+                    }
+                    inner()
+                },
+            )
+            Text("tokens", fontSize = 11.sp, color = sub)
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillLabel(
+                text = stringResource(R.string.ai_context_window_save),
+                onClick = {
+                    val base = current ?: LlmConfig(
+                        name = provider.name,
+                        provider = providerId,
+                        apiUrl = provider.defaultApiUrl,
+                        apiKey = apiKey.trim(),
+                        model = model.ifBlank { provider.defaultModel },
+                    )
+                    viewModel.saveConfig(
+                        base.copy(contextWindowTokens = contextWindow.toIntOrNull()?.coerceAtLeast(0) ?: 0),
+                    )
+                },
+                filled = true,
             )
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.ai_image_model_hint),
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-            color = sub.copy(alpha = 0.7f),
-        )
     }
 
-    // ⑤ 长期记忆
+    // ⑤ Agent 诊断（只显示最近一轮，不参与聊天）
+    val trace = AgentTraceLog.last
+    AiCard {
+        AiLabel(stringResource(R.string.ai_agent_trace), sub)
+        if (trace == null) {
+            Text(
+                text = stringResource(R.string.ai_agent_trace_empty),
+                fontSize = 12.sp,
+                color = sub.copy(alpha = 0.75f),
+            )
+        } else {
+            Text(
+                text = stringResource(
+                    R.string.ai_agent_trace_stats,
+                    trace.rounds,
+                    trace.toolCalls,
+                    trace.compactions,
+                ),
+                fontSize = 12.sp,
+                color = ink,
+            )
+            Text(
+                text = stringResource(R.string.ai_agent_trace_stop, trace.estimatedTokens, trace.stopReason),
+                fontSize = 11.sp,
+                color = sub.copy(alpha = 0.8f),
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+
+    // ⑥ 长期记忆
     AiCard {
         Row(
             modifier = Modifier.fillMaxWidth().clickable { memoryOpen = !memoryOpen },
@@ -564,6 +624,8 @@ fun AiSettingsScreen(
             modifier = Modifier.padding(bottom = 14.dp),
         )
         AiSettingsPanel(viewModel)
+        Spacer(Modifier.height(14.dp))
+        SystemFloatingBallSettingRow(card = true)
         VoiceInputCard()
         VoiceSynthesisCard()
         Spacer(Modifier.height(24.dp))
@@ -692,6 +754,9 @@ private fun VoiceSynthesisCard(viewModel: TtsSettingsViewModel = hiltViewModel()
     val ink = Color(palette.textPrimary)
     val sub = Color(palette.textSecondary)
     val kind by viewModel.engine.collectAsStateWithLifecycle()
+    val voicePrompt by viewModel.voicePrompt.collectAsStateWithLifecycle()
+    val voiceThinking by viewModel.voiceThinking.collectAsStateWithLifecycle()
+    val voicePause by viewModel.voicePause.collectAsStateWithLifecycle()
 
     AiCard {
         AiLabel(stringResource(R.string.ai_tts_title), sub)
@@ -728,6 +793,116 @@ private fun VoiceSynthesisCard(viewModel: TtsSettingsViewModel = hiltViewModel()
             color = sub.copy(alpha = 0.7f),
             modifier = Modifier.padding(top = 10.dp),
         )
+
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.ai_tts_voice_prompt_title),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = ink,
+        )
+        Text(
+            text = stringResource(R.string.ai_tts_voice_prompt_hint),
+            fontSize = 11.sp,
+            lineHeight = 16.sp,
+            color = sub.copy(alpha = 0.75f),
+            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+        )
+        BasicTextField(
+            value = voicePrompt,
+            onValueChange = viewModel::setVoicePrompt,
+            textStyle = TextStyle(color = ink, fontSize = 13.sp, lineHeight = 19.sp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 74.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(ink.copy(alpha = 0.05f))
+                .border(1.dp, ink.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            decorationBox = { inner ->
+                if (voicePrompt.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.ai_tts_voice_prompt_placeholder),
+                        fontSize = 12.sp,
+                        color = sub.copy(alpha = 0.55f),
+                    )
+                }
+                inner()
+            },
+        )
+
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.ai_tts_voice_thinking_title),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = ink,
+        )
+        Text(
+            text = stringResource(R.string.ai_tts_voice_thinking_hint),
+            fontSize = 11.sp,
+            lineHeight = 16.sp,
+            color = sub.copy(alpha = 0.75f),
+            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+        )
+        TtsChoice(
+            title = stringResource(R.string.ai_tts_voice_thinking_off),
+            sub = stringResource(R.string.ai_tts_voice_thinking_off_sub),
+            selected = !voiceThinking,
+            ink = ink,
+            subInk = sub,
+            palette = palette,
+            onClick = { viewModel.setVoiceThinking(false) },
+        )
+        Spacer(Modifier.height(8.dp))
+        TtsChoice(
+            title = stringResource(R.string.ai_tts_voice_thinking_on),
+            sub = stringResource(R.string.ai_tts_voice_thinking_on_sub),
+            selected = voiceThinking,
+            ink = ink,
+            subInk = sub,
+            palette = palette,
+            onClick = { viewModel.setVoiceThinking(true) },
+        )
+
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.ai_tts_voice_pause_title),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = ink,
+        )
+        Text(
+            text = stringResource(R.string.ai_tts_voice_pause_hint),
+            fontSize = 11.sp,
+            lineHeight = 16.sp,
+            color = sub.copy(alpha = 0.75f),
+            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+        )
+        TurnPause.entries.forEach { pause ->
+            TtsChoice(
+                title = stringResource(
+                    when (pause) {
+                        TurnPause.QUICK -> R.string.ai_tts_voice_pause_quick
+                        TurnPause.NORMAL -> R.string.ai_tts_voice_pause_normal
+                        TurnPause.PATIENT -> R.string.ai_tts_voice_pause_patient
+                    },
+                ),
+                sub = stringResource(
+                    when (pause) {
+                        TurnPause.QUICK -> R.string.ai_tts_voice_pause_quick_sub
+                        TurnPause.NORMAL -> R.string.ai_tts_voice_pause_normal_sub
+                        TurnPause.PATIENT -> R.string.ai_tts_voice_pause_patient_sub
+                    },
+                ),
+                selected = voicePause == pause,
+                ink = ink,
+                subInk = sub,
+                palette = palette,
+                onClick = { viewModel.setVoicePause(pause) },
+            )
+            Spacer(Modifier.height(8.dp))
+        }
     }
 }
 

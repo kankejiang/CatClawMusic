@@ -1,0 +1,258 @@
+package com.catclaw.music.kt.ui
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.ImageDecoder
+import android.graphics.PixelFormat
+import android.graphics.drawable.AnimatedImageDrawable
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.widget.ImageView
+import com.catclaw.music.kt.MainActivity
+import com.catclaw.music.kt.R
+import com.catclaw.music.kt.data.lyrics.OverlayPermission
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * 应用外悬浮球（SYSTEM_ALERT_WINDOW）。
+ *
+ * 刻意不做常驻前台服务：本项目桌面歌词已经是同一种进程内 WindowManager 方案。
+ * 播放服务让进程活着时，退出 App 后悬浮球继续显示；App 回到前台时自动收起，
+ * 避免和聊天页里那颗 Compose 悬浮球重复。
+ */
+internal object FloatingBallOverlay {
+    private const val SIZE_DP = 46
+    private const val MARGIN_DP = 6
+
+    private var view: ImageView? = null
+    private var params: WindowManager.LayoutParams? = null
+    private var windowManager: WindowManager? = null
+    private var appContext: Context? = null
+    private var appForeground = true
+    private var idleRes = 0
+    private var snapAnimator: ValueAnimator? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var longPressRunnable: Runnable? = null
+
+    fun attach(context: Context) {
+        appContext = context.applicationContext
+        FloatingBallPreferences.attach(context)
+    }
+
+    fun onAppForeground() {
+        appForeground = true
+        hide()
+    }
+
+    fun onAppBackground() {
+        appForeground = false
+        val context = appContext ?: return
+        FloatingBallPreferences.attach(context)
+        if (FloatingBallPreferences.systemEnabled.value && OverlayPermission.granted(context)) {
+            show(context)
+        }
+    }
+
+    /** 设置开关或权限回执后调用；前台不显示，等 App 退到后台再由 onAppBackground 拉起。 */
+    fun refresh(context: Context) {
+        val app = context.applicationContext
+        appContext = app
+        FloatingBallPreferences.attach(app)
+        if (!appForeground && FloatingBallPreferences.systemEnabled.value && OverlayPermission.granted(app)) {
+            show(app)
+        } else if (appForeground) {
+            hide()
+        }
+    }
+
+    fun hide() {
+        longPressRunnable?.let { handler.removeCallbacks(it) }
+        longPressRunnable = null
+        snapAnimator?.cancel()
+        snapAnimator = null
+        val current = view ?: return
+        runCatching {
+            (current.drawable as? AnimatedImageDrawable)?.stop()
+            windowManager?.removeView(current)
+        }
+        view = null
+        params = null
+    }
+
+    private fun show(context: Context) {
+        if (view != null) return
+        if (!OverlayPermission.granted(context)) return
+        val app = context.applicationContext
+        appContext = app
+        val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
+        val density = app.resources.displayMetrics.density
+        val size = (SIZE_DP * density).roundToInt()
+        val margin = (MARGIN_DP * density).roundToInt()
+        val screenW = app.resources.displayMetrics.widthPixels
+        val screenH = app.resources.displayMetrics.heightPixels
+        val image = ImageView(app).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.TRANSPARENT)
+            contentDescription = "Yuki 悬浮球，单击打开 AI 对话"
+        }
+        val lp = WindowManager.LayoutParams(
+            size,
+            size,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = (screenW - size - margin).coerceAtLeast(margin)
+            y = (screenH * 0.66f).roundToInt().coerceIn(margin, (screenH - size - margin).coerceAtLeast(margin))
+        }
+        attachTouch(image, lp, app, size, margin)
+        val added = runCatching { wm.addView(image, lp) }.isSuccess
+        if (!added) return
+        windowManager = wm
+        view = image
+        params = lp
+        loadIdle(app, image, ballOnLeft(lp, screenW))
+    }
+
+    private fun attachTouch(
+        image: ImageView,
+        lp: WindowManager.LayoutParams,
+        context: Context,
+        size: Int,
+        margin: Int,
+    ) {
+        val slop = ViewConfiguration.get(context).scaledTouchSlop
+        var downRawX = 0f
+        var downRawY = 0f
+        var startX = 0
+        var startY = 0
+        var moved = false
+        var longPressed = false
+        var pressed = false
+        fun cancelLongPress() {
+            longPressRunnable?.let { handler.removeCallbacks(it) }
+            longPressRunnable = null
+        }
+        image.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    startX = lp.x
+                    startY = lp.y
+                    moved = false
+                    longPressed = false
+                    pressed = true
+                    cancelLongPress()
+                    val runnable = Runnable {
+                        if (pressed && !moved) {
+                            longPressed = true
+                            image.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            FloatingVoiceOverlay.show(context)
+                        }
+                    }
+                    longPressRunnable = runnable
+                    handler.postDelayed(runnable, 550L)
+                    true
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downRawX
+                    val dy = event.rawY - downRawY
+                    if (!moved && (abs(dx) > slop || abs(dy) > slop)) {
+                        moved = true
+                        cancelLongPress()
+                    }
+                    if (moved && !longPressed) {
+                        val metrics = context.resources.displayMetrics
+                        lp.x = (startX + dx.roundToInt())
+                            .coerceIn(margin, (metrics.widthPixels - size - margin).coerceAtLeast(margin))
+                        lp.y = (startY + dy.roundToInt())
+                            .coerceIn(margin, (metrics.heightPixels - size - margin).coerceAtLeast(margin))
+                        runCatching { windowManager?.updateViewLayout(image, lp) }
+                        loadIdle(context, image, ballOnLeft(lp, metrics.widthPixels))
+                    }
+                    true
+                }
+
+                MotionEvent.ACTION_UP -> {
+                    pressed = false
+                    cancelLongPress()
+                    if (!longPressed) {
+                        if (moved) {
+                            snapToEdge(image, lp, context, size, margin)
+                        } else {
+                            openChat(context, startVoice = false)
+                        }
+                    }
+                    longPressed = false
+                    true
+                }
+
+                MotionEvent.ACTION_CANCEL -> {
+                    pressed = false
+                    cancelLongPress()
+                    longPressed = false
+                    true
+                }
+
+                else -> false
+            }
+        }
+    }
+
+    private fun snapToEdge(image: ImageView, lp: WindowManager.LayoutParams, context: Context, size: Int, margin: Int) {
+        val screenW = context.resources.displayMetrics.widthPixels
+        val target = if (lp.x + size / 2 < screenW / 2) margin else (screenW - size - margin).coerceAtLeast(margin)
+        snapAnimator?.cancel()
+        snapAnimator = ValueAnimator.ofInt(lp.x, target).apply {
+            duration = 220
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animator ->
+                lp.x = animator.animatedValue as Int
+                runCatching { windowManager?.updateViewLayout(image, lp) }
+                loadIdle(context, image, ballOnLeft(lp, screenW))
+            }
+            start()
+        }
+    }
+
+    private fun ballOnLeft(lp: WindowManager.LayoutParams, screenW: Int): Boolean = lp.x + lp.width / 2 < screenW / 2
+
+    private fun loadIdle(context: Context, image: ImageView, onLeft: Boolean) {
+        val res = if (onLeft) R.drawable.eva_idle_left else R.drawable.eva_idle_right
+        if (res == idleRes && image.drawable != null) return
+        idleRes = res
+        runCatching {
+            (image.drawable as? AnimatedImageDrawable)?.stop()
+            val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(context.resources, res))
+            (drawable as? AnimatedImageDrawable)?.apply {
+                repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                start()
+            }
+            image.setImageDrawable(drawable)
+        }
+    }
+
+    private fun openChat(context: Context, startVoice: Boolean) {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra(MainActivity.EXTRA_OPEN_CHAT, true)
+            if (startVoice) putExtra(MainActivity.EXTRA_START_VOICE, true)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+}
