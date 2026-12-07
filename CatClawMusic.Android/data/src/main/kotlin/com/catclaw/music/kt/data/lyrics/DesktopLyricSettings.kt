@@ -47,7 +47,7 @@ class DesktopLyricSettings @Inject constructor(
         return fixed
     }
 
-    /** 单行 / 双行歌词。默认双行，长句最多换两行；单行只保留一行并用省略号截断。 */
+    /** 单句 / 双句歌词。默认双句：当前句 + 下一句；单句只显示当前句。长句仍在句内换行。 */
     private val _doubleLine = MutableStateFlow(prefs.getBoolean(KEY_DOUBLE_LINE, true))
     val doubleLine: StateFlow<Boolean> = _doubleLine.asStateFlow()
 

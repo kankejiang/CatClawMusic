@@ -69,29 +69,56 @@ class DesktopLyricController @Inject constructor(
         gravity = Gravity.CENTER_HORIZONTAL
         setPadding(dp(14), dp(6), dp(14), dp(6))
     }
-    private val textBase = TextView(context).apply {
-        maxLines = 2
+    private val currentBase = TextView(context).apply {
+        maxLines = SENTENCE_MAX_LINES
         ellipsize = TextUtils.TruncateAt.END
         gravity = Gravity.CENTER
         includeFontPadding = false
         typeface = Typeface.DEFAULT_BOLD
     }
-    private val textFill = KaraokeTextView(context).apply {
-        maxLines = 2
+    private val currentFill = KaraokeTextView(context).apply {
+        maxLines = SENTENCE_MAX_LINES
         ellipsize = TextUtils.TruncateAt.END
         gravity = Gravity.CENTER
         includeFontPadding = false
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(Color.TRANSPARENT)
     }
-    private val textFrame = FrameLayout(context).apply {
+    private val currentFrame = FrameLayout(context).apply {
         addView(
-            textBase,
+            currentBase,
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT),
         )
         addView(
-            textFill,
+            currentFill,
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT),
+        )
+    }
+    private val nextLine = TextView(context).apply {
+        maxLines = SENTENCE_MAX_LINES
+        ellipsize = TextUtils.TruncateAt.END
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+        typeface = Typeface.DEFAULT_BOLD
+        visibility = View.GONE
+    }
+    /**
+     * 单句：只有 currentFrame。
+     * 双句：currentFrame + 下一句；下一句只作预告，不参与逐字填充。
+     * 长句仍在各自句内换行，所以不是“一共两行”，而是“最多两句，每句最多两行”。
+     */
+    private val lyricBlock = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        addView(
+            currentFrame,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT),
+        )
+        addView(
+            nextLine,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(2)
+            },
         )
     }
 
@@ -119,6 +146,7 @@ class DesktopLyricController @Inject constructor(
     val visible: StateFlow<Boolean> = _visible.asStateFlow()
 
     private var currentText = ""
+    private var nextText = ""
     private var dragStartY = 0f
     private var dragStartParamsY = 0
 
@@ -148,7 +176,7 @@ class DesktopLyricController @Inject constructor(
 
         container.removeAllViews()
         container.addView(
-            textFrame,
+            lyricBlock,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -195,9 +223,9 @@ class DesktopLyricController @Inject constructor(
         if (!attached) return
         runCatching { windowManager.removeViewImmediate(container) }
         attached = false
-        textFrame.animate().cancel()
-        textFrame.translationY = 0f
-        textFrame.alpha = 1f
+        lyricBlock.animate().cancel()
+        lyricBlock.translationY = 0f
+        lyricBlock.alpha = 1f
         _visible.value = false
         status.setAttached(false)
         settings.onPosYChanged = null
@@ -213,34 +241,55 @@ class DesktopLyricController @Inject constructor(
 
     /** 用当前行 + 填充进度刷新；空行时保留上一行不闪空 */
     fun update(presentation: LyricPresentation?) {
-        val text = presentation?.line?.text?.takeIf { it.isNotBlank() } ?: return
-        applyLyricText(text)
-        textFill.fillProgress = presentation.fillProgress.toFloat().coerceIn(0f, 1f)
+        val current = presentation?.line?.text?.takeIf { it.isNotBlank() } ?: return
+        val next = if (settings.doubleLine.value) {
+            presentation.nextLine?.text?.takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+        applyLyricText(current, next)
+        currentFill.fillProgress = presentation.fillProgress.toFloat().coerceIn(0f, 1f)
     }
 
-    /** 换行时新歌词从下方滑入，旧歌词直接让位；只在文字真正变化时动画。 */
-    private fun applyLyricText(text: String) {
-        if (currentText == text) return
-        val animate = currentText.isNotBlank() && attached && textFrame.isAttachedToWindow
-        currentText = text
-        textFrame.animate().cancel()
-        if (animate) {
-            val lineHeight = textBase.lineHeight.takeIf { it > 0 } ?: (textBase.textSize * 1.4f).toInt()
-            textFrame.translationY = lineHeight.toFloat()
-            textFrame.alpha = 0f
+    /** 当前句变化时整块从下方滑入；下一句只作为预告，不参与填充。 */
+    private fun applyLyricText(current: String, next: String?) {
+        val currentChanged = currentText != current
+        val nextChanged = nextText != next.orEmpty()
+        if (!currentChanged && !nextChanged) {
+            updateNextVisibility()
+            return
         }
-        textBase.text = text
-        textFill.text = text
+        val animate = currentChanged && currentText.isNotBlank() && attached && lyricBlock.isAttachedToWindow
+        currentText = current
+        nextText = next.orEmpty()
+        lyricBlock.animate().cancel()
         if (animate) {
-            textFrame.animate()
+            val lineHeight = currentBase.lineHeight.takeIf { it > 0 } ?: (currentBase.textSize * 1.4f).toInt()
+            lyricBlock.translationY = lineHeight.toFloat()
+            lyricBlock.alpha = 0f
+        }
+        currentBase.text = current
+        currentFill.text = current
+        nextLine.text = nextText
+        updateNextVisibility()
+        if (animate) {
+            lyricBlock.animate()
                 .translationY(0f)
                 .alpha(1f)
                 .setDuration(280L)
                 .setInterpolator(DecelerateInterpolator())
                 .start()
         } else {
-            textFrame.translationY = 0f
-            textFrame.alpha = 1f
+            lyricBlock.translationY = 0f
+            lyricBlock.alpha = 1f
+        }
+    }
+
+    private fun updateNextVisibility() {
+        nextLine.visibility = if (settings.doubleLine.value && nextText.isNotBlank()) {
+            View.VISIBLE
+        } else {
+            View.GONE
         }
     }
 
@@ -291,20 +340,21 @@ class DesktopLyricController @Inject constructor(
     }
 
     private fun applyTextStyle() {
-        val lines = if (settings.doubleLine.value) 2 else 1
         val bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        listOf(textBase, textFill).forEach {
+        listOf(currentBase, currentFill, nextLine).forEach {
             it.setTextSize(TypedValue.COMPLEX_UNIT_SP, settings.fontSizeSp.value)
             it.typeface = bold
             it.paint.isFakeBoldText = true
-            it.maxLines = lines
+            it.maxLines = SENTENCE_MAX_LINES
             it.ellipsize = TextUtils.TruncateAt.END
             it.requestLayout()
         }
-        textBase.setTextColor(settings.textColor.value)
-        // 填充层用 Layout 逐行裁切，正文本身保持透明，避免两行同时着色。
-        textFill.setTextColor(Color.TRANSPARENT)
-        textFill.fillColor = settings.highlightColor.value
+        currentBase.setTextColor(settings.textColor.value)
+        // 填充层用 Layout 逐行裁切，正文本身保持透明，避免同一句的两行同时着色。
+        currentFill.setTextColor(Color.TRANSPARENT)
+        currentFill.fillColor = settings.highlightColor.value
+        nextLine.setTextColor(settings.textColor.value)
+        updateNextVisibility()
         // 按钮跟着正文色走：写死的白色在浅色壁纸上等于隐形（MAUI 就是没设色才发虚）
         lockButton.setTextColor(settings.textColor.value)
     }
@@ -329,6 +379,8 @@ class DesktopLyricController @Inject constructor(
     private companion object {
         /** 锁定按钮的字形，与 MAUI 桌面歌词同款 */
         const val LOCK_GLYPH = "🔒"
+        /** 每一句最多两行，长句在句内换行；双句模式总高度可达四行。 */
+        const val SENTENCE_MAX_LINES = 2
     }
 }
 

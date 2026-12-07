@@ -42,8 +42,8 @@
     <string name="DesktopLyricDesc">Floating lyrics, karaoke highlight, drag to reposition</string>
     <string name="DesktopLyricEnable">Enable Desktop Lyrics</string>
     <string name="DesktopLyricEnableDesc">Show floating lyrics over other apps</string>
-    <string name="DesktopLyricDoubleLine">Two-line lyrics</string>
-    <string name="DesktopLyricDoubleLineDesc">Off shows one line; on wraps long lines to two</string>
+    <string name="DesktopLyricDoubleLine">Two-sentence lyrics</string>
+    <string name="DesktopLyricDoubleLineDesc">Off shows only the current sentence; on also previews the next sentence; long sentences still wrap</string>
     <string name="DesktopLyricFontSize">Font Size</string>
     <string name="DesktopLyricHighlightColor">Highlight Color</string>
     <string name="DesktopLyricLockPosition">Lock Position</string>
