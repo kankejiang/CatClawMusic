@@ -55,6 +55,14 @@ class LyricFlowRateTest {
     }
 
     @Test
+    fun `长歌词两行要逐行填色`() {
+        val karaoke = source("data/src/main/kotlin/com/catclaw/music/kt/data/lyrics/KaraokeTextView.kt")
+        assertTrue("填充层没有按 Layout 行遍历", karaoke.contains("layout.lineCount") && karaoke.contains("getLineStart"))
+        assertTrue("填充层没有按行裁切", karaoke.contains("clipPath(path)"))
+        assertTrue("填充层没有逐行计算字符进度", karaoke.contains("filledChars - start"))
+    }
+
+    @Test
     fun `桌面歌词可见时也按 16ms 更新`() {
         val desktop = source("data/src/main/kotlin/com/catclaw/music/kt/data/lyrics/DesktopLyricController.kt")
         assertTrue("桌面歌词仍停在 200ms 轮询", desktop.contains("positionMsFlow(if (visible) 16L else 250L)"))

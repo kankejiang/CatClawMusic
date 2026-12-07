@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Rect
+import android.graphics.Typeface
 import android.net.Uri
 import android.provider.Settings
 import android.text.TextUtils
@@ -73,12 +73,15 @@ class DesktopLyricController @Inject constructor(
         ellipsize = TextUtils.TruncateAt.END
         gravity = Gravity.CENTER
         includeFontPadding = false
+        typeface = Typeface.DEFAULT_BOLD
     }
-    private val textFill = TextView(context).apply {
+    private val textFill = KaraokeTextView(context).apply {
         maxLines = 2
         ellipsize = TextUtils.TruncateAt.END
         gravity = Gravity.CENTER
         includeFontPadding = false
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(Color.TRANSPARENT)
     }
     private val textFrame = FrameLayout(context).apply {
         addView(textBase, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
@@ -199,11 +202,7 @@ class DesktopLyricController @Inject constructor(
             textFill.text = text
         }
         val progress = presentation.fillProgress.toFloat().coerceIn(0f, 1f)
-        textFill.post {
-            if (!attached) return@post
-            textFill.clipBounds = Rect(0, 0, (textFill.width * progress).toInt(), textFill.height)
-            textFill.invalidate()
-        }
+        textFill.fillProgress = progress
     }
 
     fun updateFor(lyrics: Lyrics?, positionMs: Long) {
@@ -253,16 +252,14 @@ class DesktopLyricController @Inject constructor(
     }
 
     private fun applyTextStyle() {
-        val shadowRadius = 3f * density
-        val shadowDy = 1f * density
-        listOf(textBase, textFill, lockButton).forEach {
-            it.setShadowLayer(shadowRadius, 0f, shadowDy, Color.BLACK)
-        }
         listOf(textBase, textFill).forEach {
             it.setTextSize(TypedValue.COMPLEX_UNIT_SP, settings.fontSizeSp.value)
+            it.typeface = Typeface.DEFAULT_BOLD
         }
         textBase.setTextColor(settings.textColor.value)
-        textFill.setTextColor(settings.highlightColor.value)
+        // 填充层用 Layout 逐行裁切，正文本身保持透明，避免两行同时着色。
+        textFill.setTextColor(Color.TRANSPARENT)
+        textFill.fillColor = settings.highlightColor.value
         // 按钮跟着正文色走：写死的白色在浅色壁纸上等于隐形（MAUI 就是没设色才发虚）
         lockButton.setTextColor(settings.textColor.value)
     }

@@ -31,10 +31,11 @@ class DesktopLyricOverlayStyleTest {
 
     @Test
     fun `悬浮窗保留了 MAUI 的文字样式与锁定按钮`() {
-        listOf("setShadowLayer(", "setTextSize(", "setTextColor(").forEach { needed ->
+        listOf("setTextSize(", "setTextColor(", "Typeface.DEFAULT_BOLD").forEach { needed ->
             assertTrue("安卓悬浮窗缺了 $needed", androidSrc.contains(needed))
         }
         assertTrue("锁定按钮（🔒）没实现", androidSrc.contains("LOCK_GLYPH"))
+        assertTrue("阴影必须删除", !androidSrc.contains("setShadowLayer("))
         assertTrue("桌面歌词背景必须已删除", !androidSrc.contains("cornerRadius = dp(16)"))
         // 锁定后窗口不吃触摸，按钮必须藏起来，否则留下一个点不动的假控件
         assertTrue("锁定后没隐藏锁定按钮", Regex("""if \(locked\) View\.GONE""").containsMatchIn(androidSrc))
@@ -51,8 +52,9 @@ class DesktopLyricOverlayStyleTest {
         assertTrue("从 MAUI 参照里一个 Set* 都没抓到，八成文件挪位置了", mauiCalls.isNotEmpty())
 
         // 只比文字样式三项：maxLines/ellipsize/gravity 这些构造期设置，安卓走的是 apply{} 里的属性，
-        // 不该按「方法调用」来要求，否则这条闸门会因为写法不同而空喊
-        val styling = setOf("SetShadowLayer", "SetTextColor", "SetTextSize")
+        // 不该按「方法调用」来要求，否则这条闸门会因为写法不同而空喊。
+        // 阴影已按产品要求移除，不再列入。
+        val styling = setOf("SetTextColor", "SetTextSize")
         val missing = mauiCalls.filter { it in styling }
             .map { it.replaceFirstChar { c -> c.lowercaseChar() } }
             .filter { !androidSrc.contains("$it(") }
@@ -63,7 +65,7 @@ class DesktopLyricOverlayStyleTest {
     /** 正控制：同一判据在真源码上为真、在被删改的副本上为假，两边一起才说明判据有效 */
     @Test
     fun `探针 样式调用被删掉时必须能发现`() {
-        for (call in listOf("setShadowLayer(", "setTextColor(", "setTextSize(", "LOCK_GLYPH")) {
+        for (call in listOf("setTextColor(", "setTextSize(", "LOCK_GLYPH", "Typeface.DEFAULT_BOLD")) {
             assertTrue("当前源码里就没有 $call，判据无法自证", androidSrc.contains(call))
             assertTrue("$call 被删掉后检测器没报警", !androidSrc.replace(call, "/* 删掉了 */").contains(call))
         }

@@ -24,10 +24,10 @@ class DesktopLyricSettings @Inject constructor(
     private val _fontSizeSp = MutableStateFlow(readClamped(KEY_FONT, DEFAULT_FONT, 14f, 32f))
     val fontSizeSp: StateFlow<Float> = _fontSizeSp.asStateFlow()
 
-    private val _textColor = MutableStateFlow(prefs.getInt(KEY_TEXT, DEFAULT_TEXT))
+    private val _textColor = MutableStateFlow(readColor(KEY_TEXT, LEGACY_TEXT, DEFAULT_TEXT))
     val textColor: StateFlow<Int> = _textColor.asStateFlow()
 
-    private val _highlightColor = MutableStateFlow(prefs.getInt(KEY_HL, DEFAULT_HL))
+    private val _highlightColor = MutableStateFlow(readColor(KEY_HL, LEGACY_HL, DEFAULT_HL))
     val highlightColor: StateFlow<Int> = _highlightColor.asStateFlow()
 
     /** 纵向位置：自屏幕顶部起算的高度比例，与 C# `DesktopPosY` 同义 */
@@ -45,6 +45,16 @@ class DesktopLyricSettings @Inject constructor(
         val fixed = raw.coerceIn(lo, hi)
         if (fixed != raw) prefs.edit().putFloat(key, fixed).apply()
         return fixed
+    }
+
+    /** 老版本默认色透明度低、对比度差；仍在用旧默认值的用户自动迁到新默认，自定义色保持不动。 */
+    private fun readColor(key: String, legacyDefault: Int, newDefault: Int): Int {
+        val raw = prefs.getInt(key, newDefault)
+        if (raw == legacyDefault) {
+            prefs.edit().putInt(key, newDefault).apply()
+            return newDefault
+        }
+        return raw
     }
 
     private val _locked = MutableStateFlow(prefs.getBoolean(KEY_LOCKED, false))
@@ -105,16 +115,23 @@ class DesktopLyricSettings @Inject constructor(
         const val DEFAULT_FONT = 20f
         const val MIN_FONT = 14f
         const val MAX_FONT = 32f
-        const val DEFAULT_TEXT = 0xB3FFFFFF.toInt()
-        const val DEFAULT_HL = 0xFFFFE082.toInt()
+        const val DEFAULT_TEXT = 0xFFFFFFFF.toInt()
+        const val DEFAULT_HL = 0xFFFFC400.toInt()
+        private const val LEGACY_TEXT = 0xB3FFFFFF.toInt()
+        private const val LEGACY_HL = 0xFFFFE082.toInt()
         /**
          * 设置页给的两排色板（正文 / 高亮共用）。后六个是 C# `DesktopLyricPage.xaml`
          * 那六个色块的 ARGB，第一个纯白是本端补的——正文默认就是接近白的颜色，
          * 没有白可选反而回不去。
          */
         val COLOR_SWATCHES = listOf(
-            0xFFFFFFFF.toInt(), 0xFFFFE082.toInt(), 0xFFFF7043.toInt(),
-            0xFFEC407A.toInt(), 0xFFEF5350.toInt(), 0xFF26C6DA.toInt(), 0xFFFFCA28.toInt(),
+            0xFFFFFFFF.toInt(), // 白：深色背景
+            0xFF111111.toInt(), // 近黑：浅色背景
+            0xFFFF1744.toInt(), // 高饱和红
+            0xFFFF6D00.toInt(), // 高饱和橙
+            0xFFFFD600.toInt(), // 高对比黄
+            0xFF00C853.toInt(), // 高饱和绿
+            0xFF2962FF.toInt(), // 高饱和蓝
         )
         const val DEFAULT_Y = 0.75f
         const val MIN_Y = 0f
