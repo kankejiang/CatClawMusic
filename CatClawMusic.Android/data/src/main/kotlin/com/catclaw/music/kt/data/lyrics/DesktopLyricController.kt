@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -84,8 +85,14 @@ class DesktopLyricController @Inject constructor(
         setTextColor(Color.TRANSPARENT)
     }
     private val textFrame = FrameLayout(context).apply {
-        addView(textBase, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-        addView(textFill, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        addView(
+            textBase,
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT),
+        )
+        addView(
+            textFill,
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT),
+        )
     }
 
     /**
@@ -111,6 +118,7 @@ class DesktopLyricController @Inject constructor(
     private val _visible = MutableStateFlow(false)
     val visible: StateFlow<Boolean> = _visible.asStateFlow()
 
+    private var currentText = ""
     private var dragStartY = 0f
     private var dragStartParamsY = 0
 
@@ -139,7 +147,13 @@ class DesktopLyricController @Inject constructor(
         }
 
         container.removeAllViews()
-        container.addView(textFrame)
+        container.addView(
+            textFrame,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
         container.addView(
             lockButton,
             LinearLayout.LayoutParams(
@@ -181,6 +195,9 @@ class DesktopLyricController @Inject constructor(
         if (!attached) return
         runCatching { windowManager.removeViewImmediate(container) }
         attached = false
+        textFrame.animate().cancel()
+        textFrame.translationY = 0f
+        textFrame.alpha = 1f
         _visible.value = false
         status.setAttached(false)
         settings.onPosYChanged = null
@@ -197,12 +214,34 @@ class DesktopLyricController @Inject constructor(
     /** 用当前行 + 填充进度刷新；空行时保留上一行不闪空 */
     fun update(presentation: LyricPresentation?) {
         val text = presentation?.line?.text?.takeIf { it.isNotBlank() } ?: return
-        if (textBase.text != text) {
-            textBase.text = text
-            textFill.text = text
+        applyLyricText(text)
+        textFill.fillProgress = presentation.fillProgress.toFloat().coerceIn(0f, 1f)
+    }
+
+    /** 换行时新歌词从下方滑入，旧歌词直接让位；只在文字真正变化时动画。 */
+    private fun applyLyricText(text: String) {
+        if (currentText == text) return
+        val animate = currentText.isNotBlank() && attached && textFrame.isAttachedToWindow
+        currentText = text
+        textFrame.animate().cancel()
+        if (animate) {
+            val lineHeight = textBase.lineHeight.takeIf { it > 0 } ?: (textBase.textSize * 1.4f).toInt()
+            textFrame.translationY = lineHeight.toFloat()
+            textFrame.alpha = 0f
         }
-        val progress = presentation.fillProgress.toFloat().coerceIn(0f, 1f)
-        textFill.fillProgress = progress
+        textBase.text = text
+        textFill.text = text
+        if (animate) {
+            textFrame.animate()
+                .translationY(0f)
+                .alpha(1f)
+                .setDuration(280L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        } else {
+            textFrame.translationY = 0f
+            textFrame.alpha = 1f
+        }
     }
 
     fun updateFor(lyrics: Lyrics?, positionMs: Long) {
@@ -252,9 +291,15 @@ class DesktopLyricController @Inject constructor(
     }
 
     private fun applyTextStyle() {
+        val lines = if (settings.doubleLine.value) 2 else 1
+        val bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         listOf(textBase, textFill).forEach {
             it.setTextSize(TypedValue.COMPLEX_UNIT_SP, settings.fontSizeSp.value)
-            it.typeface = Typeface.DEFAULT_BOLD
+            it.typeface = bold
+            it.paint.isFakeBoldText = true
+            it.maxLines = lines
+            it.ellipsize = TextUtils.TruncateAt.END
+            it.requestLayout()
         }
         textBase.setTextColor(settings.textColor.value)
         // 填充层用 Layout 逐行裁切，正文本身保持透明，避免两行同时着色。

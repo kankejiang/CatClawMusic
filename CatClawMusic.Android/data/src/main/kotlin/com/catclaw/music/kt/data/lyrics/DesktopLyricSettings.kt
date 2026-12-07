@@ -47,6 +47,16 @@ class DesktopLyricSettings @Inject constructor(
         return fixed
     }
 
+    /** 单行 / 双行歌词。默认双行，长句最多换两行；单行只保留一行并用省略号截断。 */
+    private val _doubleLine = MutableStateFlow(prefs.getBoolean(KEY_DOUBLE_LINE, true))
+    val doubleLine: StateFlow<Boolean> = _doubleLine.asStateFlow()
+
+    fun setDoubleLine(value: Boolean) {
+        _doubleLine.value = value
+        prefs.edit().putBoolean(KEY_DOUBLE_LINE, value).apply()
+        onStyleChanged?.invoke()
+    }
+
     /** 老版本默认色透明度低、对比度差；仍在用旧默认值的用户自动迁到新默认，自定义色保持不动。 */
     private fun readColor(key: String, legacyDefault: Int, newDefault: Int): Int {
         val raw = prefs.getInt(key, newDefault)
@@ -142,6 +152,7 @@ class DesktopLyricSettings @Inject constructor(
         private const val KEY_HL = "highlight_color"
         private const val KEY_Y = "pos_y_ratio"
         private const val KEY_LOCKED = "locked"
+        private const val KEY_DOUBLE_LINE = "double_line"
         private const val KEY_ENABLED = "enabled"
     }
 }

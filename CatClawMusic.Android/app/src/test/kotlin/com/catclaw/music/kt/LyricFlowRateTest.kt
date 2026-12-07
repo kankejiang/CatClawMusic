@@ -55,6 +55,17 @@ class LyricFlowRateTest {
     }
 
     @Test
+    fun `桌面歌词支持单双行、居中与换行上滚`() {
+        val settings = source("data/src/main/kotlin/com/catclaw/music/kt/data/lyrics/DesktopLyricSettings.kt")
+        val desktop = source("data/src/main/kotlin/com/catclaw/music/kt/data/lyrics/DesktopLyricController.kt")
+        assertTrue("没有单/双行设置", settings.contains("doubleLine") && settings.contains("setDoubleLine"))
+        assertTrue("没有按模式切 maxLines", desktop.contains("val lines = if (settings.doubleLine.value) 2 else 1") && desktop.contains("it.maxLines = lines"))
+        assertTrue("歌词没有强制居中", desktop.contains("FrameLayout.LayoutParams.MATCH_PARENT") && desktop.contains("gravity = Gravity.CENTER"))
+        assertTrue("没有换行上滚动画", desktop.contains("translationY(0f)") && desktop.contains("setDuration(280L)"))
+        assertTrue("粗体没真正生效", desktop.contains("isFakeBoldText = true"))
+    }
+
+    @Test
     fun `长歌词两行要逐行填色`() {
         val karaoke = source("data/src/main/kotlin/com/catclaw/music/kt/data/lyrics/KaraokeTextView.kt")
         assertTrue("填充层没有按 Layout 行遍历", karaoke.contains("layout.lineCount") && karaoke.contains("getLineStart"))
