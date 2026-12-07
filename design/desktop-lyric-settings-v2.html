@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>桌面歌词设置 · 重新设计 Demo</title>
+<style>
+:root{
+  --text:#ffffff;
+  --hl:#29c2ff;
+  --ink:#eef5fb;
+  --dim:rgba(238,245,251,.62);
+  --faint:rgba(238,245,251,.34);
+  --line:rgba(255,255,255,.10);
+  --card:rgba(255,255,255,.065);
+  --accent:#b8dcff;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Segoe UI",system-ui,sans-serif;
+  background:
+    radial-gradient(1000px 760px at 18% -8%,rgba(118,92,65,.55) 0%,transparent 62%),
+    radial-gradient(900px 700px at 100% 10%,rgba(67,82,80,.38) 0%,transparent 58%),
+    radial-gradient(900px 700px at 50% 112%,rgba(35,37,44,.8) 0%,transparent 64%),
+    linear-gradient(165deg,#211d1a 0%,#17191b 52%,#111317 100%);
+  min-height:100vh;
+  padding:18px 18px 34px;
+  display:flex;
+  justify-content:center;
+}
+.app{width:100%;max-width:520px;padding-top:18px}
+.status{display:flex;align-items:center;justify-content:space-between;padding:0 12px 22px;color:rgba(255,255,255,.86);font-size:12px;font-weight:600;letter-spacing:.2px}
+.status .right{display:flex;align-items:center;gap:7px}
+.sig{display:flex;align-items:flex-end;gap:2px;height:10px}
+.sig i{width:3px;border-radius:1px;background:rgba(255,255,255,.86)}
+.sig i:nth-child(1){height:3px}.sig i:nth-child(2){height:5px}.sig i:nth-child(3){height:7px}.sig i:nth-child(4){height:9px}
+.battery{width:21px;height:10px;border:1px solid rgba(255,255,255,.7);border-radius:3px;padding:1px;position:relative}
+.battery::after{content:"";display:block;width:72%;height:100%;border-radius:1px;background:rgba(255,255,255,.86)}
+.battery::before{content:"";position:absolute;right:-3px;top:3px;width:2px;height:4px;border-radius:0 1px 1px 0;background:rgba(255,255,255,.6)}
+
+.header{display:flex;align-items:center;gap:12px;padding:0 4px 16px}
+.back{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.055);display:grid;place-items:center;flex:0 0 auto}
+.back svg{width:17px;height:17px;fill:none;stroke:rgba(255,255,255,.82);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.title-wrap{min-width:0}
+h1{margin:0;font-size:23px;line-height:1.2;font-weight:800;letter-spacing:-.5px}
+.sub{margin-top:4px;font-size:11.5px;color:var(--faint);letter-spacing:.2px}
+
+.card{
+  border:1px solid var(--line);
+  background:linear-gradient(145deg,rgba(255,255,255,.085),rgba(255,255,255,.035));
+  box-shadow:0 18px 42px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.055);
+  border-radius:26px;
+  padding:16px;
+  margin-bottom:12px;
+  backdrop-filter:blur(18px);
+}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.card-title{font-size:12px;font-weight:700;color:rgba(255,255,255,.8);letter-spacing:.4px}
+.card-note{font-size:10.5px;color:var(--faint)}
+
+/* preview */
+.preview{padding:15px 15px 13px;position:relative;overflow:hidden}
+.preview::before{content:"";position:absolute;inset:0;background:radial-gradient(80% 130% at 50% 0%,rgba(160,205,255,.12),transparent 70%);pointer-events:none}
+.preview-meta{display:flex;align-items:center;justify-content:space-between;position:relative;z-index:1;margin-bottom:17px}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:10px;letter-spacing:.9px;color:rgba(255,255,255,.5);font-weight:700}
+.live i{width:5px;height:5px;border-radius:50%;background:#7dffc4;box-shadow:0 0 0 4px rgba(125,255,196,.08)}
+.preview-tag{font-size:10px;color:rgba(255,255,255,.42);border:1px solid rgba(255,255,255,.10);padding:4px 8px;border-radius:99px}
+.lyric-preview{padding:3px 0 4px;text-align:center;position:relative;z-index:1;transition:opacity .25s ease}
+.lyric-current{font-size:22px;line-height:1.45;font-weight:800;letter-spacing:.2px;color:var(--text);word-break:break-word}
+.lyric-current .fill{color:var(--hl)}
+.lyric-next{margin-top:5px;font-size:16px;line-height:1.45;font-weight:800;color:var(--text);opacity:.58;word-break:break-word}
+.hint{margin-top:2px;font-size:10.5px;color:var(--faint);text-align:center}
+
+/* rows */
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid rgba(255,255,255,.06)}
+.row:first-of-type{border-top:0;padding-top:0}
+.row:last-of-type{padding-bottom:0}
+.row-copy{min-width:0}
+.row-title{font-size:14px;font-weight:650;letter-spacing:.1px}
+.row-sub{margin-top:3px;font-size:10.5px;line-height:1.5;color:var(--faint)}
+.switch{width:45px;height:27px;border-radius:99px;background:rgba(255,255,255,.14);padding:3px;flex:0 0 auto;border:1px solid rgba(255,255,255,.08);transition:.2s}
+.switch::after{content:"";display:block;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.28);transition:.2s}
+.switch.on{background:rgba(170,209,255,.7);border-color:rgba(200,228,255,.45)}
+.switch.on.dim{background:rgba(255,255,255,.24)}
+.switch.on::after{transform:translateX(18px)}
+
+/* mode */
+.segmented{display:flex;gap:4px;background:rgba(0,0,0,.16);border:1px solid rgba(255,255,255,.07);padding:4px;border-radius:14px;flex:0 0 auto}
+.segmented button{border:0;background:transparent;color:rgba(255,255,255,.5);font:inherit;font-size:11px;font-weight:700;padding:7px 11px;border-radius:10px;letter-spacing:.3px}
+.segmented button.active{background:rgba(255,255,255,.13);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+
+/* size */
+.size-row{display:flex;align-items:center;gap:13px;padding-top:8px}
+.size-label{font-size:11px;color:var(--faint);width:24px}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:18px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:99px;background:linear-gradient(90deg,rgba(255,255,255,.72),rgba(255,255,255,.16))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;margin-top:-6px;box-shadow:0 2px 9px rgba(0,0,0,.32);border:2px solid rgba(35,45,58,.65)}
+.size-value{font-size:11px;color:rgba(255,255,255,.62);width:28px;text-align:right;font-variant-numeric:tabular-nums}
+
+/* color */
+.color-card{padding-bottom:14px}
+.targets{display:flex;gap:8px;margin-bottom:13px}
+.target{flex:1;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.035);border-radius:16px;padding:10px 11px;text-align:left;display:flex;align-items:center;gap:9px;font:inherit;color:var(--ink);transition:.18s}
+.target.active{border-color:rgba(190,223,255,.45);background:rgba(190,223,255,.09);box-shadow:inset 0 0 0 1px rgba(190,223,255,.08)}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.62);flex:0 0 auto;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.target-copy{min-width:0;display:flex;flex-direction:column;gap:2px}
+.target-label{font-size:12px;font-weight:600;color:rgba(255,255,255,.86)}
+.target-hex{font-size:9.5px;color:var(--faint);font-variant-numeric:tabular-nums;letter-spacing:.4px}
+.editor-head{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px}
+.editor-title{font-size:11px;color:rgba(255,255,255,.48);letter-spacing:.3px}
+.editor-value{font-size:11px;color:rgba(255,255,255,.72);font-variant-numeric:tabular-nums;letter-spacing:.6px}
+.band-row{display:flex;align-items:center;gap:10px;padding:5px 0}
+.band-label{width:26px;font-size:10px;color:var(--faint);letter-spacing:.4px}
+.band-wrap{position:relative;flex:1;height:30px;display:flex;align-items:center}
+.band{position:absolute;left:0;right:0;height:10px;border-radius:99px;border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 2px rgba(0,0,0,.24)}
+.hue{background:linear-gradient(90deg,#ff3b30,#ff9500,#ffcc00,#34c759,#32ade6,#007aff,#af52de,#ff2d55,#ff3b30)}
+.light{background:linear-gradient(90deg,#000 0%,var(--hl) 50%,#fff 100%)}
+.band-thumb{position:absolute;top:50%;width:20px;height:20px;border-radius:50%;transform:translate(-50%,-50%);background:#fff;border:3px solid rgba(23,27,32,.8);box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
+.presets{display:flex;align-items:center;gap:9px;padding-top:9px;margin-top:3px;border-top:1px solid rgba(255,255,255,.055)}
+.presets-label{font-size:10px;color:var(--faint);margin-right:1px}
+.preset{width:23px;height:23px;border-radius:50%;border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);padding:0}
+.preset.active{outline:2px solid rgba(190,223,255,.85);outline-offset:2px}
+
+/* footer */
+.footer{padding:3px 6px 0;text-align:center;font-size:10px;color:rgba(255,255,255,.25);letter-spacing:.3px}
+.off .lyric-preview{opacity:.3}
+@media (min-width:600px){body{padding:26px 24px 44px}.app{padding-top:24px}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="status">
+    <span>17:19</span>
+    <span class="right">
+      <span style="font-size:10px;color:rgba(255,255,255,.55)">5G</span>
+      <span class="sig"><i></i><i></i><i></i><i></i></span>
+      <span class="battery"></span>
+    </span>
+  </div>
+
+  <header class="header">
+    <button class="back" aria-label="返回">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="title-wrap">
+      <h1>桌面歌词</h1>
+      <div class="sub">逐字高亮 · 悬浮于其他应用</div>
+    </div>
+  </header>
+
+  <section class="card preview">
+    <div class="preview-meta">
+      <span class="live"><i></i>LIVE PREVIEW</span>
+      <span class="preview-tag">桌面歌词</span>
+    </div>
+    <div class="lyric-preview" id="lyricPreview">
+      <div class="lyric-current" id="lyricCurrent"><span class="fill">星空下拥抱着</span>快凋零的温存</div>
+      <div class="lyric-next" id="lyricNext">爱只能在回忆里完整</div>
+    </div>
+    <div class="hint" id="previewHint">双句模式 · 当前句 + 下一句</div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <div class="row-copy">
+        <div class="row-title">显示桌面歌词</div>
+        <div class="row-sub">在其他应用上层显示，需悬浮窗权限</div>
+      </div>
+      <button class="switch on" id="enableSwitch" aria-label="显示桌面歌词"></button>
+    </div>
+
+    <div class="row">
+      <div class="row-copy">
+        <div class="row-title">歌词句数</div>
+        <div class="row-sub">双句显示当前句和下一句，长句仍在句内换行</div>
+      </div>
+      <div class="segmented" id="modeSwitch">
+        <button data-mode="single">单句</button>
+        <button data-mode="double" class="active">双句</button>
+      </div>
+    </div>
+
+    <div class="size-row">
+      <span class="size-label">字号</span>
+      <input type="range" min="14" max="32" value="22" step="1" id="fontRange">
+      <span class="size-value" id="fontValue">22</span>
+    </div>
+
+    <div class="row" style="margin-top:9px">
+      <div class="row-copy">
+        <div class="row-title">锁定位置</div>
+        <div class="row-sub">锁定后不可拖动；通知栏关闭再开仍为解锁</div>
+      </div>
+      <button class="switch" id="lockSwitch" aria-label="锁定位置"></button>
+    </div>
+  </section>
+
+  <section class="card color-card">
+    <div class="card-head">
+      <div class="card-title">颜色</div>
+      <div class="card-note">选择一项后调色</div>
+    </div>
+
+    <div class="targets" id="targets">
+      <button class="target active" data-target="text">
+        <span class="dot" id="textDot"></span>
+        <span class="target-copy"><span class="target-label">正文</span><span class="target-hex" id="textHex">#FFFFFF</span></span>
+      </button>
+      <button class="target" data-target="hl">
+        <span class="dot" id="hlDot"></span>
+        <span class="target-copy"><span class="target-label">高亮</span><span class="target-hex" id="hlHex">#29C2FF</span></span>
+      </button>
+    </div>
+
+    <div class="editor-head">
+      <span class="editor-title" id="editorTitle">正在调整 · 正文</span>
+      <span class="editor-value" id="editorValue">#FFFFFF</span>
+    </div>
+
+    <div class="band-row">
+      <span class="band-label">色相</span>
+      <div class="band-wrap" id="hueWrap">
+        <div class="band hue"></div>
+        <div class="band-thumb" id="hueThumb"></div>
+      </div>
+    </div>
+    <div class="band-row">
+      <span class="band-label">明度</span>
+      <div class="band-wrap" id="lightWrap">
+        <div class="band light" id="lightBand"></div>
+        <div class="band-thumb" id="lightThumb"></div>
+      </div>
+    </div>
+
+    <div class="presets" id="presets">
+      <span class="presets-label">高对比</span>
+      <button class="preset" style="background:#ffffff" data-color="#ffffff" aria-label="白色"></button>
+      <button class="preset" style="background:#111111" data-color="#111111" aria-label="近黑"></button>
+      <button class="preset" style="background:#ff1744" data-color="#ff1744" aria-label="红色"></button>
+      <button class="preset" style="background:#ff8a00" data-color="#ff8a00" aria-label="橙色"></button>
+      <button class="preset" style="background:#ffd600" data-color="#ffd600" aria-label="黄色"></button>
+      <button class="preset" style="background:#00c853" data-color="#00c853" aria-label="绿色"></button>
+      <button class="preset" style="background:#29c2ff" data-color="#29c2ff" aria-label="蓝色"></button>
+    </div>
+  </section>
+
+  <div class="footer">长按歌词可拖动 · 通知栏可快速开关 · 设置实时生效</div>
+</div>
+
+<script>
+const state = {
+  text: '#ffffff',
+  hl: '#29c2ff',
+  target: 'text',
+  mode: 'double',
+  font: 22,
+  locked: false,
+  enabled: true,
+};
+
+const $ = (id) => document.getElementById(id);
+const hexToRgb = (hex) => {
+  const n = parseInt(hex.replace('#',''), 16);
+  return { r: (n>>16)&255, g: (n>>8)&255, b: n&255 };
+};
+const rgbToHex = (r,g,b) => '#' + [r,g,b].map(v => Math.round(v).toString(16).padStart(2,'0')).join('').toUpperCase();
+const rgbToHsl = (r,g,b) => {
+  r/=255; g/=255; b/=255;
+  const max=Math.max(r,g,b), min=Math.min(r,g,b);
+  let h=0, s=0, l=(max+min)/2;
+  if(max!==min){
+    const d=max-min;
+    s=l>.5?d/(2-max-min):d/(max+min);
+    switch(max){
+      case r: h=(g-b)/d+(g<b?6:0); break;
+      case g: h=(b-r)/d+2; break;
+      default: h=(r-g)/d+4;
+    }
+    h*=60;
+  }
+  return {h, s:s*100, l:l*100};
+};
+const hslToHex = (h,s,l) => {
+  s/=100; l/=100;
+  const c=(1-Math.abs(2*l-1))*s;
+  const x=c*(1-Math.abs((h/60)%2-1));
+  const m=l-c/2;
+  let r=0,g=0,b=0;
+  if(h<60){r=c;g=x;} else if(h<120){r=x;g=c;} else if(h<180){g=c;b=x;}
+  else if(h<240){g=x;b=c;} else if(h<300){r=x;b=c;} else {r=c;b=x;}
+  return rgbToHex((r+m)*255,(g+m)*255,(b+m)*255);
+};
+const colorOf = (t) => t === 'text' ? state.text : state.hl;
+const setColor = (t, hex) => {
+  hex = hex.toUpperCase();
+  if(t === 'text') state.text = hex; else state.hl = hex;
+  render();
+};
+
+function renderPreview(){
+  const current = $('lyricCurrent');
+  const full = '星空下拥抱着快凋零的温存';
+  const cut = 6;
+  current.innerHTML = `<span class="fill">${full.slice(0,cut)}</span>${full.slice(cut)}`;
+  const next = $('lyricNext');
+  next.textContent = '爱只能在回忆里完整';
+  next.style.display = state.mode === 'double' ? 'block' : 'none';
+  $('previewHint').textContent = state.mode === 'double' ? '双句模式 · 当前句 + 下一句' : '单句模式 · 只显示当前句';
+  $('lyricPreview').style.fontSize = state.font + 'px';
+  current.style.fontSize = state.font + 'px';
+  next.style.fontSize = Math.max(13, state.font - 6) + 'px';
+  document.documentElement.style.setProperty('--text', state.text);
+  document.documentElement.style.setProperty('--hl', state.hl);
+  $('app').classList.toggle('off', !state.enabled);
+}
+
+function renderColorUI(){
+  const current = colorOf(state.target);
+  $('textDot').style.background = state.text;
+  $('hlDot').style.background = state.hl;
+  $('textHex').textContent = state.text;
+  $('hlHex').textContent = state.hl;
+  $('editorTitle').textContent = '正在调整 · ' + (state.target === 'text' ? '正文' : '高亮');
+  $('editorValue').textContent = current;
+  const {r,g,b} = hexToRgb(current);
+  const {h,s,l} = rgbToHsl(r,g,b);
+  $('hueThumb').style.left = (h/360*100) + '%';
+  $('hueThumb').style.background = hslToHex(h,100,50);
+  $('lightThumb').style.left = l + '%';
+  $('lightThumb').style.background = current;
+  $('lightBand').style.background = `linear-gradient(90deg,#000 0%,${hslToHex(h,100,50)} 50%,#fff 100%)`;
+  document.querySelectorAll('.target').forEach(el => el.classList.toggle('active', el.dataset.target === state.target));
+  document.querySelectorAll('.preset').forEach(el => el.classList.toggle('active', el.dataset.color.toUpperCase() === current.toUpperCase()));
+}
+
+function render(){
+  renderPreview();
+  renderColorUI();
+  $('enableSwitch').classList.toggle('on', state.enabled);
+  $('lockSwitch').classList.toggle('on', state.locked);
+  $('fontRange').value = state.font;
+  $('fontValue').textContent = state.font;
+  document.querySelectorAll('#modeSwitch button').forEach(el => el.classList.toggle('active', el.dataset.mode === state.mode));
+}
+
+function bindBand(wrap, onChange){
+  const setFromEvent = (e) => {
+    const rect = wrap.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    onChange(x);
+  };
+  wrap.addEventListener('pointerdown', (e) => { wrap.setPointerCapture(e.pointerId); setFromEvent(e); });
+  wrap.addEventListener('pointermove', (e) => { if(wrap.hasPointerCapture(e.pointerId)) setFromEvent(e); });
+}
+bindBand($('hueWrap'), (x) => {
+  const {r,g,b} = hexToRgb(colorOf(state.target));
+  const {l} = rgbToHsl(r,g,b);
+  // 纯白/纯黑没有有效色相；拖色相时给一个中间明度，否则怎么拖都还是白/黑。
+  const nextL = (l > 95 || l < 5) ? 55 : l;
+  setColor(state.target, hslToHex(x*360, 100, nextL));
+});
+bindBand($('lightWrap'), (x) => {
+  const {r,g,b} = hexToRgb(colorOf(state.target));
+  const {h} = rgbToHsl(r,g,b);
+  setColor(state.target, hslToHex(h, 100, Math.max(2, Math.min(98, x*100))));
+});
+
+document.querySelectorAll('.target').forEach(el => el.addEventListener('click', () => {
+  state.target = el.dataset.target;
+  renderColorUI();
+}));
+document.querySelectorAll('.preset').forEach(el => el.addEventListener('click', () => {
+  setColor(state.target, el.dataset.color);
+}));
+document.querySelectorAll('#modeSwitch button').forEach(el => el.addEventListener('click', () => {
+  state.mode = el.dataset.mode;
+  render();
+}));
+$('fontRange').addEventListener('input', (e) => { state.font = Number(e.target.value); render(); });
+$('enableSwitch').addEventListener('click', () => { state.enabled = !state.enabled; render(); });
+$('lockSwitch').addEventListener('click', () => { state.locked = !state.locked; render(); });
+
+render();
+</script>
+</body>
+</html>
