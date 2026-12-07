@@ -171,6 +171,10 @@ class DesktopLyricController @Inject constructor(
         if (!OverlayPermission.granted(context)) return false
 
         val screenHeight = context.resources.displayMetrics.heightPixels
+        // 旧版本把低于 10% 的位置读成 10%；升级后第一次显示迁回状态栏下方。
+        if (settings.consumeLegacyTopClampMigration()) {
+            settings.savePosYRatio(topLimit().toFloat() / screenHeight, screenHeight)
+        }
         params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.WRAP_CONTENT,

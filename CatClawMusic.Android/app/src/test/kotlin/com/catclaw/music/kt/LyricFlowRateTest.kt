@@ -65,6 +65,8 @@ class LyricFlowRateTest {
         assertTrue("歌词没有强制居中", desktop.contains("FrameLayout.LayoutParams.MATCH_PARENT") && desktop.contains("gravity = Gravity.CENTER"))
         assertTrue("换行没有对齐全屏歌词的 EaseInOutCubic", desktop.contains("PathInterpolator(0.65f, 0f, 0.35f, 1f)") && desktop.contains("duration = 380L"))
         assertTrue("重启后位置不能被状态栏二次夹紧", desktop.contains("coerceIn(0, bottomLimit())"))
+        assertTrue("读取位置时还在用 0.1f 下限，状态栏下方会被顶回 10%", settings.contains("readClamped(KEY_Y, DEFAULT_Y, MIN_Y, MAX_Y)"))
+        assertTrue("旧 0.1 哨兵位置没有一次性迁移到状态栏下方", settings.contains("consumeLegacyTopClampMigration") && desktop.contains("settings.consumeLegacyTopClampMigration()"))
         assertTrue("旧行截图应只截当前句且用硬件层防拖影", desktop.contains("currentFrame.draw(Canvas(bitmap))") && desktop.contains("View.LAYER_TYPE_HARDWARE"))
         assertTrue("粗体没真正生效", desktop.contains("isFakeBoldText = true"))
     }

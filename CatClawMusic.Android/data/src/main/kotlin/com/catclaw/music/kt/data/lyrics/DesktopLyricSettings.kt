@@ -31,7 +31,7 @@ class DesktopLyricSettings @Inject constructor(
     val highlightColor: StateFlow<Int> = _highlightColor.asStateFlow()
 
     /** 纵向位置：自屏幕顶部起算的高度比例，与 C# `DesktopPosY` 同义 */
-    private val _posYRatio = MutableStateFlow(readClamped(KEY_Y, DEFAULT_Y, 0.1f, 0.95f))
+    private val _posYRatio = MutableStateFlow(readClamped(KEY_Y, DEFAULT_Y, MIN_Y, MAX_Y))
     val posYRatio: StateFlow<Float> = _posYRatio.asStateFlow()
 
     /**
@@ -101,6 +101,17 @@ class DesktopLyricSettings @Inject constructor(
         if (screenHeightPx > 0) onPosYChanged?.invoke((v * screenHeightPx).roundToInt())
     }
 
+    /**
+     * 旧版本读取 pos_y_ratio 时写死 0.1f 下限，导致“拖到状态栏下方”每次启动都被抬回 10%。
+     * 首次升级时把落在旧 0.1 哨兵上的位置迁到状态栏下方；标记只消费一次，之后用户自己拖到
+     * 10% 不会再被改。
+     */
+    fun consumeLegacyTopClampMigration(): Boolean {
+        if (prefs.getBoolean(KEY_POS_MIGRATED, false)) return false
+        prefs.edit().putBoolean(KEY_POS_MIGRATED, true).apply()
+        return _posYRatio.value == LEGACY_TOP_CLAMP
+    }
+
     fun setLocked(value: Boolean) {
         _locked.value = value
         prefs.edit().putBoolean(KEY_LOCKED, value).apply()
@@ -153,6 +164,8 @@ class DesktopLyricSettings @Inject constructor(
         private const val KEY_Y = "pos_y_ratio"
         private const val KEY_LOCKED = "locked"
         private const val KEY_DOUBLE_LINE = "double_line"
+        private const val KEY_POS_MIGRATED = "pos_y_migrated_v2"
+        private const val LEGACY_TOP_CLAMP = 0.1f
         private const val KEY_ENABLED = "enabled"
     }
 }
