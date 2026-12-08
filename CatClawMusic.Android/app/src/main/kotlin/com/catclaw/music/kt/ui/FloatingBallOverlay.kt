@@ -78,9 +78,15 @@ internal object FloatingBallOverlay {
     fun hide() {
         longPressRunnable?.let { handler.removeCallbacks(it) }
         longPressRunnable = null
+        // 吸附动画进行中时目标位置已经先落盘；不要用动画中间帧覆盖它。
+        val snapping = snapAnimator?.isRunning == true
         snapAnimator?.cancel()
         snapAnimator = null
         val current = view ?: return
+        val currentParams = params
+        if (currentParams != null && !snapping) {
+            appContext?.let { savePosition(it, currentParams) }
+        }
         runCatching {
             (current.drawable as? AnimatedImageDrawable)?.stop()
             windowManager?.removeView(current)
@@ -105,6 +111,9 @@ internal object FloatingBallOverlay {
             setBackgroundColor(Color.TRANSPARENT)
             contentDescription = "Yuki 悬浮球，单击打开 AI 对话"
         }
+        val maxX = (screenW - size - margin).coerceAtLeast(margin)
+        val maxY = (screenH - size - margin).coerceAtLeast(margin)
+        val saved = FloatingBallPreferences.systemPosition(app)
         val lp = WindowManager.LayoutParams(
             size,
             size,
@@ -115,8 +124,9 @@ internal object FloatingBallOverlay {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = (screenW - size - margin).coerceAtLeast(margin)
-            y = (screenH * 0.66f).roundToInt().coerceIn(margin, (screenH - size - margin).coerceAtLeast(margin))
+            x = saved?.let { (margin + it.first * (maxX - margin)).roundToInt() } ?: maxX
+            y = saved?.let { (margin + it.second * (maxY - margin)).roundToInt() }
+                ?: (screenH * 0.66f).roundToInt().coerceIn(margin, maxY)
         }
         attachTouch(image, lp, app, size, margin)
         val added = runCatching { wm.addView(image, lp) }.isSuccess
@@ -217,8 +227,13 @@ internal object FloatingBallOverlay {
     private fun snapToEdge(image: ImageView, lp: WindowManager.LayoutParams, context: Context, size: Int, margin: Int) {
         val screenW = context.resources.displayMetrics.widthPixels
         val target = if (lp.x + size / 2 < screenW / 2) margin else (screenW - size - margin).coerceAtLeast(margin)
+        val startX = lp.x
+        // 先按吸附终点落盘，再把动画起点还原，避免动画从终点原地开始。
+        lp.x = target
+        savePosition(context, lp)
+        lp.x = startX
         snapAnimator?.cancel()
-        snapAnimator = ValueAnimator.ofInt(lp.x, target).apply {
+        snapAnimator = ValueAnimator.ofInt(startX, target).apply {
             duration = 220
             interpolator = DecelerateInterpolator()
             addUpdateListener { animator ->
@@ -228,6 +243,17 @@ internal object FloatingBallOverlay {
             }
             start()
         }
+    }
+
+    private fun savePosition(context: Context, lp: WindowManager.LayoutParams) {
+        val metrics = context.resources.displayMetrics
+        val density = metrics.density
+        val margin = (MARGIN_DP * density).roundToInt()
+        val maxX = (metrics.widthPixels - lp.width - margin).coerceAtLeast(margin)
+        val maxY = (metrics.heightPixels - lp.height - margin).coerceAtLeast(margin)
+        val xRatio = if (maxX > margin) (lp.x - margin).toFloat() / (maxX - margin) else 0f
+        val yRatio = if (maxY > margin) (lp.y - margin).toFloat() / (maxY - margin) else 0f
+        FloatingBallPreferences.saveSystemPosition(context, xRatio, yRatio)
     }
 
     private fun ballOnLeft(lp: WindowManager.LayoutParams, screenW: Int): Boolean = lp.x + lp.width / 2 < screenW / 2

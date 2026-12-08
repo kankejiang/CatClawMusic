@@ -16,6 +16,8 @@ internal object FloatingBallPreferences {
     private const val FILE = "floating_ball_settings"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_SYSTEM_ENABLED = "system_enabled"
+    private const val KEY_X_RATIO = "system_x_ratio"
+    private const val KEY_Y_RATIO = "system_y_ratio"
 
     private var prefs: SharedPreferences? = null
     private val _enabled = MutableStateFlow(true)
@@ -45,5 +47,23 @@ internal object FloatingBallPreferences {
         attach(context)
         prefs?.edit()?.putBoolean(KEY_SYSTEM_ENABLED, enabled)?.apply()
         _systemEnabled.value = enabled
+    }
+
+    /** 应用外悬浮球位置：0..1 表示在可移动范围内的比例，横竖屏/分辨率变化后仍能夹取到可见区域。 */
+    @Synchronized
+    fun systemPosition(context: Context): Pair<Float, Float>? {
+        attach(context)
+        val p = prefs ?: return null
+        if (!p.contains(KEY_X_RATIO) || !p.contains(KEY_Y_RATIO)) return null
+        return p.getFloat(KEY_X_RATIO, 1f) to p.getFloat(KEY_Y_RATIO, 0.66f)
+    }
+
+    @Synchronized
+    fun saveSystemPosition(context: Context, xRatio: Float, yRatio: Float) {
+        attach(context)
+        prefs?.edit()
+            ?.putFloat(KEY_X_RATIO, xRatio.coerceIn(0f, 1f))
+            ?.putFloat(KEY_Y_RATIO, yRatio.coerceIn(0f, 1f))
+            ?.apply()
     }
 }

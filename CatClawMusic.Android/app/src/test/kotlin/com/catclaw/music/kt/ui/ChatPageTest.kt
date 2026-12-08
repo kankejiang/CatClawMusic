@@ -222,4 +222,14 @@ class ChatPageTest {
         assertTrue("Yuki 头像资源太小，可能被换回旧图/占位图", png.length() > 100_000)
         assertTrue("聊天页要引用 avatar_yuki", chatScreen.contains("R.drawable.avatar_yuki") || source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatAvatar.kt").contains("R.drawable.avatar_yuki"))
     }
+
+    @Test
+    fun `应用外悬浮球记住上次位置`() {
+        val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
+        val prefs = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallPreferences.kt")
+        assertTrue("悬浮球打开时没有读取保存位置", overlay.contains("FloatingBallPreferences.systemPosition(app)"))
+        assertTrue("拖动/隐藏时没有保存位置", overlay.contains("savePosition(") && overlay.contains("FloatingBallPreferences.saveSystemPosition"))
+        assertTrue("位置没有持久化键", prefs.contains("KEY_X_RATIO") && prefs.contains("KEY_Y_RATIO"))
+        assertTrue("吸附后没有保存目标位置", overlay.contains("val startX = lp.x") && overlay.contains("lp.x = target"))
+    }
 }
