@@ -19,9 +19,26 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import com.catclaw.music.kt.MainActivity
 import com.catclaw.music.kt.R
+import com.catclaw.music.kt.core.playback.PlayerController
 import com.catclaw.music.kt.data.lyrics.OverlayPermission
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+internal interface FloatingBallDeps {
+    fun playerController(): PlayerController
+}
 
 /**
  * 全局悬浮球（SYSTEM_ALERT_WINDOW）。
@@ -38,7 +55,9 @@ internal object FloatingBallOverlay {
     private var params: WindowManager.LayoutParams? = null
     private var windowManager: WindowManager? = null
     private var appContext: Context? = null
-    private var idleRes = 0
+    private var faceRes = 0
+    private var scope: CoroutineScope? = null
+    private var player: PlayerController? = null
     private var snapAnimator: ValueAnimator? = null
     private val handler = Handler(Looper.getMainLooper())
     private var longPressRunnable: Runnable? = null
@@ -54,6 +73,7 @@ internal object FloatingBallOverlay {
         FloatingBallPreferences.attach(context)
         if (FloatingBallPreferences.enabled.value && OverlayPermission.granted(context)) {
             safeShow(context)
+            if (view != null) FloatingBallFace.announce()
         }
     }
 
@@ -102,6 +122,9 @@ internal object FloatingBallOverlay {
             (current.drawable as? AnimatedImageDrawable)?.stop()
             windowManager?.removeView(current)
         }
+        scope?.cancel()
+        scope = null
+        player = null
         view = null
         params = null
     }
@@ -145,7 +168,21 @@ internal object FloatingBallOverlay {
         windowManager = wm
         view = image
         params = lp
-        loadIdle(app, image, ballOnLeft(lp, screenW))
+        val playerApi = runCatching {
+            EntryPointAccessors.fromApplication(app, FloatingBallDeps::class.java).playerController()
+        }.getOrNull()
+        player = playerApi
+        if (playerApi != null) {
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { jobScope ->
+                jobScope.launch {
+                    combine(playerApi.state, FloatingBallFace.face) { state, explicit ->
+                        explicit ?: if (state.isPlaying) EvaFace.MUSIC else null
+                    }.collect { refreshFace(app, image, lp) }
+                }
+            }
+        }
+        FloatingBallFace.connecting()
+        refreshFace(app, image, lp)
     }
 
     private fun attachTouch(
@@ -182,7 +219,8 @@ internal object FloatingBallOverlay {
                         if (pressed && !moved) {
                             longPressed = true
                             image.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                            FloatingVoiceOverlay.show(context)
+                            FloatingBallFace.listen(ballOnLeft(lp, context.resources.displayMetrics.widthPixels))
+                            handler.postDelayed({ FloatingVoiceOverlay.show(context) }, 450L)
                         }
                     }
                     longPressRunnable = runnable
@@ -204,7 +242,7 @@ internal object FloatingBallOverlay {
                         lp.y = (startY + dy.roundToInt())
                             .coerceIn(margin, (metrics.heightPixels - size - margin).coerceAtLeast(margin))
                         runCatching { windowManager?.updateViewLayout(image, lp) }
-                        loadIdle(context, image, ballOnLeft(lp, metrics.widthPixels))
+                        refreshFace(context, image, lp)
                     }
                     true
                 }
@@ -216,7 +254,8 @@ internal object FloatingBallOverlay {
                         if (moved) {
                             snapToEdge(image, lp, context, size, margin)
                         } else {
-                            openChat(context, startVoice = false)
+                            FloatingBallFace.greet(ballOnLeft(lp, context.resources.displayMetrics.widthPixels))
+                            handler.postDelayed({ openChat(context, startVoice = false) }, 280L)
                         }
                     }
                     longPressed = false
@@ -250,7 +289,7 @@ internal object FloatingBallOverlay {
             addUpdateListener { animator ->
                 lp.x = animator.animatedValue as Int
                 runCatching { windowManager?.updateViewLayout(image, lp) }
-                loadIdle(context, image, ballOnLeft(lp, screenW))
+                refreshFace(context, image, lp)
             }
             start()
         }
@@ -269,10 +308,25 @@ internal object FloatingBallOverlay {
 
     private fun ballOnLeft(lp: WindowManager.LayoutParams, screenW: Int): Boolean = lp.x + lp.width / 2 < screenW / 2
 
-    private fun loadIdle(context: Context, image: ImageView, onLeft: Boolean) {
-        val res = if (onLeft) R.drawable.eva_idle_left else R.drawable.eva_idle_right
-        if (res == idleRes && image.drawable != null) return
-        idleRes = res
+    /** 临时表情 > 播放中音乐表情 > 按左右位置待机。 */
+    private fun refreshFace(context: Context, image: ImageView, lp: WindowManager.LayoutParams) {
+        val explicit = FloatingBallFace.face.value
+        val playing = player?.state?.value?.isPlaying == true
+        val onLeft = ballOnLeft(lp, context.resources.displayMetrics.widthPixels)
+        val face = explicit ?: if (playing) {
+            EvaFace.MUSIC
+        } else if (onLeft) {
+            EvaFace.IDLE_LEFT
+        } else {
+            EvaFace.IDLE_RIGHT
+        }
+        loadFace(context, image, face)
+    }
+
+    private fun loadFace(context: Context, image: ImageView, face: EvaFace) {
+        val res = face.res
+        if (res == faceRes && image.drawable != null) return
+        faceRes = res
         runCatching {
             (image.drawable as? AnimatedImageDrawable)?.stop()
             val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(context.resources, res))

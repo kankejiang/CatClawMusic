@@ -129,8 +129,9 @@ class ChatPageTest {
     fun `全局悬浮球由同一个系统窗口承载`() {
         val rootScreen = source("app/src/main/kotlin/com/catclaw/music/kt/ui/CatClawRoot.kt")
         val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
+        val face = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallFace.kt")
         assertFalse("不能再挂第二颗应用内悬浮球", rootScreen.contains("FloatingAssistantBallHost("))
-        assertTrue("全局球使用同一份 EVA 贴纸资源", overlay.contains("AnimatedImageDrawable") && overlay.contains("eva_idle_left"))
+        assertTrue("全局球使用同一份 EVA 贴纸资源", overlay.contains("AnimatedImageDrawable") && face.contains("eva_idle_left"))
         assertTrue("进入前台也要显示全局球", overlay.contains("fun onAppForeground()") && overlay.contains("show(context)"))
         assertTrue("全局球必须是系统悬浮窗", overlay.contains("TYPE_APPLICATION_OVERLAY"))
         assertTrue("聊天页仍共用同一个 ChatViewModel", rootScreen.contains("val chatViewModel: ChatViewModel = hiltViewModel()"))
@@ -197,11 +198,12 @@ class ChatPageTest {
     @Test
     fun `全局 EVA 悬浮球会按播放状态换表情并吸附边缘`() {
         val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
+        val face = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallFace.kt")
         assertTrue("要用 AnimatedImageDrawable 播放 GIF", overlay.contains("AnimatedImageDrawable"))
         assertTrue("GIF 要从 drawable 解码", overlay.contains("ImageDecoder.decodeDrawable"))
         assertTrue("悬浮球要缩小到 46dp", overlay.contains("SIZE_DP = 46"))
         assertTrue("全局球拖完要吸附屏幕边缘", overlay.contains("snapToEdge") && overlay.contains("ValueAnimator"))
-        assertTrue("左右位置要选不同朝向", overlay.contains("eva_idle_left") && overlay.contains("eva_idle_right"))
+        assertTrue("左右位置要选不同朝向", face.contains("eva_idle_left") && face.contains("eva_idle_right"))
         assertTrue("上下文表情资源都要存在", listOf("eva_idle_left", "eva_idle_right", "eva_listen_left", "eva_listen_right", "eva_connecting", "eva_happy", "eva_greet_left", "eva_greet_right", "eva_music", "eva_announce").all { File(root, "app/src/main/res/drawable-nodpi/$it.gif").isFile })
     }
 
@@ -215,10 +217,27 @@ class ChatPageTest {
     }
 
     @Test
+    fun `全局球会使用全部 EVA 表情`() {
+        val face = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallFace.kt")
+        val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
+        val viewModel = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatViewModel.kt")
+        val resources = listOf(
+            "eva_idle_left", "eva_idle_right", "eva_music", "eva_connecting", "eva_happy",
+            "eva_announce", "eva_greet_left", "eva_greet_right", "eva_listen_left", "eva_listen_right",
+        )
+        resources.forEach { res -> assertTrue("表情资源没有接进状态机：$res", face.contains(res)) }
+        assertTrue("点击要换打招呼表情", overlay.contains("FloatingBallFace.greet("))
+        assertTrue("长按要换倾听表情", overlay.contains("FloatingBallFace.listen("))
+        assertTrue("播放中要换音乐表情", overlay.contains("EvaFace.MUSIC"))
+        assertTrue("聊天思考/回复要驱动表情", viewModel.contains("FloatingBallFace.thinking()") && viewModel.contains("FloatingBallFace.happy()"))
+    }
+
+    @Test
     fun `全局球在应用内外共用同一份位置`() {
         val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
         val prefs = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallPreferences.kt")
-        assertTrue("全局球必须复用 EVA 贴纸资源", overlay.contains("AnimatedImageDrawable") && overlay.contains("eva_idle_left"))
+        val face = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallFace.kt")
+        assertTrue("全局球必须复用 EVA 贴纸资源", overlay.contains("AnimatedImageDrawable") && face.contains("eva_idle_left"))
         assertTrue("全局球读取同一份位置", overlay.contains("FloatingBallPreferences.systemPosition(app)"))
         assertTrue("拖动/退出时写回同一份位置", overlay.contains("savePosition(") && overlay.contains("FloatingBallPreferences.saveSystemPosition"))
         assertTrue("位置持久化键存在", prefs.contains("KEY_X_RATIO") && prefs.contains("KEY_Y_RATIO"))

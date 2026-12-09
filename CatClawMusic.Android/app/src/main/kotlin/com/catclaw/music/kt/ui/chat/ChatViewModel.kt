@@ -19,6 +19,7 @@ import com.catclaw.music.kt.agent.MediaAgentEvent
 import com.catclaw.music.kt.data.ai.AgentPlanStore
 import com.catclaw.music.kt.core.ai.AgentVoiceOptions
 import com.catclaw.music.kt.data.ai.ChatMemoryStore
+import com.catclaw.music.kt.ui.FloatingBallFace
 import com.catclaw.music.kt.ui.chat.voice.TtsSettingsStore
 import com.catclaw.music.kt.data.ai.LlmConfigStore
 import com.catclaw.music.kt.data.db.ChatDao
@@ -119,6 +120,22 @@ class ChatViewModel @Inject constructor(
 
     val messages = chat.messages
     val thinking = chat.thinking
+
+    private var wasThinking = false
+
+    init {
+        viewModelScope.launch {
+            chat.thinking.collect { thinking ->
+                if (thinking) {
+                    wasThinking = true
+                    FloatingBallFace.thinking()
+                } else if (wasThinking) {
+                    wasThinking = false
+                    FloatingBallFace.happy()
+                }
+            }
+        }
+    }
     val completedTurns = chat.completedTurns
     val agentPlan = planStore.plan
 

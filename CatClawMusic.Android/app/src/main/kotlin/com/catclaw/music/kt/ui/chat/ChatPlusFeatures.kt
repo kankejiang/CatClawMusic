@@ -53,6 +53,7 @@ import com.catclaw.music.kt.core.ai.ToolApprovalRequest
 import com.catclaw.music.kt.ui.chat.voice.CallSpeechCapture
 import com.catclaw.music.kt.ui.chat.voice.VoiceInputController
 import com.catclaw.music.kt.ui.chat.voice.VoiceTextChunker
+import com.catclaw.music.kt.ui.FloatingBallFace
 import com.catclaw.music.kt.ui.chat.voice.VoiceTts
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.catClawBackground
@@ -350,6 +351,7 @@ internal class VoiceCallSession(
             if (greeting.isNotBlank()) {
                 onState(VoiceCallState(phase = VoiceCallPhase.SPEAKING, reply = greeting))
                 capture.setPlaying(true)
+                FloatingBallFace.announce()
                 val result = ttsEngine.speak(greeting)
                 capture.setPlaying(false)
                 if (mine != generation || !active) return@launch
@@ -387,6 +389,7 @@ internal class VoiceCallSession(
                     capture.setPlaying(true)
                     onState(VoiceCallState(phase = VoiceCallPhase.SPEAKING, transcript = text, reply = fullReply.toString()))
                 }
+                FloatingBallFace.announce()
                 val result = ttsEngine.speak(chunk)
                 if (result.isFailure) {
                     if (mine == generation) fail(result.exceptionOrNull()?.message ?: "语音播报失败")
