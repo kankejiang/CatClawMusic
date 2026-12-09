@@ -287,10 +287,16 @@ class ChatPageTest {
         val launcher = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingAssistantBall.kt")
         val chatVm = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatViewModel.kt")
         val chatScreen = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatScreen.kt")
+        val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
         assertTrue("要消费一次性语音文本", root.contains("pendingVoiceText") && root.contains("chatViewModel.send(text)"))
         assertTrue("要消费编辑草稿", root.contains("pendingChatDraft") && chatVm.contains("setDraft("))
         assertTrue("聊天页要回填草稿", chatScreen.contains("viewModel.draft") && chatScreen.contains("consumeDraft()"))
         assertTrue("launcher 要有语音/草稿入口", launcher.contains("fun sendVoiceText(") && launcher.contains("fun editDraft("))
+        val voiceEffect = root.substringAfter("LaunchedEffect(FloatingAssistantLauncher.pendingVoiceText)")
+            .substringBefore("LaunchedEffect(FloatingAssistantLauncher.pendingChatDraft)")
+        assertFalse("发送语音后不能自动打开聊天页", voiceEffect.contains("openChat()"))
+        val sendBlock = overlay.substringAfter("private fun sendVoiceText(text: String)").substringBefore("private fun editVoiceText")
+        assertFalse("发送语音后不能启动聊天 Activity", sendBlock.contains("openChat(context"))
     }
 
 }

@@ -483,8 +483,8 @@ internal object FloatingBallOverlay {
 
     private fun sendVoiceText(text: String) {
         val context = appContext ?: return
+        // 只把话送进当前聊天，不切页面；用户要求发完语音留在原页面。
         FloatingAssistantLauncher.sendVoiceText(text)
-        openChat(context, startVoice = false)
         FloatingBallOverlayService.sync(context)
     }
 

@@ -200,7 +200,7 @@ fun CatClawRoot() {
     }
     LaunchedEffect(FloatingAssistantLauncher.pendingVoiceText) {
         val text = FloatingAssistantLauncher.pendingVoiceText ?: return@LaunchedEffect
-        FloatingAssistantLauncher.openChat()
+        // 发完语音不打开聊天页：当前在哪个页面就停在哪个页面。
         chatViewModel.send(text)
         FloatingAssistantLauncher.consumeVoiceText()
     }
