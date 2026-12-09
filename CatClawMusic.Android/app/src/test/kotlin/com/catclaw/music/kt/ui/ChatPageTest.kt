@@ -285,17 +285,16 @@ class ChatPageTest {
     fun `语音发送和编辑草稿都能进聊天`() {
         val root = source("app/src/main/kotlin/com/catclaw/music/kt/ui/CatClawRoot.kt")
         val launcher = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingAssistantBall.kt")
-        val chatVm = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatViewModel.kt")
-        val chatScreen = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatScreen.kt")
         val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
+        val menu = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingVoiceRadialMenu.kt")
         assertTrue("要消费一次性语音文本", root.contains("pendingVoiceText") && root.contains("chatViewModel.send(text)"))
-        assertTrue("要消费编辑草稿", root.contains("pendingChatDraft") && chatVm.contains("setDraft("))
-        assertTrue("聊天页要回填草稿", chatScreen.contains("viewModel.draft") && chatScreen.contains("consumeDraft()"))
-        assertTrue("launcher 要有语音/草稿入口", launcher.contains("fun sendVoiceText(") && launcher.contains("fun editDraft("))
+        assertTrue("编辑要在悬浮层内弹输入框", overlay.contains("FloatingVoiceRadialMenu.showEditor(") && menu.contains("fun showEditor("))
+        assertTrue("launcher 要留语音入口", launcher.contains("fun sendVoiceText("))
+        assertFalse("编辑不能再回填聊天草稿", launcher.contains("fun editDraft("))
         val voiceEffect = root.substringAfter("LaunchedEffect(FloatingAssistantLauncher.pendingVoiceText)")
-            .substringBefore("LaunchedEffect(FloatingAssistantLauncher.pendingChatDraft)")
+            .substringBefore("LaunchedEffect(FloatingAssistantLauncher.lyricsRequest)")
         assertFalse("发送语音后不能自动打开聊天页", voiceEffect.contains("openChat()"))
-        val sendBlock = overlay.substringAfter("private fun sendVoiceText(text: String)").substringBefore("private fun editVoiceText")
+        val sendBlock = overlay.substringAfter("private fun sendVoiceText(text: String)").substringBefore("private fun showVoiceEditor")
         assertFalse("发送语音后不能启动聊天 Activity", sendBlock.contains("openChat(context"))
     }
 

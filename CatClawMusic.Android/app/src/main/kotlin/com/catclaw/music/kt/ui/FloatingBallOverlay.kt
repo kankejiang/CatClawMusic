@@ -78,9 +78,9 @@ internal object FloatingBallOverlay {
     private var voiceController: VoiceInputController? = null
     private var vcPrepared = false
     private var menuOpen = false
+    private var editing = false
     private var latestVoiceText = ""
     private var pendingSend = false
-    private var pendingEdit = false
 
     fun attach(context: Context) {
         appContext = context.applicationContext
@@ -130,8 +130,7 @@ internal object FloatingBallOverlay {
         if (menuOpen) {
             menuOpen = false
             pendingSend = false
-            pendingEdit = false
-            voiceController?.cancel()
+                voiceController?.cancel()
             FloatingVoiceRadialMenu.close()
             view?.alpha = 1f
         }
@@ -326,7 +325,6 @@ internal object FloatingBallOverlay {
                     if (menuOpen) {
                         menuOpen = false
                         pendingSend = false
-                        pendingEdit = false
                         view?.alpha = 1f
                         voiceController?.cancel()
                         FloatingVoiceRadialMenu.close()
@@ -348,7 +346,6 @@ internal object FloatingBallOverlay {
         menuOpen = true
         latestVoiceText = ""
         pendingSend = false
-        pendingEdit = false
         view?.alpha = 0f
         FloatingBallFace.listen()
         FloatingVoiceRadialMenu.show(context, anchorX, anchorY, onLeft)
@@ -401,10 +398,6 @@ internal object FloatingBallOverlay {
                     pendingSend = false
                     if (text.isNotBlank()) sendVoiceText(text) else toast("没听清，再说一次")
                 }
-                if (pendingEdit) {
-                    pendingEdit = false
-                    if (text.isNotBlank()) editVoiceText(text)
-                }
             },
             onError = { message ->
                 latestVoiceText = ""
@@ -445,18 +438,9 @@ internal object FloatingBallOverlay {
                 toast("已取消")
             }
             RadialAction.EDIT -> {
-                if (currentText.isNotBlank()) {
-                    editVoiceText(currentText)
-                } else {
-                    pendingEdit = true
-                    val vc = voiceController
-                    if (vc?.isListening == true) {
-                        vc.stop()
-                    } else {
-                        pendingEdit = false
-                        toast("没听清，没有可编辑的文字")
-                    }
-                }
+                voiceController?.cancel()
+                appContext?.let { FloatingBallOverlayService.sync(it) }
+                showVoiceEditor(currentText)
             }
             RadialAction.PREVIOUS -> {
                 voiceController?.cancel()
@@ -488,11 +472,25 @@ internal object FloatingBallOverlay {
         FloatingBallOverlayService.sync(context)
     }
 
-    private fun editVoiceText(text: String) {
+    /** 「编辑」直接在当前悬浮层弹输入框，不打开聊天页。 */
+    private fun showVoiceEditor(initial: String) {
         val context = appContext ?: return
-        FloatingAssistantLauncher.editDraft(text)
-        openChat(context, startVoice = false)
-        FloatingBallOverlayService.sync(context)
+        editing = true
+        view?.alpha = 0f
+        FloatingVoiceRadialMenu.showEditor(
+            context = context,
+            initial = initial,
+            onSend = { text ->
+                editing = false
+                view?.alpha = 1f
+                sendVoiceText(text)
+            },
+            onCancel = {
+                editing = false
+                view?.alpha = 1f
+                FloatingBallOverlayService.sync(context)
+            },
+        )
     }
 
     private fun toggleFavorite() {

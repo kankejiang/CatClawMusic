@@ -24,9 +24,6 @@ internal object FloatingAssistantLauncher {
     /** 悬浮球语音识别完成后要直接送进聊天的一句话 */
     var pendingVoiceText by mutableStateOf<String?>(null)
         private set
-    /** 悬浮球「编辑」动作要回填到输入框的草稿 */
-    var pendingChatDraft by mutableStateOf<String?>(null)
-        private set
     var lyricsRequest by mutableIntStateOf(0)
         private set
 
@@ -53,14 +50,6 @@ internal object FloatingAssistantLauncher {
 
     fun consumeVoiceText() {
         pendingVoiceText = null
-    }
-
-    fun editDraft(text: String) {
-        pendingChatDraft = text
-    }
-
-    fun consumeChatDraft() {
-        pendingChatDraft = null
     }
 
     fun requestLyrics() {

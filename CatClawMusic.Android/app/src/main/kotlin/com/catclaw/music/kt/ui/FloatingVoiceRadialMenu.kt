@@ -8,13 +8,18 @@ import android.graphics.Typeface
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.view.WindowManager
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.text.InputType
 import com.catclaw.music.kt.R
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -56,7 +61,11 @@ internal object FloatingVoiceRadialMenu {
     private val itemViews = linkedMapOf<RadialAction, ItemView>()
     private var transcript: TextView? = null
     private var playIcon: TextView? = null
-    private var rootView: FrameLayout? = null
+    private var editorRoot: FrameLayout? = null
+    private var editorWm: WindowManager? = null
+    private var editorParams: WindowManager.LayoutParams? = null
+    private var editorInput: EditText? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private data class ItemView(
         val action: RadialAction,
@@ -208,7 +217,6 @@ internal object FloatingVoiceRadialMenu {
         windowManager = wm
         params = lp
         root = frame
-        rootView = frame
     }
 
     fun setTranscript(value: String) {
@@ -242,10 +250,166 @@ internal object FloatingVoiceRadialMenu {
         playIcon?.textSize = if (playing) 15f else 18f
     }
 
+    /**
+     * 圆盘里的「编辑」直接在当前悬浮层上弹输入框，不跳聊天页。
+     * 这个窗口需要可聚焦，才能弹输入法。
+     */
+    fun showEditor(
+        context: Context,
+        initial: String,
+        onSend: (String) -> Unit,
+        onCancel: () -> Unit,
+    ) {
+        closeEditor()
+        val app = context.applicationContext
+        val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
+        density = app.resources.displayMetrics.density
+
+        val frame = FrameLayout(app).apply {
+            setBackgroundColor(Color.argb(150, 0, 0, 0))
+            isClickable = true
+            isFocusable = true
+            isFocusableInTouchMode = true
+        }
+        val card = LinearLayout(app).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(16))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                setColor(Color.rgb(12, 21, 33))
+                setStroke(dp(1), Color.argb(45, 170, 215, 245))
+            }
+        }
+        val title = TextView(app).apply {
+            text = "编辑后发送"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        card.addView(title)
+        val input = EditText(app).apply {
+            setText(initial)
+            setSelection(text.length)
+            hint = "没有听清，直接改一下"
+            setHintTextColor(Color.argb(120, 185, 210, 235))
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 3
+            maxLines = 5
+            setPadding(dp(11), dp(9), dp(11), dp(9))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.rgb(4, 10, 17))
+                setStroke(dp(1), Color.argb(55, 175, 215, 245))
+            }
+        }
+        card.addView(
+            input,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(10)
+            },
+        )
+        val row = LinearLayout(app).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+        }
+        val cancel = TextView(app).apply {
+            text = "取消"
+            setTextColor(Color.argb(220, 200, 218, 238))
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(9), dp(16), dp(9))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(9).toFloat()
+                setColor(Color.argb(25, 255, 255, 255))
+            }
+            setOnClickListener {
+                closeEditor()
+                onCancel()
+            }
+        }
+        val send = TextView(app).apply {
+            text = "发送"
+            setTextColor(Color.rgb(5, 24, 17))
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(9), dp(18), dp(9))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(9).toFloat()
+                setColor(Color.rgb(132, 255, 208))
+            }
+            setOnClickListener {
+                val value = input.text?.toString()?.trim().orEmpty()
+                if (value.isEmpty()) return@setOnClickListener
+                closeEditor()
+                onSend(value)
+            }
+        }
+        row.addView(cancel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            marginEnd = dp(8)
+        })
+        row.addView(send, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        card.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(10)
+        })
+
+        frame.addView(
+            card,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                gravity = Gravity.BOTTOM
+                leftMargin = dp(14)
+                rightMargin = dp(14)
+                bottomMargin = dp(20)
+            },
+        )
+
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 0
+            y = 0
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+        }
+        val added = runCatching { wm.addView(frame, lp) }.isSuccess
+        if (!added) return
+        editorRoot = frame
+        editorWm = wm
+        editorParams = lp
+        editorInput = input
+        input.requestFocus()
+        mainHandler.postDelayed({
+            input.requestFocus()
+            (app.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                ?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        }, 180L)
+    }
+
+    fun closeEditor() {
+        val frame = editorRoot ?: return
+        val wm = editorWm
+        editorRoot = null
+        editorWm = null
+        editorParams = null
+        editorInput = null
+        val imm = frame.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(frame.windowToken, 0)
+        runCatching { wm?.removeView(frame) }
+    }
+
     fun close() {
         val frame = root ?: return
         root = null
-        rootView = null
         transcript = null
         playIcon = null
         selected = null

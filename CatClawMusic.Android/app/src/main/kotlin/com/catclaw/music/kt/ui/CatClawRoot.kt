@@ -204,12 +204,6 @@ fun CatClawRoot() {
         chatViewModel.send(text)
         FloatingAssistantLauncher.consumeVoiceText()
     }
-    LaunchedEffect(FloatingAssistantLauncher.pendingChatDraft) {
-        val text = FloatingAssistantLauncher.pendingChatDraft ?: return@LaunchedEffect
-        FloatingAssistantLauncher.openChat()
-        chatViewModel.setDraft(text)
-        FloatingAssistantLauncher.consumeChatDraft()
-    }
     LaunchedEffect(FloatingAssistantLauncher.lyricsRequest) {
         if (FloatingAssistantLauncher.lyricsRequest > 0 &&
             rootNavController.currentDestination?.route != ROUTE_TABS
