@@ -31,7 +31,7 @@ class SourceToolsTest {
         var searchCalls = 0
 
         override suspend fun get(url: String, headers: Map<String, String>, body: ByteArray): ByteArray? = when {
-            url.contains("search.kuwo.cn/r.s") -> { searchCalls++; searchBody?.toByteArray(charset("GBK")) }
+            url.contains("search.kuwo.cn/r.s") -> { searchCalls++; searchBody?.toByteArray(Charsets.UTF_8) }
             url.contains("mobi.kuwo.cn/mobi.s") -> {
                 linkUrls += url
                 """{"data":{"surl":"${surl ?: ""}"}}""".toByteArray()
@@ -90,7 +90,7 @@ class SourceToolsTest {
             "search",
             buildJsonObject {
                 put("url", "http://search.kuwo.cn/r.s")
-                put("encoding", "gbk")
+                put("encoding", "utf8")
                 put("params", buildJsonObject { put("all", "{keyword}") })
             },
         )

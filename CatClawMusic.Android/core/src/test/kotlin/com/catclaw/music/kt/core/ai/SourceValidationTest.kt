@@ -16,7 +16,7 @@ class SourceValidationTest {
 
     /**
      * 按 URL 前缀路由的假 HTTP：让搜索/取链/Range 探测各自返回不同内容。
-     * `searchCharset` 由调用方按**该源声明的字符集**给 —— 酷我是 GBK、网易云是 UTF-8；
+     * `searchCharset` 由调用方按**该源声明的字符集**给 —— 酷我现在的 r.s 返回 UTF-8；
      * 这个测试第一次跑就因为它把网易云的响应编成了 GBK，注册表按 UTF-8 解出乱码，
      * 反过来证明字符集确实是跟着 `spec.encoding` 走的而不是写死的。
      */
@@ -24,7 +24,7 @@ class SourceValidationTest {
         val search: String?,
         val link: String?,
         val probe: ByteArray? = ByteArray(16),
-        val searchCharset: java.nio.charset.Charset = charset("GBK"),
+        val searchCharset: java.nio.charset.Charset = Charsets.UTF_8,
     ) : SourceHttp {
         val urls = mutableListOf<String>()
 

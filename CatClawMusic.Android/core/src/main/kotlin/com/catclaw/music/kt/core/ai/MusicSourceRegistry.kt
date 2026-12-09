@@ -115,7 +115,8 @@ class MusicSourceRegistry(
                     "all" to "{keyword}", "ft" to "music", "itemset" to "web_2013",
                     "rformat" to "json", "encoding" to "utf8", "pn" to "0", "rn" to "10",
                 ),
-                encoding = "gbk",
+                // r.s 在 encoding=utf8 参数下返回 UTF-8；旧配置按 GBK 解会得到「鐳辨埛」式乱码。
+                encoding = "utf8",
             ),
             urlApi = SourceHttpSpec(
                 url = "https://mobi.kuwo.cn/mobi.s",
@@ -160,7 +161,23 @@ class MusicSourceRegistry(
 
     /** 持久化覆盖默认；解析失败或为空都回落到内置（与 C# 同一宽容度：坏配置不该让功能消失） */
     fun all(): List<MusicSourceConfig> =
-        runCatching { decodeList(storage.read()) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: defaults()
+        (runCatching { decodeList(storage.read()) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: defaults())
+            .map(::normalizeLegacyEncoding)
+
+    /**
+     * 旧版内置酷我配置把响应字符集写成 GBK，但请求里带的是 encoding=utf8，
+     * 服务端实际返回 UTF-8；照旧配置解出来全是乱码。这里只迁移这一种确定组合，
+     * 用户自建的其他 GBK 源不受影响。
+     */
+    private fun normalizeLegacyEncoding(cfg: MusicSourceConfig): MusicSourceConfig =
+        if (cfg.template == "kuwo_jsonp" &&
+            cfg.search.encoding.equals("gbk", ignoreCase = true) &&
+            cfg.search.params["encoding"].orEmpty().equals("utf8", ignoreCase = true)
+        ) {
+            cfg.copy(search = cfg.search.copy(encoding = "utf8"))
+        } else {
+            cfg
+        }
 
     fun get(id: String): MusicSourceConfig? = all().firstOrNull { it.id == id && it.enabled }
 

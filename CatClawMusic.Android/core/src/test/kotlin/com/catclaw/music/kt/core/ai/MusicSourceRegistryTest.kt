@@ -54,8 +54,16 @@ class MusicSourceRegistryTest {
             kuwo.qualityMap,
         )
         assertEquals(mapOf("flac" to "lossless", "320k" to "exhigh", "128k" to "standard"), netease.qualityMap)
-        assertEquals("gbk", kuwo.search.encoding)
+        assertEquals("utf8", kuwo.search.encoding)
         assertEquals("https://www.kuwo.cn/", kuwo.urlApi.headers["Referer"])
+    }
+
+    @Test
+    fun legacyKuwoGbkConfigIsMigratedToUtf8() {
+        val legacy = kuwo.copy(search = kuwo.search.copy(encoding = "gbk"))
+        val storage = MemStorage(MusicSourceRegistry.encodeList(listOf(legacy, netease)))
+        val migrated = registry(FakeHttp(), storage).all().first { it.id == "kuwo" }
+        assertEquals("旧 GBK 配置必须迁移", "utf8", migrated.search.encoding)
     }
 
     @Test
@@ -115,7 +123,8 @@ class MusicSourceRegistryTest {
         val text = "{'AARTIST':'x','SONGNAME':'夜曲','ARTIST':'李袁杰','MUSICRID':'MUSIC_1'}"
         val bytes = text.toByteArray(charset("GBK"))
         val http = FakeHttp(responses = mutableMapOf("http://search.kuwo.cn/r.s" to bytes))
-        val songs = registry(http).search(kuwo, "夜曲")
+        val gbkKuwo = kuwo.copy(search = kuwo.search.copy(encoding = "gbk"))
+        val songs = registry(http).search(gbkKuwo, "夜曲")
         assertEquals(listOf("夜曲"), songs.map { it.name })
         assertTrue("关键词要按百分号编码进 query", http.singleUrl().contains("%E5%A4%9C%E6%9B%B2"))
         assertEquals("搜索这一跳没有自定义头（Referer 只挂在取链那一跳上）", emptyMap<String, String>(), http.getHeaders.single())
