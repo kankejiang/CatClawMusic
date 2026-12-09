@@ -1,8 +1,10 @@
 package com.catclaw.music.kt.ui
 
+import android.Manifest
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.PixelFormat
@@ -17,14 +19,19 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
+import android.widget.Toast
 import com.catclaw.music.kt.MainActivity
 import com.catclaw.music.kt.R
 import com.catclaw.music.kt.core.playback.PlayerController
+import com.catclaw.music.kt.data.repository.library.LibraryRepository
 import com.catclaw.music.kt.data.lyrics.OverlayPermission
+import com.catclaw.music.kt.ui.chat.voice.VoiceInputController
+import com.catclaw.music.kt.ui.chat.voice.VoiceModelManager
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,11 +42,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.hypot
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 internal interface FloatingBallDeps {
     fun playerController(): PlayerController
+    fun voiceModelManager(): VoiceModelManager
+    fun libraryRepository(): LibraryRepository
 }
 
 /**
@@ -65,6 +75,12 @@ internal object FloatingBallOverlay {
     private var snapAnimator: ValueAnimator? = null
     private val handler = Handler(Looper.getMainLooper())
     private var longPressRunnable: Runnable? = null
+    private var voiceController: VoiceInputController? = null
+    private var vcPrepared = false
+    private var menuOpen = false
+    private var latestVoiceText = ""
+    private var pendingSend = false
+    private var pendingEdit = false
 
     fun attach(context: Context) {
         appContext = context.applicationContext
@@ -111,6 +127,14 @@ internal object FloatingBallOverlay {
     }
 
     fun hide() {
+        if (menuOpen) {
+            menuOpen = false
+            pendingSend = false
+            pendingEdit = false
+            voiceController?.cancel()
+            FloatingVoiceRadialMenu.close()
+            view?.alpha = 1f
+        }
         longPressRunnable?.let { handler.removeCallbacks(it) }
         longPressRunnable = null
         // 吸附动画进行中时目标位置已经先落盘；不要用动画中间帧覆盖它。
@@ -148,7 +172,7 @@ internal object FloatingBallOverlay {
         val image = ImageView(app).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.TRANSPARENT)
-            contentDescription = "Yuki 悬浮球，单击打开 AI 对话"
+            contentDescription = "Yuki 悬浮球，单击随机表情，长按语音"
         }
         val maxX = (screenW - size - margin).coerceAtLeast(margin)
         val maxY = (screenH - size - margin).coerceAtLeast(margin)
@@ -194,6 +218,16 @@ internal object FloatingBallOverlay {
                 }
             }
         }
+        val deps = runCatching {
+            EntryPointAccessors.fromApplication(app, FloatingBallDeps::class.java)
+        }.getOrNull()
+        if (deps != null) {
+            val vc = VoiceInputController(deps.voiceModelManager())
+            voiceController = vc
+            scope?.launch {
+                vcPrepared = vc.prepare().isSuccess
+            }
+        }
         FloatingBallFace.connecting()
         handler.postDelayed({ FloatingBallFace.cute() }, 700L)
         refreshFace(app, image, lp)
@@ -234,16 +268,19 @@ internal object FloatingBallOverlay {
                         if (pressed && !moved) {
                             longPressed = true
                             image.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                            FloatingBallFace.listen()
-                            handler.postDelayed({ FloatingVoiceOverlay.show(context) }, 450L)
+                            startVoiceMenu(context, lp, size)
                         }
                     }
                     longPressRunnable = runnable
-                    handler.postDelayed(runnable, 550L)
+                    handler.postDelayed(runnable, 480L)
                     true
                 }
 
                 MotionEvent.ACTION_MOVE -> {
+                    if (menuOpen) {
+                        FloatingVoiceRadialMenu.updateSelection(event.rawX, event.rawY)
+                        return@setOnTouchListener true
+                    }
                     val dx = event.rawX - downRawX
                     val dy = event.rawY - downRawY
                     if (!moved && (abs(dx) > slop || abs(dy) > slop)) {
@@ -266,12 +303,16 @@ internal object FloatingBallOverlay {
                     pressed = false
                     touching = false
                     cancelLongPress()
+                    if (menuOpen) {
+                        finishVoiceMenu()
+                        longPressed = false
+                        return@setOnTouchListener true
+                    }
                     if (!longPressed) {
                         if (moved) {
                             snapToEdge(image, lp, context, size, margin)
                         } else {
-                            FloatingBallFace.greet()
-                            handler.postDelayed({ openChat(context, startVoice = false) }, 280L)
+                            FloatingBallFace.randomEmotion()
                         }
                     }
                     longPressed = false
@@ -282,6 +323,14 @@ internal object FloatingBallOverlay {
                     pressed = false
                     touching = false
                     cancelLongPress()
+                    if (menuOpen) {
+                        menuOpen = false
+                        pendingSend = false
+                        pendingEdit = false
+                        view?.alpha = 1f
+                        voiceController?.cancel()
+                        FloatingVoiceRadialMenu.close()
+                    }
                     longPressed = false
                     true
                 }
@@ -289,6 +338,191 @@ internal object FloatingBallOverlay {
                 else -> false
             }
         }
+    }
+
+    private fun startVoiceMenu(context: Context, lp: WindowManager.LayoutParams, size: Int) {
+        val metrics = context.resources.displayMetrics
+        val anchorX = lp.x + size / 2
+        val anchorY = lp.y + size / 2
+        val onLeft = ballOnLeft(lp, metrics.widthPixels)
+        menuOpen = true
+        latestVoiceText = ""
+        pendingSend = false
+        pendingEdit = false
+        view?.alpha = 0f
+        FloatingBallFace.listen()
+        FloatingVoiceRadialMenu.show(context, anchorX, anchorY, onLeft)
+        player?.state?.value?.isPlaying?.let { FloatingVoiceRadialMenu.setPlaying(it) }
+
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            FloatingVoiceRadialMenu.setTranscript("需要麦克风权限：请先在应用里允许录音")
+            return
+        }
+        val vc = voiceController
+        if (vc == null) {
+            FloatingVoiceRadialMenu.setTranscript("语音引擎还没准备好")
+            return
+        }
+        if (vc.isModelLoaded) {
+            startVoiceListening(vc)
+        } else {
+            FloatingVoiceRadialMenu.setTranscript("正在准备语音…")
+            scope?.launch {
+                val ok = vc.prepare().isSuccess
+                if (!ok) {
+                    FloatingVoiceRadialMenu.setTranscript("语音模型未下载，请到设置 › 语音里下载")
+                } else if (menuOpen) {
+                    startVoiceListening(vc)
+                }
+            }
+        }
+    }
+
+    private fun startVoiceListening(vc: VoiceInputController) {
+        if (!menuOpen || vc.isListening) return
+        appContext?.let { FloatingBallOverlayService.startForVoice(it) }
+        latestVoiceText = ""
+        FloatingVoiceRadialMenu.setTranscript("正在听…")
+        vc.start(
+            onPartial = { partial ->
+                if (menuOpen) {
+                    FloatingVoiceRadialMenu.setTranscript(partial.ifBlank { "正在听…" })
+                }
+            },
+            onVolume = { },
+            onFinished = { text ->
+                latestVoiceText = text
+                if (menuOpen) {
+                    FloatingVoiceRadialMenu.setTranscript(text.ifBlank { "没听清，松开取消" })
+                }
+                if (pendingSend) {
+                    pendingSend = false
+                    if (text.isNotBlank()) sendVoiceText(text) else toast("没听清，再说一次")
+                }
+                if (pendingEdit) {
+                    pendingEdit = false
+                    if (text.isNotBlank()) editVoiceText(text)
+                }
+            },
+            onError = { message ->
+                latestVoiceText = ""
+                if (menuOpen) {
+                    FloatingVoiceRadialMenu.setTranscript("语音不可用：$message")
+                }
+            },
+        )
+    }
+
+    private fun finishVoiceMenu() {
+        if (!menuOpen) return
+        val action = FloatingVoiceRadialMenu.selectedAction()
+        val currentText = latestVoiceText
+        menuOpen = false
+        view?.alpha = 1f
+        FloatingVoiceRadialMenu.close()
+        appContext?.let { FloatingBallOverlayService.sync(it) }
+        FloatingBallFace.randomEmotion()
+        when (action) {
+            null -> {
+                if (currentText.isNotBlank()) {
+                    sendVoiceText(currentText)
+                } else {
+                    pendingSend = true
+                    val vc = voiceController
+                    if (vc?.isListening == true) {
+                        vc.stop()
+                    } else {
+                        pendingSend = false
+                        toast("没听清，再说一次")
+                    }
+                }
+            }
+            RadialAction.CANCEL -> {
+                voiceController?.cancel()
+                appContext?.let { FloatingBallOverlayService.sync(it) }
+                toast("已取消")
+            }
+            RadialAction.EDIT -> {
+                if (currentText.isNotBlank()) {
+                    editVoiceText(currentText)
+                } else {
+                    pendingEdit = true
+                    val vc = voiceController
+                    if (vc?.isListening == true) {
+                        vc.stop()
+                    } else {
+                        pendingEdit = false
+                        toast("没听清，没有可编辑的文字")
+                    }
+                }
+            }
+            RadialAction.PREVIOUS -> {
+                voiceController?.cancel()
+                player?.previous()
+            }
+            RadialAction.PLAY_PAUSE -> {
+                voiceController?.cancel()
+                player?.togglePlayPause()
+            }
+            RadialAction.NEXT -> {
+                voiceController?.cancel()
+                player?.next()
+            }
+            RadialAction.FAVORITE -> {
+                voiceController?.cancel()
+                toggleFavorite()
+            }
+            RadialAction.LYRICS -> {
+                voiceController?.cancel()
+                openLyrics()
+            }
+        }
+    }
+
+    private fun sendVoiceText(text: String) {
+        val context = appContext ?: return
+        FloatingAssistantLauncher.sendVoiceText(text)
+        openChat(context, startVoice = false)
+        FloatingBallOverlayService.sync(context)
+    }
+
+    private fun editVoiceText(text: String) {
+        val context = appContext ?: return
+        FloatingAssistantLauncher.editDraft(text)
+        openChat(context, startVoice = false)
+        FloatingBallOverlayService.sync(context)
+    }
+
+    private fun toggleFavorite() {
+        val context = appContext ?: return
+        val songId = player?.state?.value?.currentSong?.id ?: run {
+            toast("当前没有播放歌曲")
+            return
+        }
+        val repo = runCatching {
+            EntryPointAccessors.fromApplication(context, FloatingBallDeps::class.java).libraryRepository()
+        }.getOrNull() ?: return
+        scope?.launch {
+            runCatching { repo.toggleFavorite(songId) }
+                .onSuccess { toast("收藏状态已切换") }
+                .onFailure { toast("收藏失败") }
+        }
+    }
+
+    private fun openLyrics() {
+        val context = appContext ?: return
+        val intent = Intent(context, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra(MainActivity.EXTRA_OPEN_LYRICS, true)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    private fun toast(text: String) {
+        val context = appContext ?: return
+        runCatching { Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
     }
 
     private fun snapToEdge(image: ImageView, lp: WindowManager.LayoutParams, context: Context, size: Int, margin: Int) {

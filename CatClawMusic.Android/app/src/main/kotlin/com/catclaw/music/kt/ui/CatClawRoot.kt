@@ -198,6 +198,25 @@ fun CatClawRoot() {
             FloatingAssistantLauncher.openChat()
         }
     }
+    LaunchedEffect(FloatingAssistantLauncher.pendingVoiceText) {
+        val text = FloatingAssistantLauncher.pendingVoiceText ?: return@LaunchedEffect
+        FloatingAssistantLauncher.openChat()
+        chatViewModel.send(text)
+        FloatingAssistantLauncher.consumeVoiceText()
+    }
+    LaunchedEffect(FloatingAssistantLauncher.pendingChatDraft) {
+        val text = FloatingAssistantLauncher.pendingChatDraft ?: return@LaunchedEffect
+        FloatingAssistantLauncher.openChat()
+        chatViewModel.setDraft(text)
+        FloatingAssistantLauncher.consumeChatDraft()
+    }
+    LaunchedEffect(FloatingAssistantLauncher.lyricsRequest) {
+        if (FloatingAssistantLauncher.lyricsRequest > 0 &&
+            rootNavController.currentDestination?.route != ROUTE_TABS
+        ) {
+            rootNavController.popBackStack(ROUTE_TABS, false)
+        }
+    }
     ProvidePageBackdrop {
     NavHost(
         navController = rootNavController,
@@ -399,6 +418,11 @@ private fun TabsHost(
     LaunchedEffect(FloatingAssistantLauncher.pageRequest) {
         if (FloatingAssistantLauncher.pageRequest > 0) {
             scope.launch { pagerState.animateScrollToPage(PAGE_DISCOVER) }
+        }
+    }
+    LaunchedEffect(FloatingAssistantLauncher.lyricsRequest) {
+        if (FloatingAssistantLauncher.lyricsRequest > 0) {
+            scope.launch { pagerState.animateScrollToPage(PAGE_FULL_LYRICS) }
         }
     }
     // 底栏选中态：点击的那一下立刻亮（页面先切），横滑则等停稳后再跟上

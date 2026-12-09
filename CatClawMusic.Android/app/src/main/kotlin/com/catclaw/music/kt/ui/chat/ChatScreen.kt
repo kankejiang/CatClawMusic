@@ -167,6 +167,14 @@ fun ChatScreen(
     val agentPlan by viewModel.agentPlan.collectAsStateWithLifecycle()
     val agentCards by viewModel.agentCards.collectAsStateWithLifecycle()
     var text by rememberSaveable { mutableStateOf("") }
+
+    val pendingDraft by viewModel.draft.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingDraft) {
+        pendingDraft?.let {
+            text = it
+            viewModel.consumeDraft()
+        }
+    }
     val listState = rememberLazyListState()
     // agent 抓网页时顶部会出现的小窗（可手动关）；宿主登记在 AgentBrowserPreview 里做
     val browserPreview = remember { AgentBrowserPreviewController() }

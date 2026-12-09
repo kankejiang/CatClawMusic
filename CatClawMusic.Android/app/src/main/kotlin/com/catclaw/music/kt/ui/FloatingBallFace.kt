@@ -67,6 +67,22 @@ internal object EvaMoods {
 
     /** 待机随机池：避开“连接中”和喇叭，这两种只在真正连接/播报时出现。 */
     val VARIETY: List<EvaMood> = ALL.filterNot { it == CONNECTING || it == ANNOUNCE }
+
+    /** 单击时只从情绪类里抽，避免抽到生日/节日/木鱼这种场景表情。 */
+    val EMOTIONS: List<EvaMood> = listOf(
+        CUTE,
+        HAPPY,
+        EvaMood(R.drawable.eva_heart),
+        EvaMood(R.drawable.eva_shy),
+        EvaMood(R.drawable.eva_sad),
+        EvaMood(R.drawable.eva_sleep),
+        EvaMood(R.drawable.eva_beads),
+        EvaMood(R.drawable.eva_gold_sparkle),
+        EvaMood(R.drawable.eva_star_orbit),
+        EvaMood(R.drawable.eva_morning),
+        EvaMood(R.drawable.eva_rainbow),
+        EvaMood(R.drawable.eva_hands_stars),
+    )
 }
 
 /**
@@ -103,6 +119,11 @@ internal object FloatingBallFace {
 
     fun randomVariation() {
         show(EvaMoods.VARIETY[Random.nextInt(EvaMoods.VARIETY.size)], 1_600)
+    }
+
+    /** 单击：随机换一个情绪表情，不打开聊天。 */
+    fun randomEmotion() {
+        show(EvaMoods.EMOTIONS[Random.nextInt(EvaMoods.EMOTIONS.size)], 1_600)
     }
 
     fun clear() {

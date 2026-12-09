@@ -56,6 +56,17 @@ class ChatViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _agentCards = MutableStateFlow<List<MediaAgentEvent>>(emptyList())
+    private val _draft = MutableStateFlow<String?>(null)
+    val draft: StateFlow<String?> = _draft.asStateFlow()
+
+    fun setDraft(text: String) {
+        _draft.value = text
+    }
+
+    fun consumeDraft() {
+        _draft.value = null
+    }
+
     val agentCards: StateFlow<List<MediaAgentEvent>> = _agentCards.asStateFlow()
 
     init {

@@ -157,7 +157,7 @@ class ChatPageTest {
         val chat = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatScreen.kt")
         assertTrue("系统悬浮球要单独识别长按", overlay.contains("postDelayed") && overlay.contains("LONG_PRESS"))
         val voice = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingVoiceOverlay.kt")
-        assertTrue("长按要直接开系统全屏语音层", overlay.contains("FloatingVoiceOverlay.show(context)"))
+        assertTrue("长按要开半圆语音菜单", overlay.contains("startVoiceMenu(") && overlay.contains("FloatingVoiceRadialMenu.show("))
         assertTrue("语音页必须是半透明系统悬浮窗", voice.contains("TYPE_APPLICATION_OVERLAY") && voice.contains("PANEL_ALPHA"))
         assertTrue("语音页要有听写和对话链路", voice.contains("renderListening") && voice.contains("askAi"))
         assertTrue("外部语音 Agent 要能注入", File(root, "app/src/main/kotlin/com/catclaw/music/kt/di/FloatingVoiceAgentModule.kt").isFile)
@@ -229,7 +229,7 @@ class ChatPageTest {
             val res = file.nameWithoutExtension
             assertTrue("表情资源没有接进状态机：$res", face.contains("R.drawable.$res"))
         }
-        assertTrue("点击要换打招呼表情", overlay.contains("FloatingBallFace.greet("))
+        assertTrue("点击只随机换情绪表情，不打开聊天", overlay.contains("FloatingBallFace.randomEmotion()") && !overlay.contains("postDelayed({ openChat(context, startVoice = false) }"))
         assertTrue("长按要换倾听表情", overlay.contains("FloatingBallFace.listen("))
         assertTrue("播放中要换音乐表情", overlay.contains("EvaMoods.MUSIC"))
         assertTrue("左右方向要运行时镜像", overlay.contains("image.scaleX"))
@@ -257,4 +257,40 @@ class ChatPageTest {
         assertTrue("位置没有持久化键", prefs.contains("KEY_X_RATIO") && prefs.contains("KEY_Y_RATIO"))
         assertTrue("吸附后没有保存目标位置", overlay.contains("val startX = lp.x") && overlay.contains("lp.x = target"))
     }
+
+    @Test
+    fun `切换 tab 不会重复弹聊天`() {
+        val search = source("app/src/main/kotlin/com/catclaw/music/kt/ui/screen/SearchScreen.kt")
+        val launcher = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingAssistantBall.kt")
+        assertTrue("聊天请求必须被消费掉", search.contains("FloatingAssistantLauncher.consumeChatRequest()"))
+        assertTrue("离开发现页要关掉聊天态", search.contains("if (!active) chatMode = false"))
+        assertTrue("launcher 要能清空一次性请求", launcher.contains("fun consumeChatRequest()"))
+    }
+
+    @Test
+    fun `长按语音菜单是七个动作且按半圆对齐`() {
+        val menu = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingVoiceRadialMenu.kt")
+        val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
+        listOf("CANCEL", "EDIT", "PREVIOUS", "PLAY_PAUSE", "NEXT", "FAVORITE", "LYRICS").forEach {
+            assertTrue("缺少菜单动作 $it", menu.contains(it))
+        }
+        assertTrue("取消/歌词要在 270/90 垂直线上", menu.contains("270f") && menu.contains("90f"))
+        assertTrue("播放在 180 水平线上", menu.contains("180f"))
+        assertTrue("长按要启动半圆菜单", overlay.contains("FloatingVoiceRadialMenu.show("))
+        assertTrue("松手要按选中项执行", overlay.contains("FloatingVoiceRadialMenu.selectedAction()"))
+        assertTrue("未选中要直接发送语音", overlay.contains("sendVoiceText(") && overlay.contains("pendingSend"))
+    }
+
+    @Test
+    fun `语音发送和编辑草稿都能进聊天`() {
+        val root = source("app/src/main/kotlin/com/catclaw/music/kt/ui/CatClawRoot.kt")
+        val launcher = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingAssistantBall.kt")
+        val chatVm = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatViewModel.kt")
+        val chatScreen = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatScreen.kt")
+        assertTrue("要消费一次性语音文本", root.contains("pendingVoiceText") && root.contains("chatViewModel.send(text)"))
+        assertTrue("要消费编辑草稿", root.contains("pendingChatDraft") && chatVm.contains("setDraft("))
+        assertTrue("聊天页要回填草稿", chatScreen.contains("viewModel.draft") && chatScreen.contains("consumeDraft()"))
+        assertTrue("launcher 要有语音/草稿入口", launcher.contains("fun sendVoiceText(") && launcher.contains("fun editDraft("))
+    }
+
 }

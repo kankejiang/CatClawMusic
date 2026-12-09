@@ -1,0 +1,265 @@
+package com.catclaw.music.kt.ui
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.ImageDecoder
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.catclaw.music.kt.R
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** 长按语音时半圆菜单里的七个动作，顺序就是菜单从正上到正下的顺序。 */
+internal enum class RadialAction(val label: String, val glyph: String) {
+    CANCEL("取消", "×"),
+    EDIT("编辑", "✎"),
+    PREVIOUS("上一首", "⏮"),
+    PLAY_PAUSE("播放/暂停", "▶"),
+    NEXT("下一曲", "⏭"),
+    FAVORITE("收藏", "♥"),
+    LYRICS("歌词", "词"),
+}
+
+/**
+ * 长按悬浮球时的半圆菜单；只负责画，不接收触摸。
+ *
+ * 触摸仍由小球窗口处理：手指从球滑到菜单时，小球窗口继续收到 MOVE/UP，
+ * 这里只根据坐标更新高亮，避免再开一个会抢焦点的全屏输入窗口。
+ */
+internal object FloatingVoiceRadialMenu {
+    private const val RADIUS_DP = 150f
+    private const val ITEM_W_DP = 68f
+    private const val DISC_DP = 48f
+    private const val LABEL_GAP_DP = 6f
+    private const val HIT_DP = 56f
+
+    private var root: FrameLayout? = null
+    private var windowManager: WindowManager? = null
+    private var params: WindowManager.LayoutParams? = null
+    private var centerX = 0f
+    private var centerY = 0f
+    private var density = 1f
+    private var sideLeft = false
+    private var selected: RadialAction? = null
+    private val itemViews = linkedMapOf<RadialAction, ItemView>()
+    private var transcript: TextView? = null
+    private var playIcon: TextView? = null
+    private var rootView: FrameLayout? = null
+
+    private data class ItemView(
+        val action: RadialAction,
+        val cx: Float,
+        val cy: Float,
+        val container: LinearLayout,
+        val disc: TextView,
+    )
+
+    /** 右侧停靠时菜单朝左，左侧停靠时菜单朝右；角度按屏幕坐标（0°=右，90°=下）。 */
+    private val rightAngles = floatArrayOf(270f, 240f, 210f, 180f, 150f, 120f, 90f)
+    private val leftAngles = floatArrayOf(270f, 300f, 330f, 0f, 30f, 60f, 90f)
+
+    fun show(context: Context, anchorX: Int, anchorY: Int, ballOnLeft: Boolean) {
+        close()
+        val app = context.applicationContext
+        val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
+        val metrics = app.resources.displayMetrics
+        density = metrics.density
+        centerX = anchorX.toFloat()
+        centerY = anchorY.toFloat()
+        sideLeft = ballOnLeft
+        selected = null
+        itemViews.clear()
+
+        val frame = FrameLayout(app).apply {
+            setBackgroundColor(Color.argb(96, 0, 0, 0))
+            isClickable = false
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        // 球本身也画在菜单层，避免菜单窗口盖住原窗口后看不到中心。
+        val coreSize = (62 * density).roundToInt()
+        val core = ImageView(app).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = null
+            runCatching {
+                val d = ImageDecoder.decodeDrawable(
+                    ImageDecoder.createSource(app.resources, R.drawable.eva_listen_left),
+                )
+                (d as? AnimatedImageDrawable)?.apply {
+                    repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                    start()
+                }
+                setImageDrawable(d)
+            }
+        }
+        frame.addView(
+            core,
+            FrameLayout.LayoutParams(coreSize, coreSize).apply {
+                leftMargin = (centerX - coreSize / 2f).roundToInt()
+                topMargin = (centerY - coreSize / 2f).roundToInt()
+            },
+        )
+
+        val angles = if (ballOnLeft) leftAngles else rightAngles
+        val radius = RADIUS_DP * density
+        val itemW = (ITEM_W_DP * density).roundToInt()
+        val disc = (DISC_DP * density).roundToInt()
+        val labelGap = (LABEL_GAP_DP * density).roundToInt()
+
+        RadialAction.entries.forEachIndexed { index, action ->
+            val rad = Math.toRadians(angles[index].toDouble())
+            val cx = centerX + cos(rad).toFloat() * radius
+            val cy = centerY + sin(rad).toFloat() * radius
+
+            val container = LinearLayout(app).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                isClickable = false
+                isFocusable = false
+            }
+            val discView = TextView(app).apply {
+                text = action.glyph
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                textSize = if (action == RadialAction.LYRICS) 13f else 18f
+                typeface = Typeface.DEFAULT_BOLD
+                background = discBackground(false)
+            }
+            container.addView(discView, LinearLayout.LayoutParams(disc, disc))
+            val label = TextView(app).apply {
+                text = action.label
+                gravity = Gravity.CENTER
+                setTextColor(Color.argb(210, 220, 234, 251))
+                textSize = 10.5f
+                setShadowLayer(6f, 0f, 1f, Color.BLACK)
+            }
+            container.addView(
+                label,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = labelGap
+                },
+            )
+            frame.addView(
+                container,
+                FrameLayout.LayoutParams(itemW, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    leftMargin = (cx - itemW / 2f).roundToInt()
+                    topMargin = (cy - disc / 2f).roundToInt()
+                },
+            )
+            if (action == RadialAction.PLAY_PAUSE) playIcon = discView
+            itemViews[action] = ItemView(action, cx, cy, container, discView)
+        }
+
+        val text = TextView(app).apply {
+            text = "松开立即发送，滑到图标执行动作"
+            setTextColor(Color.argb(225, 228, 240, 255))
+            textSize = 12f
+            gravity = Gravity.CENTER
+            maxWidth = (metrics.widthPixels * 0.78f).roundToInt()
+            setPadding(dp(14), dp(9), dp(14), dp(9))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(13).toFloat()
+                setColor(Color.argb(220, 8, 16, 26))
+                setStroke(dp(1), Color.argb(50, 160, 220, 245))
+            }
+        }
+        frame.addView(
+            text,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(112)
+            },
+        )
+        transcript = text
+
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 0
+            y = 0
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = 0
+            }
+        }
+        val added = runCatching { wm.addView(frame, lp) }.isSuccess
+        if (!added) return
+        windowManager = wm
+        params = lp
+        root = frame
+        rootView = frame
+    }
+
+    fun setTranscript(value: String) {
+        transcript?.text = value
+    }
+
+    fun highlight(action: RadialAction?) {
+        if (selected == action) return
+        selected?.let { itemViews[it]?.disc?.background = discBackground(false) }
+        selected = action
+        selected?.let { itemViews[it]?.disc?.background = discBackground(true) }
+    }
+
+    fun updateSelection(rawX: Float, rawY: Float) {
+        var best: RadialAction? = null
+        var bestDist = HIT_DP * density
+        itemViews.forEach { (action, item) ->
+            val d = hypot(rawX - item.cx, rawY - item.cy)
+            if (d < bestDist) {
+                bestDist = d
+                best = action
+            }
+        }
+        highlight(best)
+    }
+
+    fun selectedAction(): RadialAction? = selected
+
+    fun setPlaying(playing: Boolean) {
+        playIcon?.text = if (playing) "❚❚" else "▶"
+        playIcon?.textSize = if (playing) 15f else 18f
+    }
+
+    fun close() {
+        val frame = root ?: return
+        root = null
+        rootView = null
+        transcript = null
+        playIcon = null
+        selected = null
+        itemViews.clear()
+        runCatching { windowManager?.removeView(frame) }
+        windowManager = null
+        params = null
+    }
+
+    private fun discBackground(active: Boolean): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(if (active) Color.rgb(31, 65, 61) else Color.argb(245, 18, 29, 42))
+        setStroke(dp(if (active) 2 else 1), if (active) Color.rgb(132, 255, 208) else Color.argb(55, 205, 228, 250))
+    }
+
+    private fun dp(value: Int): Int = (value * density).roundToInt()
+}

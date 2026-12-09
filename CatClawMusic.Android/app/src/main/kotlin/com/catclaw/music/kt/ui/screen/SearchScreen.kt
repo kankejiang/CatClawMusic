@@ -159,7 +159,14 @@ fun SearchScreen(
     // 只按覆盖层标志上报会让别的 tab 也永久没有底栏
     LaunchedEffect(chatMode, active) { onChatOpen(chatMode && active) }
     LaunchedEffect(FloatingAssistantLauncher.chatRequest) {
-        if (FloatingAssistantLauncher.chatRequest > 0) chatMode = true
+        if (FloatingAssistantLauncher.chatRequest > 0) {
+            chatMode = true
+            // 请求是一次性的：不消费会让每次重新进入发现页都又弹聊天
+            FloatingAssistantLauncher.consumeChatRequest()
+        }
+    }
+    LaunchedEffect(active) {
+        if (!active) chatMode = false
     }
     LaunchedEffect(chatMode, active) {
         FloatingAssistantLauncher.chatOpen = chatMode && active

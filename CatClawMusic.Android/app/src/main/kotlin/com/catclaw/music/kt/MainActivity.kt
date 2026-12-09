@@ -81,10 +81,15 @@ class MainActivity : ComponentActivity() {
             FloatingAssistantLauncher.requestChatFromOverlay()
             if (startVoice) FloatingAssistantLauncher.requestExternalVoice()
         }
+        if (intent?.getBooleanExtra(EXTRA_OPEN_LYRICS, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_LYRICS)
+            FloatingAssistantLauncher.requestLyrics()
+        }
     }
 
     companion object {
         const val EXTRA_OPEN_CHAT = "com.catclaw.music.kt.OPEN_CHAT"
         const val EXTRA_START_VOICE = "com.catclaw.music.kt.START_VOICE"
+        const val EXTRA_OPEN_LYRICS = "com.catclaw.music.kt.OPEN_LYRICS"
     }
 }
