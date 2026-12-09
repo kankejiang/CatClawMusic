@@ -127,7 +127,7 @@ internal object FloatingAssistantLauncher {
 private enum class HoldChoice { SEND, CANCEL, EDIT }
 private enum class HoldAction { NONE, SEND, EDIT, CANCEL }
 
-private enum class EvaState(val res: Int) {
+internal enum class EvaState(val res: Int) {
     /** 球在左半屏：眼睛朝右看屏幕内容。 */
     IDLE_LEFT(R.drawable.eva_idle_left),
     /** 球在右半屏：眼睛朝左看屏幕内容。 */
@@ -142,7 +142,7 @@ private enum class EvaState(val res: Int) {
     LISTEN_RIGHT(R.drawable.eva_listen_left),
 }
 
-private val StickerSize = 46.dp
+internal val StickerSize = 46.dp
 
 @Composable
 internal fun FloatingAssistantBallHost(
@@ -171,6 +171,7 @@ internal fun FloatingAssistantBallHost(
 
     LaunchedEffect(Unit) { FloatingBallPreferences.attach(context) }
     val ballEnabled by FloatingBallPreferences.enabled.collectAsStateWithLifecycle()
+    val positionRevision by FloatingBallPreferences.positionRevision.collectAsStateWithLifecycle()
 
     var area by remember { mutableStateOf(IntSize.Zero) }
     var position by remember { mutableStateOf<Offset?>(null) }
@@ -208,6 +209,28 @@ internal fun FloatingAssistantBallHost(
         val maxX = (size.width - ballSizePx - marginPx).coerceAtLeast(marginPx)
         val maxY = (size.height - ballSizePx - marginPx).coerceAtLeast(marginPx)
         return Offset(value.x.coerceIn(marginPx, maxX), value.y.coerceIn(marginPx, maxY))
+    }
+
+    /** 应用内和应用外共用同一份位置比例，退出/回到 App 不会换到另一边。 */
+    fun savedPosition(size: IntSize): Offset {
+        val maxX = (size.width - ballSizePx - marginPx).coerceAtLeast(marginPx)
+        val maxY = (size.height - ballSizePx - marginPx).coerceAtLeast(marginPx)
+        val saved = FloatingBallPreferences.systemPosition(context)
+        return saved?.let {
+            Offset(
+                marginPx + it.first * (maxX - marginPx),
+                marginPx + it.second * (maxY - marginPx),
+            )
+        } ?: Offset(maxX, size.height * 0.68f)
+    }
+
+    fun persistPosition(value: Offset) {
+        if (area == IntSize.Zero) return
+        val maxX = (area.width - ballSizePx - marginPx).coerceAtLeast(marginPx)
+        val maxY = (area.height - ballSizePx - marginPx).coerceAtLeast(marginPx)
+        val xRatio = if (maxX > marginPx) (value.x - marginPx) / (maxX - marginPx) else 0f
+        val yRatio = if (maxY > marginPx) (value.y - marginPx) / (maxY - marginPx) else 0f
+        FloatingBallPreferences.saveSystemPosition(context, xRatio, yRatio)
     }
 
     fun ballOnLeft(): Boolean {
@@ -392,6 +415,7 @@ internal fun FloatingAssistantBallHost(
         } else {
             area.width - ballSizePx - marginPx
         }
+        persistPosition(Offset(targetX, current.y))
         if (abs(current.x - targetX) < 1f) return
         scope.launch {
             animate(
@@ -404,6 +428,12 @@ internal fun FloatingAssistantBallHost(
         }
     }
 
+    LaunchedEffect(positionRevision, area) {
+        if (positionRevision == 0 || area == IntSize.Zero) return@LaunchedEffect
+        if (pressing || dragging) return@LaunchedEffect
+        position = clamp(savedPosition(area), area)
+    }
+
     if (ballEnabled && !FloatingAssistantLauncher.chatOpen) {
         Box(
             modifier = Modifier
@@ -411,7 +441,7 @@ internal fun FloatingAssistantBallHost(
                 .onSizeChanged { size ->
                     area = size
                     position = position?.let { clamp(it, size) }
-                        ?: Offset(size.width - ballSizePx - marginPx, size.height * 0.68f)
+                        ?: savedPosition(size)
                 },
         ) {
             val current = position
@@ -504,7 +534,7 @@ internal fun FloatingAssistantBallHost(
 }
 
 @Composable
-private fun EvaSticker(
+internal fun EvaSticker(
     state: EvaState,
     size: Dp,
     modifier: Modifier = Modifier,

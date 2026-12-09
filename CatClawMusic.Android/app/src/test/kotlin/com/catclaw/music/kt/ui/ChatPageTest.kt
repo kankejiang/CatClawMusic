@@ -224,6 +224,18 @@ class ChatPageTest {
     }
 
     @Test
+    fun `应用内外共用同一颗 EVA 悬浮球和位置`() {
+        val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
+        val ball = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingAssistantBall.kt")
+        val prefs = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallPreferences.kt")
+        assertTrue("应用外必须复用应用内的 EvaSticker", overlay.contains("EvaSticker("))
+        assertTrue("应用外不能再维护一套 ImageView 贴纸", !overlay.contains("ImageView("))
+        assertTrue("应用内要读取同一份位置", ball.contains("FloatingBallPreferences.systemPosition(context)"))
+        assertTrue("应用内拖动要写回同一份位置", ball.contains("FloatingBallPreferences.saveSystemPosition"))
+        assertTrue("位置变化要通知应用内", prefs.contains("positionRevision") && ball.contains("positionRevision"))
+    }
+
+    @Test
     fun `应用外悬浮球记住上次位置`() {
         val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
         val prefs = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallPreferences.kt")

@@ -26,6 +26,10 @@ internal object FloatingBallPreferences {
     private val _systemEnabled = MutableStateFlow(false)
     val systemEnabled: StateFlow<Boolean> = _systemEnabled.asStateFlow()
 
+    /** 应用外拖动后递增；应用内据此重新读取同一份位置，而不是只在首次布局时读一次。 */
+    private val _positionRevision = MutableStateFlow(0)
+    val positionRevision: StateFlow<Int> = _positionRevision.asStateFlow()
+
     @Synchronized
     fun attach(context: Context) {
         if (prefs != null) return
@@ -49,7 +53,7 @@ internal object FloatingBallPreferences {
         _systemEnabled.value = enabled
     }
 
-    /** 应用外悬浮球位置：0..1 表示在可移动范围内的比例，横竖屏/分辨率变化后仍能夹取到可见区域。 */
+    /** 悬浮球位置：应用内/应用外共用，0..1 表示在可移动范围内的比例，横竖屏/分辨率变化后仍能夹取到可见区域。 */
     @Synchronized
     fun systemPosition(context: Context): Pair<Float, Float>? {
         attach(context)
@@ -65,5 +69,6 @@ internal object FloatingBallPreferences {
             ?.putFloat(KEY_X_RATIO, xRatio.coerceIn(0f, 1f))
             ?.putFloat(KEY_Y_RATIO, yRatio.coerceIn(0f, 1f))
             ?.apply()
+        _positionRevision.value++
     }
 }
