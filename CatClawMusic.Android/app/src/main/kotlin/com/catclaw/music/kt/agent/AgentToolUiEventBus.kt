@@ -28,6 +28,14 @@ data class CoverCandidateRow(
 
 data class MetadataDiffRow(val field: String, val oldValue: String, val newValue: String)
 
+data class OnlineCandidateRow(
+    val candidateId: String,
+    val source: String,
+    val title: String,
+    val artist: String,
+    val formats: String,
+)
+
 data class MetadataCandidateRow(
     val index: Int,
     val title: String,
@@ -57,6 +65,12 @@ sealed interface MediaAgentEvent {
         val songTitle: String,
         val changeId: String,
         val rows: List<MetadataDiffRow>,
+    ) : MediaAgentEvent
+
+    data class OnlineSongs(
+        override val id: String,
+        val query: String,
+        val rows: List<OnlineCandidateRow>,
     ) : MediaAgentEvent
 
     data class MetadataCandidates(

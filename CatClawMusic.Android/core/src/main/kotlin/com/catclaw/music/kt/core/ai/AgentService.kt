@@ -17,6 +17,8 @@ enum class AgentToolGroup {
     LYRICS,
     COVER,
     METADATA,
+    ONLINE,
+    MEMORY,
 }
 
 /**
@@ -377,6 +379,8 @@ class AgentService(
         AgentToolGroup.SOURCE -> "music-source-repair" in loadedSkills
         AgentToolGroup.LYRICS, AgentToolGroup.COVER, AgentToolGroup.METADATA ->
             tool.risk == AgentToolRisk.READ || "media-metadata" in loadedSkills
+        AgentToolGroup.ONLINE ->
+            tool.risk == AgentToolRisk.READ || "online-music" in loadedSkills
         else -> true
     }
 

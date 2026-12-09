@@ -1,5 +1,7 @@
 package com.catclaw.music.kt.agent
 
+import com.catclaw.music.kt.core.ai.MusicSourceConfig
+import com.catclaw.music.kt.core.ai.SourceSong
 import com.catclaw.music.kt.lyrico.search.CoverCandidate
 import com.catclaw.music.kt.lyrico.search.LyricsCandidate
 import com.catclaw.music.kt.lyrico.write.EditableTags
@@ -16,6 +18,12 @@ import android.os.SystemClock
 @Singleton
 class AgentCandidateStore @Inject constructor() {
 
+    data class OnlinePick(
+        val config: MusicSourceConfig,
+        val song: SourceSong,
+        val sourceName: String,
+    )
+
     data class PendingMetadata(
         val songId: Int,
         val filePath: String,
@@ -31,6 +39,7 @@ class AgentCandidateStore @Inject constructor() {
 
     private val lyrics = mutableMapOf<Int, Timed<List<LyricsCandidate>>>()
     private val covers = mutableMapOf<Int, Timed<List<CoverCandidate>>>()
+    private var online: Timed<List<OnlinePick>>? = null
     private val pendingMetadata = mutableMapOf<String, Timed<PendingMetadata>>()
 
     @Synchronized
@@ -52,6 +61,17 @@ class AgentCandidateStore @Inject constructor() {
     @Synchronized
     fun cover(songId: Int, candidateId: String): CoverCandidate? {
         val list = fresh(covers[songId])?.value ?: return null
+        return list.getOrNull(indexOf(candidateId))
+    }
+
+    @Synchronized
+    fun putOnline(picks: List<OnlinePick>) {
+        online = Timed(picks)
+    }
+
+    @Synchronized
+    fun online(candidateId: String): OnlinePick? {
+        val list = fresh(online)?.value ?: return null
         return list.getOrNull(indexOf(candidateId))
     }
 

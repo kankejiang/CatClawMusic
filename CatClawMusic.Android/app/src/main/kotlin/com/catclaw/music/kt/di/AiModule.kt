@@ -1,6 +1,9 @@
 package com.catclaw.music.kt.di
 
 import com.catclaw.music.kt.agent.MediaAgentTools
+import com.catclaw.music.kt.agent.MemoryAgentTools
+import com.catclaw.music.kt.agent.OnlineAgentTools
+import com.catclaw.music.kt.agent.PlaybackAgentTools
 import com.catclaw.music.kt.core.ai.AgentService
 import com.catclaw.music.kt.core.ai.OpenAiCompatibleClient
 import com.catclaw.music.kt.core.ai.YukiWordLibrary
@@ -44,6 +47,9 @@ object AiModule {
         memory: ChatMemoryStore,
         snapshot: MusicLibrarySnapshot,
         mediaTools: MediaAgentTools,
+        playbackTools: PlaybackAgentTools,
+        memoryTools: MemoryAgentTools,
+        onlineTools: OnlineAgentTools,
     ): AgentService = AgentService(
             // 阻塞的 HTTP 调用必须离开主线程：C# 那边同一位置就是用 Task.Run 包住的，
             // 否则 Android 上从 UI 线程发请求会抛 NetworkOnMainThreadException
@@ -53,7 +59,7 @@ object AiModule {
             chatWithEffort = { messages, defs, onDelta, effort ->
                 withContext(Dispatchers.IO) { client.chat(messages, defs, onDelta, effort) }
             },
-            tools = tools.all + mediaTools.all,
+            tools = tools.all + mediaTools.all + playbackTools.all + memoryTools.all + onlineTools.all,
             systemPrompt = { SYSTEM_PROMPT },
             maxToolRounds = configStore::maxToolRounds,
             contextWindowTokens = { configStore.current().contextWindowTokens },
@@ -111,6 +117,7 @@ object AiModule {
 - web-research：多来源搜索、正文抓取与冲突处理
 - playlist-curation：建歌单、加歌、队列操作
 - media-metadata：歌词、封面、元数据匹配与写入
+- online-music：本地没有时的在线搜歌与播放
 
 
 媒体/元数据工具：
@@ -122,6 +129,12 @@ object AiModule {
 - 以上写入操作都必须等待用户审批；没有 success=true 前不要声称已写入。
 - 复杂流程先 load_skill media-metadata，不要凭工具名猜步骤。
 - 要写歌词/封面/标签时，必须先 load_skill media-metadata，否则写入工具不会暴露。
+
+播放/队列/记忆/在线：
+- 播放模式用 set_play_mode；睡眠定时用 sleep_timer；队列删除/移动用 queue_remove/queue_move；查看队列用 get_queue_state。
+- 用户说“记住…”用 remember；说“忘掉…”用 forget；查看偏好用 get_preferences。
+- 本地搜不到歌时用 search_online_music；播放前先 load_skill online-music，play_online_song 只接受候选 ID。
+- 任何会改播放状态/队列/记忆/在线播放的操作都要等待用户审批，不要编造成功。
 
 性格要求：
 - 称呼用户为「大人」

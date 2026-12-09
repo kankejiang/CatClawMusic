@@ -50,6 +50,7 @@ private fun AgentToolCard(card: MediaAgentEvent, onDismiss: () -> Unit) {
         is MediaAgentEvent.CoverCandidates -> "封面候选"
         is MediaAgentEvent.MetadataDiff -> "准备修改标签"
         is MediaAgentEvent.MetadataCandidates -> "元数据候选"
+        is MediaAgentEvent.OnlineSongs -> "在线歌曲"
         is MediaAgentEvent.WriteResult -> if (card.success) "写入成功" else "写入失败"
     }
     Column(
@@ -154,6 +155,29 @@ private fun AgentToolCard(card: MediaAgentEvent, onDismiss: () -> Unit) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            is MediaAgentEvent.OnlineSongs -> {
+                if (card.rows.isEmpty()) {
+                    Text("没有找到在线歌曲", fontSize = 11.sp, color = Color(palette.textSecondary))
+                } else {
+                    card.rows.take(5).forEachIndexed { index, row ->
+                        Text(
+                            text = "${index + 1}. ${row.source} · ${row.title}" +
+                                if (row.artist.isBlank()) "" else " - ${row.artist}",
+                            fontSize = 11.sp,
+                            color = Color(palette.textPrimary),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                    Text(
+                        text = "对 Yuki 说「播放第 N 首」",
+                        fontSize = 10.sp,
+                        color = Color(palette.textSecondary),
+                        modifier = Modifier.padding(top = 5.dp),
                     )
                 }
             }

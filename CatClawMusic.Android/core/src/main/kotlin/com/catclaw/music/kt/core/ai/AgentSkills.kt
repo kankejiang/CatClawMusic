@@ -54,6 +54,17 @@ object AgentSkills {
 """.trimIndent(),
         ),
         AgentSkill(
+            name = "online-music",
+            description = "本地曲库找不到歌、需要在线搜歌或播放在线候选时使用",
+            body = """
+1. 先用 search_music 搜本地；本地为空或用户明确要在线歌曲时，调用 search_online_music。
+2. search_online_music 返回候选后让用户选；play_online_song 只接受 search_online_music 的 candidate_id。
+3. 不要把在线 URL 写进曲库，也不要自己拼 URL。
+4. 当前音源失败时换关键词或换音源重试一次；仍失败如实说明可换用已启用音源。
+5. 本地已有同名歌曲时优先播放本地版本，避免重复占用在线音源。
+""".trimIndent(),
+        ),
+        AgentSkill(
             name = "media-metadata",
             description = "匹配/写入歌词、搜索/写入封面、查看或修改歌曲元数据时使用",
             body = """
