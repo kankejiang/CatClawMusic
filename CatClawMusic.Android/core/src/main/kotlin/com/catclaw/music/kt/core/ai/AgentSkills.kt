@@ -54,6 +54,19 @@ object AgentSkills {
 """.trimIndent(),
         ),
         AgentSkill(
+            name = "media-metadata",
+            description = "匹配/写入歌词、搜索/写入封面、查看或修改歌曲元数据时使用",
+            body = """
+1. 先用 get_current_lyrics 或 get_song_metadata 了解当前歌曲状态；不要凭歌名猜。
+2. 歌词：search_lyrics 返回候选，让用户选；apply_lyrics 只接受 search_lyrics 返回的 candidate_id。
+3. 封面：search_covers 返回候选，让用户选；apply_cover 只接受 candidate_id，不直接传 URL。
+4. 元数据：search_online_metadata 只返回候选；prepare_metadata_update 生成 diff，确认后 apply_metadata_update 写文件。
+5. 所有 apply/update 都是写操作，必须等待用户审批；没有工具返回 success=true 前，禁止说“已写入/已更换”。
+6. 远程歌曲、只读文件返回 Unsupported 时如实说明，不要尝试绕过权限。
+7. 匹配候选失败时先换关键词/来源重试一次，不要连续重复同一调用。
+""".trimIndent(),
+        ),
+        AgentSkill(
             name = "playlist-curation",
             description = "创建、整理歌单，或把歌曲加入/移出歌单时使用",
             body = """

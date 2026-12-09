@@ -165,6 +165,7 @@ fun ChatScreen(
     val policy by viewModel.policy.collectAsStateWithLifecycle()
     val approval by viewModel.approval.collectAsStateWithLifecycle()
     val agentPlan by viewModel.agentPlan.collectAsStateWithLifecycle()
+    val agentCards by viewModel.agentCards.collectAsStateWithLifecycle()
     var text by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     // agent 抓网页时顶部会出现的小窗（可手动关）；宿主登记在 AgentBrowserPreview 里做
@@ -632,6 +633,14 @@ fun ChatScreen(
                     plan = plan,
                     onApprove = viewModel::approvePlan,
                     onRevise = viewModel::revisePlan,
+                )
+            }
+
+            if (agentCards.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                AgentToolCardStrip(
+                    cards = agentCards,
+                    onDismiss = viewModel::dismissAgentCard,
                 )
             }
 

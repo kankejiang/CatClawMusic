@@ -14,6 +14,9 @@ enum class AgentToolGroup {
     SOURCE,
     PLAN,
     SKILL,
+    LYRICS,
+    COVER,
+    METADATA,
 }
 
 /**
@@ -372,6 +375,8 @@ class AgentService(
         AgentToolGroup.DOWNLOAD ->
             "download-workflow" in loadedSkills || "music-source-repair" in loadedSkills
         AgentToolGroup.SOURCE -> "music-source-repair" in loadedSkills
+        AgentToolGroup.LYRICS, AgentToolGroup.COVER, AgentToolGroup.METADATA ->
+            tool.risk == AgentToolRisk.READ || "media-metadata" in loadedSkills
         else -> true
     }
 

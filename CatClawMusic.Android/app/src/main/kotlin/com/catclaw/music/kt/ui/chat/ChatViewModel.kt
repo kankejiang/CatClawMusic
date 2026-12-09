@@ -14,6 +14,8 @@ import com.catclaw.music.kt.core.ai.StoredMessage
 import com.catclaw.music.kt.core.ai.ToolApprovalRequest
 import com.catclaw.music.kt.core.model.Song
 import com.catclaw.music.kt.core.playback.PlayerController
+import com.catclaw.music.kt.agent.AgentToolUiEventBus
+import com.catclaw.music.kt.agent.MediaAgentEvent
 import com.catclaw.music.kt.data.ai.AgentPlanStore
 import com.catclaw.music.kt.core.ai.AgentVoiceOptions
 import com.catclaw.music.kt.data.ai.ChatMemoryStore
@@ -49,7 +51,25 @@ class ChatViewModel @Inject constructor(
     private val memory: ChatMemoryStore,
     private val planStore: AgentPlanStore,
     private val ttsStore: TtsSettingsStore,
+    private val toolEvents: AgentToolUiEventBus,
 ) : ViewModel() {
+
+    private val _agentCards = MutableStateFlow<List<MediaAgentEvent>>(emptyList())
+    val agentCards: StateFlow<List<MediaAgentEvent>> = _agentCards.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            toolEvents.events.collect { event ->
+                _agentCards.value = (listOf(event) + _agentCards.value)
+                    .distinctBy { it.id }
+                    .take(3)
+            }
+        }
+    }
+
+    fun dismissAgentCard(id: String) {
+        _agentCards.value = _agentCards.value.filterNot { it.id == id }
+    }
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 

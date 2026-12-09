@@ -1,5 +1,6 @@
 package com.catclaw.music.kt.di
 
+import com.catclaw.music.kt.agent.MediaAgentTools
 import com.catclaw.music.kt.core.ai.AgentService
 import com.catclaw.music.kt.core.ai.OpenAiCompatibleClient
 import com.catclaw.music.kt.core.ai.YukiWordLibrary
@@ -42,6 +43,7 @@ object AiModule {
         words: YukiWordLibrary,
         memory: ChatMemoryStore,
         snapshot: MusicLibrarySnapshot,
+        mediaTools: MediaAgentTools,
     ): AgentService = AgentService(
             // 阻塞的 HTTP 调用必须离开主线程：C# 那边同一位置就是用 Task.Run 包住的，
             // 否则 Android 上从 UI 线程发请求会抛 NetworkOnMainThreadException
@@ -51,7 +53,7 @@ object AiModule {
             chatWithEffort = { messages, defs, onDelta, effort ->
                 withContext(Dispatchers.IO) { client.chat(messages, defs, onDelta, effort) }
             },
-            tools = tools.all,
+            tools = tools.all + mediaTools.all,
             systemPrompt = { SYSTEM_PROMPT },
             maxToolRounds = configStore::maxToolRounds,
             contextWindowTokens = { configStore.current().contextWindowTokens },
@@ -108,7 +110,18 @@ object AiModule {
 - music-source-repair：音源失效/配置无效时的定位与修复
 - web-research：多来源搜索、正文抓取与冲突处理
 - playlist-curation：建歌单、加歌、队列操作
+- media-metadata：歌词、封面、元数据匹配与写入
 
+
+媒体/元数据工具：
+- get_current_lyrics：查看当前播放歌曲的当前句/下一句/翻译/罗马音。
+- search_lyrics / match_lyrics：先搜候选或自动匹配；apply_lyrics 只接受返回的 candidate_id。
+- search_covers / apply_cover：封面候选与写入；同样只接受 candidate_id。
+- get_song_metadata / search_online_metadata：查看标签、联网找候选。
+- prepare_metadata_update / apply_metadata_update：先生成 diff，确认后再写文件。
+- 以上写入操作都必须等待用户审批；没有 success=true 前不要声称已写入。
+- 复杂流程先 load_skill media-metadata，不要凭工具名猜步骤。
+- 要写歌词/封面/标签时，必须先 load_skill media-metadata，否则写入工具不会暴露。
 
 性格要求：
 - 称呼用户为「大人」
