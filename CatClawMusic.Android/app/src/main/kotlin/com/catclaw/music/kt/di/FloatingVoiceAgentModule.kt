@@ -1,5 +1,6 @@
 package com.catclaw.music.kt.di
 
+import com.catclaw.music.kt.agent.MediaAgentTools
 import com.catclaw.music.kt.core.ai.AgentService
 import com.catclaw.music.kt.core.ai.OpenAiCompatibleClient
 import com.catclaw.music.kt.core.ai.YukiWordLibrary
@@ -52,6 +53,7 @@ object FloatingVoiceAgentModule {
         words: YukiWordLibrary,
         memory: ChatMemoryStore,
         snapshot: MusicLibrarySnapshot,
+        mediaTools: MediaAgentTools,
     ): AgentService = AgentService(
         chat = { messages, defs, onDelta ->
             withContext(Dispatchers.IO) { client.chat(messages, defs, onDelta) }
@@ -59,7 +61,7 @@ object FloatingVoiceAgentModule {
         chatWithEffort = { messages, defs, onDelta, effort ->
             withContext(Dispatchers.IO) { client.chat(messages, defs, onDelta, effort) }
         },
-        tools = tools.all,
+        tools = tools.all + mediaTools.all,
         systemPrompt = { AiModule.SYSTEM_PROMPT },
         maxToolRounds = configStore::maxToolRounds,
         contextWindowTokens = { configStore.current().contextWindowTokens },
