@@ -141,7 +141,7 @@ class MusicAgentTools @Inject constructor(
 
     inner class SearchMusic : AgentTool {
         override val name = "search_music"
-        override val description = "在本地音乐库中搜索歌曲，返回带 ID 的候选列表"
+        override val description = "在本地音乐库中搜索歌曲，返回带 ID 的候选列表；本地为空时改用 search_online_music"
         override val properties = mapOf("keyword" to ToolParamSchema("string", "歌名、歌手或专辑关键词"))
         override val required = listOf("keyword")
         override val isReadOnly = true
@@ -150,7 +150,12 @@ class MusicAgentTools @Inject constructor(
             val keyword = argString(argumentsJson, "keyword", "query")
             if (keyword.isBlank()) return resultJson("error" to "请提供搜索关键词")
             val rows = dao.searchSongs(keyword).take(20)
-            if (rows.isEmpty()) return resultJson("success" to true, "message" to "没找到与「$keyword」相关的歌", "songs" to emptyList<String>())
+            if (rows.isEmpty()) return resultJson(
+                "success" to true,
+                "message" to "本地没有找到与「$keyword」相关的歌",
+                "hint" to "调用 search_online_music 在线搜索；播放前先 load_skill online-music",
+                "songs" to emptyList<String>(),
+            )
             return resultJson(
                 "success" to true,
                 "message" to "找到 ${rows.size} 首",
