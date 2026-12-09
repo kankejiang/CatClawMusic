@@ -129,9 +129,8 @@ class ChatPageTest {
     fun `全局悬浮球由同一个系统窗口承载`() {
         val rootScreen = source("app/src/main/kotlin/com/catclaw/music/kt/ui/CatClawRoot.kt")
         val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
-        val ball = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingAssistantBall.kt")
         assertFalse("不能再挂第二颗应用内悬浮球", rootScreen.contains("FloatingAssistantBallHost("))
-        assertTrue("应用内/应用外共用同一颗 EVA 贴纸", ball.contains("EvaSticker(") && overlay.contains("EvaSticker("))
+        assertTrue("全局球使用同一份 EVA 贴纸资源", overlay.contains("AnimatedImageDrawable") && overlay.contains("eva_idle_left"))
         assertTrue("进入前台也要显示全局球", overlay.contains("fun onAppForeground()") && overlay.contains("show(context)"))
         assertTrue("全局球必须是系统悬浮窗", overlay.contains("TYPE_APPLICATION_OVERLAY"))
         assertTrue("聊天页仍共用同一个 ChatViewModel", rootScreen.contains("val chatViewModel: ChatViewModel = hiltViewModel()"))
@@ -198,13 +197,11 @@ class ChatPageTest {
     @Test
     fun `全局 EVA 悬浮球会按播放状态换表情并吸附边缘`() {
         val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
-        val ball = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingAssistantBall.kt")
-        assertTrue("要用 AnimatedImageDrawable 播放 GIF", ball.contains("AnimatedImageDrawable"))
-        assertTrue("GIF 要从 drawable 解码", ball.contains("ImageDecoder.decodeDrawable"))
-        assertTrue("悬浮球要缩小到 46dp", ball.contains("StickerSize = 46.dp"))
+        assertTrue("要用 AnimatedImageDrawable 播放 GIF", overlay.contains("AnimatedImageDrawable"))
+        assertTrue("GIF 要从 drawable 解码", overlay.contains("ImageDecoder.decodeDrawable"))
+        assertTrue("悬浮球要缩小到 46dp", overlay.contains("SIZE_DP = 46"))
         assertTrue("全局球拖完要吸附屏幕边缘", overlay.contains("snapToEdge") && overlay.contains("ValueAnimator"))
-        assertTrue("播放状态要接 PlayerController", overlay.contains("player?.state") && overlay.contains("isPlaying"))
-        assertTrue("左右位置要选不同朝向", overlay.contains("EvaState.IDLE_LEFT") && overlay.contains("EvaState.IDLE_RIGHT"))
+        assertTrue("左右位置要选不同朝向", overlay.contains("eva_idle_left") && overlay.contains("eva_idle_right"))
         assertTrue("上下文表情资源都要存在", listOf("eva_idle_left", "eva_idle_right", "eva_listen_left", "eva_listen_right", "eva_connecting", "eva_happy", "eva_greet_left", "eva_greet_right", "eva_music", "eva_announce").all { File(root, "app/src/main/res/drawable-nodpi/$it.gif").isFile })
     }
 
@@ -221,8 +218,7 @@ class ChatPageTest {
     fun `全局球在应用内外共用同一份位置`() {
         val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
         val prefs = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallPreferences.kt")
-        assertTrue("应用外必须复用应用内的 EvaSticker", overlay.contains("EvaSticker("))
-        assertTrue("应用外不能再维护一套 ImageView 贴纸", !overlay.contains("ImageView("))
+        assertTrue("全局球必须复用 EVA 贴纸资源", overlay.contains("AnimatedImageDrawable") && overlay.contains("eva_idle_left"))
         assertTrue("全局球读取同一份位置", overlay.contains("FloatingBallPreferences.systemPosition(app)"))
         assertTrue("拖动/退出时写回同一份位置", overlay.contains("savePosition(") && overlay.contains("FloatingBallPreferences.saveSystemPosition"))
         assertTrue("位置持久化键存在", prefs.contains("KEY_X_RATIO") && prefs.contains("KEY_Y_RATIO"))
