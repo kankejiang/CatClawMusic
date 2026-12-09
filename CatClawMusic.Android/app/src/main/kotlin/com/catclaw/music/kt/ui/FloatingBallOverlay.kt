@@ -29,6 +29,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -56,6 +58,8 @@ internal object FloatingBallOverlay {
     private var windowManager: WindowManager? = null
     private var appContext: Context? = null
     private var faceRes = 0
+    private var faceOnLeft: Boolean? = null
+    private var touching = false
     private var scope: CoroutineScope? = null
     private var player: PlayerController? = null
     private var snapAnimator: ValueAnimator? = null
@@ -73,7 +77,7 @@ internal object FloatingBallOverlay {
         FloatingBallPreferences.attach(context)
         if (FloatingBallPreferences.enabled.value && OverlayPermission.granted(context)) {
             safeShow(context)
-            if (view != null) FloatingBallFace.announce()
+            if (view != null) FloatingBallFace.cute()
         }
     }
 
@@ -127,6 +131,7 @@ internal object FloatingBallOverlay {
         player = null
         view = null
         params = null
+        faceOnLeft = null
     }
 
     private fun show(context: Context) {
@@ -176,12 +181,21 @@ internal object FloatingBallOverlay {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { jobScope ->
                 jobScope.launch {
                     combine(playerApi.state, FloatingBallFace.mood) { state, explicit ->
-                        explicit ?: if (state.isPlaying) EvaMood.MUSIC else null
+                        explicit ?: if (state.isPlaying) EvaMoods.MUSIC else null
                     }.collect { refreshFace(app, image, lp) }
+                }
+                jobScope.launch {
+                    while (isActive) {
+                        delay(12_000)
+                        if (!touching && FloatingBallFace.mood.value == null && !playerApi.state.value.isPlaying) {
+                            FloatingBallFace.randomVariation()
+                        }
+                    }
                 }
             }
         }
         FloatingBallFace.connecting()
+        handler.postDelayed({ FloatingBallFace.cute() }, 700L)
         refreshFace(app, image, lp)
     }
 
@@ -214,6 +228,7 @@ internal object FloatingBallOverlay {
                     moved = false
                     longPressed = false
                     pressed = true
+                    touching = true
                     cancelLongPress()
                     val runnable = Runnable {
                         if (pressed && !moved) {
@@ -249,6 +264,7 @@ internal object FloatingBallOverlay {
 
                 MotionEvent.ACTION_UP -> {
                     pressed = false
+                    touching = false
                     cancelLongPress()
                     if (!longPressed) {
                         if (moved) {
@@ -264,6 +280,7 @@ internal object FloatingBallOverlay {
 
                 MotionEvent.ACTION_CANCEL -> {
                     pressed = false
+                    touching = false
                     cancelLongPress()
                     longPressed = false
                     true
@@ -313,14 +330,17 @@ internal object FloatingBallOverlay {
         val explicit = FloatingBallFace.mood.value
         val playing = player?.state?.value?.isPlaying == true
         val onLeft = ballOnLeft(lp, context.resources.displayMetrics.widthPixels)
-        val mood = explicit ?: if (playing) EvaMood.MUSIC else EvaMood.IDLE
+        val mood = explicit ?: if (playing) EvaMoods.MUSIC else EvaMoods.IDLE
         loadFace(context, image, mood, onLeft)
     }
 
     private fun loadFace(context: Context, image: ImageView, mood: EvaMood, onLeft: Boolean) {
-        val res = if (onLeft) mood.leftRes else mood.rightRes
-        if (res == faceRes && image.drawable != null) return
+        val res = mood.res
+        val targetScale = if (onLeft) 1f else -1f
+        image.scaleX = targetScale
+        if (res == faceRes && faceOnLeft == onLeft && image.drawable != null) return
         faceRes = res
+        faceOnLeft = onLeft
         runCatching {
             (image.drawable as? AnimatedImageDrawable)?.stop()
             val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(context.resources, res))

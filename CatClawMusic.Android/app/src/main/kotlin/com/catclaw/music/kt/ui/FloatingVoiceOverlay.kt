@@ -364,7 +364,7 @@ internal object FloatingVoiceOverlay {
         bodyText?.text = body
         primary?.text = "结束并发送"
         secondary?.text = "取消"
-        loadSticker(if (FloatingBallPreferences.systemEnabled.value) R.drawable.eva_listen_left else R.drawable.eva_listen_right)
+        loadSticker(if (FloatingBallPreferences.systemEnabled.value) R.drawable.eva_listen_left else R.drawable.eva_listen_left)
     }
 
     private fun renderThinking(text: String) {

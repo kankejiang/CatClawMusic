@@ -203,8 +203,8 @@ class ChatPageTest {
         assertTrue("GIF 要从 drawable 解码", overlay.contains("ImageDecoder.decodeDrawable"))
         assertTrue("悬浮球要缩小到 46dp", overlay.contains("SIZE_DP = 46"))
         assertTrue("全局球拖完要吸附屏幕边缘", overlay.contains("snapToEdge") && overlay.contains("ValueAnimator"))
-        assertTrue("左右位置要选不同朝向", face.contains("eva_idle_left") && face.contains("eva_idle_right"))
-        assertTrue("上下文表情资源都要存在", listOf("eva_idle_left", "eva_idle_right", "eva_listen_left", "eva_listen_right", "eva_connecting", "eva_happy", "eva_greet_left", "eva_greet_right", "eva_music", "eva_announce").all { File(root, "app/src/main/res/drawable-nodpi/$it.gif").isFile })
+        assertTrue("左右位置要运行时镜像", overlay.contains("image.scaleX"))
+        assertTrue("上下文表情资源都要存在", listOf("eva_idle_left", "eva_listen_left", "eva_connecting", "eva_happy", "eva_greet_left", "eva_music", "eva_announce", "eva_look_left_right").all { File(root, "app/src/main/res/drawable-nodpi/$it.gif").isFile })
     }
 
     @Test
@@ -221,15 +221,19 @@ class ChatPageTest {
         val face = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallFace.kt")
         val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
         val viewModel = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatViewModel.kt")
-        val resources = listOf(
-            "eva_idle_left", "eva_idle_right", "eva_music", "eva_connecting", "eva_happy",
-            "eva_announce", "eva_greet_left", "eva_greet_right", "eva_listen_left", "eva_listen_right",
-        )
-        resources.forEach { res -> assertTrue("表情资源没有接进状态机：$res", face.contains(res)) }
+        val files = File(root, "app/src/main/res/drawable-nodpi")
+            .listFiles { f -> f.name.startsWith("eva_") && f.name.endsWith(".gif") }
+            .orEmpty()
+        assertTrue("应打包 35 张 eva-36 表情，实际 ${files.size}", files.size == 35)
+        files.forEach { file ->
+            val res = file.nameWithoutExtension
+            assertTrue("表情资源没有接进状态机：$res", face.contains("R.drawable.$res"))
+        }
         assertTrue("点击要换打招呼表情", overlay.contains("FloatingBallFace.greet("))
         assertTrue("长按要换倾听表情", overlay.contains("FloatingBallFace.listen("))
-        assertTrue("播放中要换音乐表情", overlay.contains("EvaMood.MUSIC"))
-        assertTrue("每种表情都要有左右两份资源", face.contains("leftRes") && face.contains("rightRes"))
+        assertTrue("播放中要换音乐表情", overlay.contains("EvaMoods.MUSIC"))
+        assertTrue("左右方向要运行时镜像", overlay.contains("image.scaleX"))
+        assertTrue("待机要随机轮换全部表情", face.contains("randomVariation") && overlay.contains("randomVariation"))
         assertTrue("聊天思考/回复要驱动表情", viewModel.contains("FloatingBallFace.thinking()") && viewModel.contains("FloatingBallFace.happy()"))
     }
 
