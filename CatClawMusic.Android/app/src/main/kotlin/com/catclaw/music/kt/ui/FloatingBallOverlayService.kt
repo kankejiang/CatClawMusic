@@ -19,7 +19,7 @@ import com.catclaw.music.kt.R
 import com.catclaw.music.kt.data.lyrics.OverlayPermission
 
 /**
- * 应用外悬浮球的前台保活服务。
+ * 全局悬浮球的前台保活服务。
  *
  * 不是 UI：窗口仍由 [FloatingBallOverlay] / [FloatingVoiceOverlay] 用 WindowManager 挂。
  * 这个服务存在的唯一目的，是让 App 退到后台后仍然有麦克风权限 —— Android 11+ 的后台进程
@@ -36,7 +36,7 @@ class FloatingBallOverlayService : Service() {
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_ai_settings)
             .setContentTitle("猫爪音乐悬浮球")
-            .setContentText("应用外悬浮球与语音待命")
+            .setContentText("全局悬浮球与语音待命")
             .setContentIntent(
                 PendingIntent.getActivity(
                     this,
@@ -74,7 +74,7 @@ class FloatingBallOverlayService : Service() {
                 "悬浮球",
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "应用外悬浮球与语音待命"
+                description = "全局悬浮球与语音待命"
                 setShowBadge(false)
             },
         )

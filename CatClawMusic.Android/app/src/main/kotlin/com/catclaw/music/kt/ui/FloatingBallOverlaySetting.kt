@@ -42,7 +42,7 @@ import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.glassCard
 
 /**
- * 应用外悬浮球开关。AI 设置里用 card 版，聊天页快捷面板里用 compact 行。
+ * 全局悬浮球开关。AI 设置里用 card 版，聊天页快捷面板里用 compact 行。
  * 开关打开前必须走系统「显示在其他应用上层」授权；拒绝则保持关闭。
  */
 @Composable
@@ -77,7 +77,7 @@ internal fun SystemFloatingBallSettingRow(
         awaitingPermission = false
         if (granted) {
             enable()
-            Toast.makeText(context, "已开启应用外悬浮球", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "已开启全局悬浮球", Toast.LENGTH_SHORT).show()
         } else {
             disable()
             Toast.makeText(context, "需要悬浮窗权限才能显示在其他应用上层", Toast.LENGTH_SHORT).show()
@@ -126,7 +126,7 @@ internal fun SystemFloatingBallSettingRow(
         } else if (OverlayPermission.granted(context)) {
             permissionGranted = true
             enable()
-            Toast.makeText(context, "已开启应用外悬浮球，退出应用后显示", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "已开启全局悬浮球，应用内外都会显示", Toast.LENGTH_SHORT).show()
         } else {
             awaitingPermission = true
             runCatching { launcher.launch(OverlayPermission.requestIntent(context)) }
@@ -154,7 +154,7 @@ internal fun SystemFloatingBallSettingRow(
             OverlayGlyph(accent)
             Spacer(Modifier.width(11.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("应用外悬浮球", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = ink)
+                Text("全局悬浮球", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = ink)
                 Spacer(Modifier.height(2.dp))
                 Text(status, fontSize = 10.5.sp, color = if (active) accent.copy(alpha = 0.8f) else sub.copy(alpha = 0.62f))
             }
@@ -184,7 +184,7 @@ internal fun SystemFloatingBallSettingRow(
             content()
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "开启后切到其他应用也会显示；回到本应用会自动收起，不会和聊天页里的悬浮球重复。",
+                text = "应用内和应用外共用同一颗 EVA 悬浮球；开启后切到其他应用也会保持显示。",
                 fontSize = 10.sp,
                 lineHeight = 15.sp,
                 color = sub.copy(alpha = 0.48f),

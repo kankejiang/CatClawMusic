@@ -327,16 +327,6 @@ fun CatClawRoot() {
             }
         }
     }
-    FloatingAssistantBallHost(
-        chatViewModel = chatViewModel,
-        voiceModelManager = voiceViewModel.manager,
-        onOpenChat = {
-            if (rootNavController.currentDestination?.route != ROUTE_TABS) {
-                rootNavController.popBackStack(ROUTE_TABS, false)
-            }
-            FloatingAssistantLauncher.openChat()
-        },
-    )
     }
 }
 

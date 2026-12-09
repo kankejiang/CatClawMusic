@@ -44,10 +44,9 @@ internal interface FloatingBallDeps {
 }
 
 /**
- * 应用外悬浮球：用和应用内完全相同的 [EvaSticker] 渲染，不再单独维护一套 ImageView。
+ * 全局悬浮球：由 SYSTEM_ALERT_WINDOW 承载，App 在前台/后台都保持同一颗。
  *
- * 窗口仍由 SYSTEM_ALERT_WINDOW 承载；Compose 只负责同一张 EVA 贴纸、左右朝向、
- * 播放中的音符表情和按压缩放，手势/窗口移动仍走 WindowManager，保证反馈跟手。
+ * 画面复用 [EvaSticker]；手势/窗口移动走 WindowManager，保证拖动跟手。
  */
 internal object FloatingBallOverlay {
     private const val MARGIN_DP = 10
@@ -57,7 +56,6 @@ internal object FloatingBallOverlay {
     private var params: WindowManager.LayoutParams? = null
     private var windowManager: WindowManager? = null
     private var appContext: Context? = null
-    private var appForeground = true
     private var snapAnimator: ValueAnimator? = null
     private val handler = Handler(Looper.getMainLooper())
     private var longPressRunnable: Runnable? = null
@@ -72,28 +70,31 @@ internal object FloatingBallOverlay {
         FloatingBallPreferences.attach(context)
     }
 
+    /** 全局悬浮球：进入前台也保持显示，不再切换成另一颗应用内球。 */
     fun onAppForeground() {
-        appForeground = true
-        hide()
-    }
-
-    fun onAppBackground() {
-        appForeground = false
         val context = appContext ?: return
         FloatingBallPreferences.attach(context)
-        if (FloatingBallPreferences.systemEnabled.value && OverlayPermission.granted(context)) {
+        if (FloatingBallPreferences.enabled.value && OverlayPermission.granted(context)) {
             show(context)
         }
     }
 
-    /** 设置开关或权限回执后调用；前台不显示，等 App 退到后台再由 onAppBackground 拉起。 */
+    fun onAppBackground() {
+        val context = appContext ?: return
+        FloatingBallPreferences.attach(context)
+        if (FloatingBallPreferences.enabled.value && OverlayPermission.granted(context)) {
+            show(context)
+        }
+    }
+
+    /** 设置开关或权限回执后调用；全局球常驻，只受开关和权限控制。 */
     fun refresh(context: Context) {
         val app = context.applicationContext
         appContext = app
         FloatingBallPreferences.attach(app)
-        if (!appForeground && FloatingBallPreferences.systemEnabled.value && OverlayPermission.granted(app)) {
+        if (FloatingBallPreferences.enabled.value && OverlayPermission.granted(app)) {
             show(app)
-        } else if (appForeground) {
+        } else {
             hide()
         }
     }

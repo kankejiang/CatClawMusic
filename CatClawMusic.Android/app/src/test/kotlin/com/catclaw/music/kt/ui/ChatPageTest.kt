@@ -126,24 +126,17 @@ class ChatPageTest {
     }
 
     @Test
-    fun `悬浮球全屏按住说话并原地编辑`() {
+    fun `全局悬浮球由同一个系统窗口承载`() {
+        val rootScreen = source("app/src/main/kotlin/com/catclaw/music/kt/ui/CatClawRoot.kt")
+        val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
         val ball = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingAssistantBall.kt")
-        assertTrue("长按要出全屏遮罩", ball.contains("HoldOverlay("))
-        assertTrue("长按要等 550ms，不能一点就说话", ball.contains("delay(550)"))
-        assertTrue("要接本地流式听写", ball.contains("VoiceInputController(voiceModelManager)"))
-        assertTrue("松手要直接发送", ball.contains("chatViewModel.sendAndStream(clean)"))
-        assertTrue("左滑/右滑要有取消/编辑两个选择", ball.contains("HoldChoice.CANCEL") && ball.contains("HoldChoice.EDIT"))
-        assertTrue("编辑要留在遮罩里，不能跳聊天页", ball.contains("BasicTextField("))
-        assertTrue("编辑时要有一个发送按钮", ball.contains("OverlayButton(text = \"发送\""))
-        assertTrue("不能自己另开通话 Activity", !ball.contains("startActivity") && !ball.contains("VoiceCallSession"))
-
-        val root = source("app/src/main/kotlin/com/catclaw/music/kt/ui/CatClawRoot.kt")
-        assertTrue("根层要挂悬浮球", root.contains("FloatingAssistantBallHost("))
-        assertTrue("聊天页和悬浮球要共用同一个 ChatViewModel", root.contains("val chatViewModel: ChatViewModel = hiltViewModel()"))
+        assertFalse("不能再挂第二颗应用内悬浮球", rootScreen.contains("FloatingAssistantBallHost("))
+        assertTrue("应用内/应用外共用同一颗 EVA 贴纸", ball.contains("EvaSticker(") && overlay.contains("EvaSticker("))
+        assertTrue("进入前台也要显示全局球", overlay.contains("fun onAppForeground()") && overlay.contains("show(context)"))
+        assertTrue("全局球必须是系统悬浮窗", overlay.contains("TYPE_APPLICATION_OVERLAY"))
+        assertTrue("聊天页仍共用同一个 ChatViewModel", rootScreen.contains("val chatViewModel: ChatViewModel = hiltViewModel()"))
         val search = source("app/src/main/kotlin/com/catclaw/music/kt/ui/screen/SearchScreen.kt")
         assertTrue("聊天页要接收共享 ViewModel", search.contains("ChatScreen(onBack = { chatMode = false }, viewModel = chatViewModel)"))
-        val viewModel = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatViewModel.kt")
-        assertTrue("语音发送要拿到最新一条回复（消息列表最新在前）", viewModel.contains("chat.messages.value.firstOrNull { it.role == \"assistant\" }"))
     }
 
     @Test
@@ -158,7 +151,7 @@ class ChatPageTest {
     }
 
     @Test
-    fun `应用外悬浮球支持长按进语音`() {
+    fun `全局悬浮球支持长按进语音`() {
         val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
         val activity = source("app/src/main/kotlin/com/catclaw/music/kt/MainActivity.kt")
         val chat = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatScreen.kt")
@@ -171,7 +164,7 @@ class ChatPageTest {
     }
 
     @Test
-    fun `AI 设置里能开启应用外悬浮球并申请悬浮窗权限`() {
+    fun `AI 设置里能开启全局悬浮球并申请悬浮窗权限`() {
         val manifest = File(root, "app/src/main/AndroidManifest.xml").readText()
         val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
         val setting = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlaySetting.kt")
@@ -181,7 +174,7 @@ class ChatPageTest {
         assertTrue("要声明 SYSTEM_ALERT_WINDOW", manifest.contains("SYSTEM_ALERT_WINDOW"))
         assertTrue("要用系统悬浮窗", overlay.contains("TYPE_APPLICATION_OVERLAY") && overlay.contains("OverlayPermission.granted"))
         assertTrue("应用外悬浮球要能拖动吸附", overlay.contains("snapToEdge") && overlay.contains("ACTION_MOVE"))
-        assertTrue("退出应用才显示，回前台要收起", overlay.contains("onAppBackground") && overlay.contains("onAppForeground"))
+        assertTrue("前台后台都要显示同一颗全局球", overlay.contains("onAppBackground") && overlay.contains("onAppForeground") && overlay.contains("FloatingBallPreferences.enabled.value"))
         assertTrue("开关要申请悬浮窗权限", setting.contains("OverlayPermission.requestIntent") && setting.contains("setSystemEnabled"))
         assertTrue("AI 设置里要有这个功能", ai.contains("SystemFloatingBallSettingRow(card = true)"))
         assertTrue("快捷设置里也能开关", chat.contains("SystemFloatingBallSettingRow()"))
@@ -192,25 +185,26 @@ class ChatPageTest {
     fun `聊天页右上角有 AI 快捷设置和悬浮球开关`() {
         val chat = source("app/src/main/kotlin/com/catclaw/music/kt/ui/chat/ChatScreen.kt")
         val prefs = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallPreferences.kt")
-        val ball = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingAssistantBall.kt")
+        val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
         assertTrue("聊天页要有设置入口", chat.contains("ChatSettingsTile") && chat.contains("AiQuickSettingsDialog"))
         assertTrue("快捷设置要能开关悬浮球", chat.contains("悬浮球") && chat.contains("FloatingBallPreferences.setEnabled"))
         assertTrue("设置入口要能进 AI 设置", chat.contains("AiSettingsScreen") && chat.contains("AI 服务与模型"))
         assertTrue("设置入口要能进语音模型", chat.contains("语音模型") && chat.contains("voiceSheet = true"))
         assertTrue("悬浮球开关要持久化", prefs.contains("SharedPreferences") && prefs.contains("fun setEnabled"))
-        assertTrue("根层要按开关隐藏悬浮球", ball.contains("ballEnabled && !FloatingAssistantLauncher.chatOpen"))
+        assertTrue("根层不再挂第二颗球", !source("app/src/main/kotlin/com/catclaw/music/kt/ui/CatClawRoot.kt").contains("FloatingAssistantBallHost("))
+        assertTrue("全局球按同一个开关显示", overlay.contains("FloatingBallPreferences.enabled.value"))
     }
 
     @Test
-    fun `EVA 悬浮球会按场景和位置换表情并吸附边缘`() {
+    fun `全局 EVA 悬浮球会按播放状态换表情并吸附边缘`() {
+        val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
         val ball = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingAssistantBall.kt")
         assertTrue("要用 AnimatedImageDrawable 播放 GIF", ball.contains("AnimatedImageDrawable"))
         assertTrue("GIF 要从 drawable 解码", ball.contains("ImageDecoder.decodeDrawable"))
         assertTrue("悬浮球要缩小到 46dp", ball.contains("StickerSize = 46.dp"))
-        assertTrue("拖完要吸附屏幕边缘", ball.contains("fun snapToEdge()") && ball.contains("animate("))
-        assertTrue("播放状态要接 PlayingViewModel", ball.contains("PlayingViewModel") && ball.contains("playState.isPlaying"))
-        assertTrue("音乐/说出/倾听/待机要分开映射", ball.contains("EvaState.MUSIC") && ball.contains("EvaState.SPEAKING") && ball.contains("EvaState.LISTEN_LEFT") && ball.contains("EvaState.IDLE_LEFT"))
-        assertTrue("左右位置要选不同朝向", ball.contains("fun sideIdle()") && ball.contains("fun sideListen()") && ball.contains("fun sideClick()"))
+        assertTrue("全局球拖完要吸附屏幕边缘", overlay.contains("snapToEdge") && overlay.contains("ValueAnimator"))
+        assertTrue("播放状态要接 PlayerController", overlay.contains("player?.state") && overlay.contains("isPlaying"))
+        assertTrue("左右位置要选不同朝向", overlay.contains("EvaState.IDLE_LEFT") && overlay.contains("EvaState.IDLE_RIGHT"))
         assertTrue("上下文表情资源都要存在", listOf("eva_idle_left", "eva_idle_right", "eva_listen_left", "eva_listen_right", "eva_connecting", "eva_happy", "eva_greet_left", "eva_greet_right", "eva_music", "eva_announce").all { File(root, "app/src/main/res/drawable-nodpi/$it.gif").isFile })
     }
 
@@ -224,19 +218,18 @@ class ChatPageTest {
     }
 
     @Test
-    fun `应用内外共用同一颗 EVA 悬浮球和位置`() {
+    fun `全局球在应用内外共用同一份位置`() {
         val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
-        val ball = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingAssistantBall.kt")
         val prefs = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallPreferences.kt")
         assertTrue("应用外必须复用应用内的 EvaSticker", overlay.contains("EvaSticker("))
         assertTrue("应用外不能再维护一套 ImageView 贴纸", !overlay.contains("ImageView("))
-        assertTrue("应用内要读取同一份位置", ball.contains("FloatingBallPreferences.systemPosition(context)"))
-        assertTrue("应用内拖动要写回同一份位置", ball.contains("FloatingBallPreferences.saveSystemPosition"))
-        assertTrue("位置变化要通知应用内", prefs.contains("positionRevision") && ball.contains("positionRevision"))
+        assertTrue("全局球读取同一份位置", overlay.contains("FloatingBallPreferences.systemPosition(app)"))
+        assertTrue("拖动/退出时写回同一份位置", overlay.contains("savePosition(") && overlay.contains("FloatingBallPreferences.saveSystemPosition"))
+        assertTrue("位置持久化键存在", prefs.contains("KEY_X_RATIO") && prefs.contains("KEY_Y_RATIO"))
     }
 
     @Test
-    fun `应用外悬浮球记住上次位置`() {
+    fun `全局悬浮球记住上次位置`() {
         val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
         val prefs = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallPreferences.kt")
         assertTrue("悬浮球打开时没有读取保存位置", overlay.contains("FloatingBallPreferences.systemPosition(app)"))
