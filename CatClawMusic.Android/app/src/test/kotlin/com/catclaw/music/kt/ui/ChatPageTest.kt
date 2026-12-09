@@ -228,7 +228,8 @@ class ChatPageTest {
         resources.forEach { res -> assertTrue("表情资源没有接进状态机：$res", face.contains(res)) }
         assertTrue("点击要换打招呼表情", overlay.contains("FloatingBallFace.greet("))
         assertTrue("长按要换倾听表情", overlay.contains("FloatingBallFace.listen("))
-        assertTrue("播放中要换音乐表情", overlay.contains("EvaFace.MUSIC"))
+        assertTrue("播放中要换音乐表情", overlay.contains("EvaMood.MUSIC"))
+        assertTrue("每种表情都要有左右两份资源", face.contains("leftRes") && face.contains("rightRes"))
         assertTrue("聊天思考/回复要驱动表情", viewModel.contains("FloatingBallFace.thinking()") && viewModel.contains("FloatingBallFace.happy()"))
     }
 

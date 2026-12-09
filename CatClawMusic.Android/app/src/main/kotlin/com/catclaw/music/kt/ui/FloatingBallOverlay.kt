@@ -175,8 +175,8 @@ internal object FloatingBallOverlay {
         if (playerApi != null) {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { jobScope ->
                 jobScope.launch {
-                    combine(playerApi.state, FloatingBallFace.face) { state, explicit ->
-                        explicit ?: if (state.isPlaying) EvaFace.MUSIC else null
+                    combine(playerApi.state, FloatingBallFace.mood) { state, explicit ->
+                        explicit ?: if (state.isPlaying) EvaMood.MUSIC else null
                     }.collect { refreshFace(app, image, lp) }
                 }
             }
@@ -219,7 +219,7 @@ internal object FloatingBallOverlay {
                         if (pressed && !moved) {
                             longPressed = true
                             image.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                            FloatingBallFace.listen(ballOnLeft(lp, context.resources.displayMetrics.widthPixels))
+                            FloatingBallFace.listen()
                             handler.postDelayed({ FloatingVoiceOverlay.show(context) }, 450L)
                         }
                     }
@@ -254,7 +254,7 @@ internal object FloatingBallOverlay {
                         if (moved) {
                             snapToEdge(image, lp, context, size, margin)
                         } else {
-                            FloatingBallFace.greet(ballOnLeft(lp, context.resources.displayMetrics.widthPixels))
+                            FloatingBallFace.greet()
                             handler.postDelayed({ openChat(context, startVoice = false) }, 280L)
                         }
                     }
@@ -310,21 +310,15 @@ internal object FloatingBallOverlay {
 
     /** 临时表情 > 播放中音乐表情 > 按左右位置待机。 */
     private fun refreshFace(context: Context, image: ImageView, lp: WindowManager.LayoutParams) {
-        val explicit = FloatingBallFace.face.value
+        val explicit = FloatingBallFace.mood.value
         val playing = player?.state?.value?.isPlaying == true
         val onLeft = ballOnLeft(lp, context.resources.displayMetrics.widthPixels)
-        val face = explicit ?: if (playing) {
-            EvaFace.MUSIC
-        } else if (onLeft) {
-            EvaFace.IDLE_LEFT
-        } else {
-            EvaFace.IDLE_RIGHT
-        }
-        loadFace(context, image, face)
+        val mood = explicit ?: if (playing) EvaMood.MUSIC else EvaMood.IDLE
+        loadFace(context, image, mood, onLeft)
     }
 
-    private fun loadFace(context: Context, image: ImageView, face: EvaFace) {
-        val res = face.res
+    private fun loadFace(context: Context, image: ImageView, mood: EvaMood, onLeft: Boolean) {
+        val res = if (onLeft) mood.leftRes else mood.rightRes
         if (res == faceRes && image.drawable != null) return
         faceRes = res
         runCatching {
