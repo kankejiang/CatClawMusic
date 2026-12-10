@@ -456,3 +456,5 @@ CatClawMusic.Android/lyrico-audiotag/.cxx/
 # 本地发布素材/交互演示，不入库
 /publish-assets/
 /design/floating-ball-radial-menu/
+
+/design/floating-ball-reply-bubble/
