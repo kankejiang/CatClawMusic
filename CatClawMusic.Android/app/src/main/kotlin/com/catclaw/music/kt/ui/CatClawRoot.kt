@@ -201,7 +201,9 @@ fun CatClawRoot() {
     LaunchedEffect(FloatingAssistantLauncher.pendingVoiceText) {
         val text = FloatingAssistantLauncher.pendingVoiceText ?: return@LaunchedEffect
         // 发完语音不打开聊天页：当前在哪个页面就停在哪个页面。
-        chatViewModel.send(text)
+        // 用 voiceMode 等完整回复，交给悬浮球气泡显示并由 TTS 朗读。
+        val reply = runCatching { chatViewModel.sendAndAwait(text) }.getOrNull().orEmpty()
+        FloatingAssistantLauncher.deliverVoiceReply(reply)
         FloatingAssistantLauncher.consumeVoiceText()
     }
     LaunchedEffect(FloatingAssistantLauncher.lyricsRequest) {

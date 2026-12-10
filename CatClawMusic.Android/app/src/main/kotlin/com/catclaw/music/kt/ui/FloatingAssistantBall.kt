@@ -26,6 +26,15 @@ internal object FloatingAssistantLauncher {
         private set
     var lyricsRequest by mutableIntStateOf(0)
         private set
+    private var voiceReplyListener: ((String) -> Unit)? = null
+
+    fun setVoiceReplyListener(listener: ((String) -> Unit)?) {
+        voiceReplyListener = listener
+    }
+
+    fun deliverVoiceReply(text: String) {
+        voiceReplyListener?.invoke(text)
+    }
 
     fun requestChatFromOverlay() {
         overlayChatRequest++

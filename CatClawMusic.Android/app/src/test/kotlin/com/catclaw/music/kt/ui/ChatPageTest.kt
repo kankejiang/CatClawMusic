@@ -287,15 +287,28 @@ class ChatPageTest {
         val launcher = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingAssistantBall.kt")
         val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
         val menu = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingVoiceRadialMenu.kt")
-        assertTrue("要消费一次性语音文本", root.contains("pendingVoiceText") && root.contains("chatViewModel.send(text)"))
+        assertTrue("要消费一次性语音文本并等完整回复", root.contains("pendingVoiceText") && root.contains("chatViewModel.sendAndAwait(text)"))
         assertTrue("编辑要在悬浮层内弹输入框", overlay.contains("FloatingVoiceRadialMenu.showEditor(") && menu.contains("fun showEditor("))
         assertTrue("launcher 要留语音入口", launcher.contains("fun sendVoiceText("))
+        assertTrue("回复要能送回悬浮球", launcher.contains("setVoiceReplyListener") && launcher.contains("deliverVoiceReply"))
         assertFalse("编辑不能再回填聊天草稿", launcher.contains("fun editDraft("))
         val voiceEffect = root.substringAfter("LaunchedEffect(FloatingAssistantLauncher.pendingVoiceText)")
             .substringBefore("LaunchedEffect(FloatingAssistantLauncher.lyricsRequest)")
         assertFalse("发送语音后不能自动打开聊天页", voiceEffect.contains("openChat()"))
         val sendBlock = overlay.substringAfter("private fun sendVoiceText(text: String)").substringBefore("private fun showVoiceEditor")
         assertFalse("发送语音后不能启动聊天 Activity", sendBlock.contains("openChat(context"))
+    }
+
+
+    @Test
+    fun `语音回复气泡在 TTS 结束后自动关闭`() {
+        val bubble = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingReplyBubble.kt")
+        val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
+        assertTrue("气泡窗口不能抢触摸", bubble.contains("FLAG_NOT_TOUCHABLE"))
+        assertTrue("回复文本要进入 TTS", bubble.contains("engine.speak(value)"))
+        assertTrue("TTS 结束要关闭气泡", bubble.contains("withTimeoutOrNull") && bubble.contains("close()"))
+        assertTrue("发送后要保持悬浮球", overlay.contains("showReplyBubble(context, text)"))
+        assertTrue("回复要由 launcher 送回气泡", overlay.contains("FloatingAssistantLauncher.setVoiceReplyListener"))
     }
 
 }

@@ -25,8 +25,13 @@ import com.catclaw.music.kt.R
 import com.catclaw.music.kt.core.playback.PlayerController
 import com.catclaw.music.kt.data.repository.library.LibraryRepository
 import com.catclaw.music.kt.data.lyrics.OverlayPermission
+import com.catclaw.music.kt.ui.chat.voice.EdgeTtsEngine
+import com.catclaw.music.kt.ui.chat.voice.SystemTtsEngine
+import com.catclaw.music.kt.ui.chat.voice.TtsEngineKind
+import com.catclaw.music.kt.ui.chat.voice.TtsSettingsStore
 import com.catclaw.music.kt.ui.chat.voice.VoiceInputController
 import com.catclaw.music.kt.ui.chat.voice.VoiceModelManager
+import com.catclaw.music.kt.ui.chat.voice.VoiceTts
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -50,6 +55,7 @@ internal interface FloatingBallDeps {
     fun playerController(): PlayerController
     fun voiceModelManager(): VoiceModelManager
     fun libraryRepository(): LibraryRepository
+    fun ttsSettingsStore(): TtsSettingsStore
 }
 
 /**
@@ -81,6 +87,7 @@ internal object FloatingBallOverlay {
     private var editing = false
     private var latestVoiceText = ""
     private var pendingSend = false
+    private var replyTts: VoiceTts? = null
 
     fun attach(context: Context) {
         appContext = context.applicationContext
@@ -127,6 +134,9 @@ internal object FloatingBallOverlay {
     }
 
     fun hide() {
+        FloatingReplyBubble.close(immediate = true)
+        replyTts = null
+        FloatingAssistantLauncher.setVoiceReplyListener(null)
         if (menuOpen) {
             menuOpen = false
             pendingSend = false
@@ -346,6 +356,8 @@ internal object FloatingBallOverlay {
         menuOpen = true
         latestVoiceText = ""
         pendingSend = false
+        FloatingReplyBubble.close(immediate = true)
+        FloatingAssistantLauncher.setVoiceReplyListener(null)
         view?.alpha = 0f
         FloatingBallFace.listen()
         FloatingVoiceRadialMenu.show(context, anchorX, anchorY, onLeft)
@@ -467,9 +479,50 @@ internal object FloatingBallOverlay {
 
     private fun sendVoiceText(text: String) {
         val context = appContext ?: return
-        // 只把话送进当前聊天，不切页面；用户要求发完语音留在原页面。
+        // 球保持显示；先在球旁边挂一个等待气泡，再把话送进聊天。
+        showReplyBubble(context, text)
+        FloatingAssistantLauncher.setVoiceReplyListener { reply ->
+            handler.post {
+                if (reply.isBlank()) {
+                    FloatingReplyBubble.showReply("我在，刚才没生成回复。")
+                } else {
+                    FloatingReplyBubble.showReply(reply)
+                }
+            }
+        }
         FloatingAssistantLauncher.sendVoiceText(text)
         FloatingBallOverlayService.sync(context)
+    }
+
+    private fun showReplyBubble(context: Context, userText: String) {
+        val lp = params ?: return
+        val size = view?.width ?: (46 * context.resources.displayMetrics.density).roundToInt()
+        val onLeft = ballOnLeft(lp, context.resources.displayMetrics.widthPixels)
+        val tts = runCatching {
+            val deps = EntryPointAccessors.fromApplication(context.applicationContext, FloatingBallDeps::class.java)
+            val store = deps.ttsSettingsStore()
+            if (store.engine.value == TtsEngineKind.SYSTEM) SystemTtsEngine(context.applicationContext)
+            else EdgeTtsEngine(context.applicationContext)
+        }.getOrNull()
+        if (tts == null) {
+            FloatingBallFace.happy()
+            return
+        }
+        replyTts = tts
+        FloatingBallFace.happy()
+        FloatingReplyBubble.show(
+            context = context,
+            anchorX = lp.x + size / 2,
+            anchorY = lp.y + size / 2,
+            ballOnLeft = onLeft,
+            userText = userText,
+            ttsEngine = tts,
+            onClosed = {
+                replyTts = null
+                FloatingAssistantLauncher.setVoiceReplyListener(null)
+                FloatingBallFace.randomEmotion()
+            },
+        )
     }
 
     /** 「编辑」直接在当前悬浮层弹输入框，不打开聊天页。 */
