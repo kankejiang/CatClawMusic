@@ -242,6 +242,7 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Button Grid.Column="0" CornerRadius="18" BorderThickness="1"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                             BorderBrush="#2AFFFFFF" Padding="10,7" Click="OnOpenAssistant">
                         <Button.Background>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -250,16 +251,21 @@
                             </LinearGradientBrush>
                         </Button.Background>
                         <Grid>
-                            <Border Width="24" Height="24" CornerRadius="8" Background="#28FFFFFF"
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" Width="24" Height="24" CornerRadius="8" Background="#28FFFFFF"
                                     HorizontalAlignment="Left" VerticalAlignment="Top">
                                 <FontIcon Glyph="&#xE8D6;" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
                             </Border>
-                            <TextBlock Text="问问 Yuki" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextPrimaryBrush}"
-                                       VerticalAlignment="Bottom" HorizontalAlignment="Left" />
+                            <TextBlock Grid.Row="1" Text="问问 Yuki" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" Margin="0,2,0,0"
+                                       HorizontalAlignment="Left" />
                         </Grid>
                     </Button>
                     <Button Grid.Column="1" CornerRadius="18" BorderThickness="1"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                             BorderBrush="#2AFFFFFF" Padding="10,7" Command="{x:Bind ViewModel.ShuffleCommand}">
                         <Button.Background>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -268,16 +274,21 @@
                             </LinearGradientBrush>
                         </Button.Background>
                         <Grid>
-                            <Border Width="24" Height="24" CornerRadius="8" Background="#28FFFFFF"
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" Width="24" Height="24" CornerRadius="8" Background="#28FFFFFF"
                                     HorizontalAlignment="Left" VerticalAlignment="Top">
                                 <FontIcon Glyph="&#xE8FD;" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
                             </Border>
-                            <TextBlock Text="随便听听" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextPrimaryBrush}"
-                                       VerticalAlignment="Bottom" HorizontalAlignment="Left" />
+                            <TextBlock Grid.Row="1" Text="随便听听" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" Margin="0,2,0,0"
+                                       HorizontalAlignment="Left" />
                         </Grid>
                     </Button>
                     <Button Grid.Column="2" CornerRadius="18" BorderThickness="1"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                             BorderBrush="#2AFFFFFF" Padding="10,7" Command="{x:Bind ViewModel.OpenStatsCommand}">
                         <Button.Background>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -286,16 +297,21 @@
                             </LinearGradientBrush>
                         </Button.Background>
                         <Grid>
-                            <Border Width="24" Height="24" CornerRadius="8" Background="#28FFFFFF"
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" Width="24" Height="24" CornerRadius="8" Background="#28FFFFFF"
                                     HorizontalAlignment="Left" VerticalAlignment="Top">
                                 <FontIcon Glyph="&#xE9D2;" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
                             </Border>
-                            <TextBlock Text="最多播放" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextPrimaryBrush}"
-                                       VerticalAlignment="Bottom" HorizontalAlignment="Left" />
+                            <TextBlock Grid.Row="1" Text="最多播放" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" Margin="0,2,0,0"
+                                       HorizontalAlignment="Left" />
                         </Grid>
                     </Button>
                     <Button Grid.Column="3" CornerRadius="18" BorderThickness="1"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                             BorderBrush="#2AFFFFFF" Padding="10,7" Command="{x:Bind ViewModel.OpenFavoritesCommand}">
                         <Button.Background>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -304,13 +320,17 @@
                             </LinearGradientBrush>
                         </Button.Background>
                         <Grid>
-                            <Border Width="24" Height="24" CornerRadius="8" Background="#28FFFFFF"
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" Width="24" Height="24" CornerRadius="8" Background="#28FFFFFF"
                                     HorizontalAlignment="Left" VerticalAlignment="Top">
                                 <FontIcon Glyph="&#xE734;" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
                             </Border>
-                            <TextBlock Text="我的收藏" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextPrimaryBrush}"
-                                       VerticalAlignment="Bottom" HorizontalAlignment="Left" />
+                            <TextBlock Grid.Row="1" Text="我的收藏" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" Margin="0,2,0,0"
+                                       HorizontalAlignment="Left" />
                         </Grid>
                     </Button>
                 </Grid>
