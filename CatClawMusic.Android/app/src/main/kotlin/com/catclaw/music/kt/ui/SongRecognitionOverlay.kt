@@ -27,10 +27,14 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.ContextCompat
+import dagger.hilt.android.EntryPointAccessors
 import com.catclaw.music.kt.data.media.RemoteImages
+import com.catclaw.music.kt.data.netease.OnlineSong
 import com.catclaw.music.kt.ui.songid.AfpEncoder
 import com.catclaw.music.kt.ui.songid.InternalAudioCapture
+import com.catclaw.music.kt.service.RecognitionPlayback
 import com.catclaw.music.kt.ui.songid.NeteaseAudioMatcher
 import com.catclaw.music.kt.ui.songid.RecognizedSong
 import com.catclaw.music.kt.ui.songid.isMediaProjectionSupported
@@ -70,6 +74,12 @@ internal object SongRecognitionOverlay {
     private var coverView: ImageView? = null
     private var coverUrl: String? = null
     private var coverJob: Job? = null
+    private var playback: RecognitionPlayback? = null
+    private var currentSong: RecognizedSong? = null
+    private var playButton: TextView? = null
+    private var searchButton: TextView? = null
+    private var searchView: LinearLayout? = null
+    private var searchRows: LinearLayout? = null
     private var windowManager: WindowManager? = null
     private var encoder: AfpEncoder? = null
     private var audioRecord: AudioRecord? = null
@@ -89,6 +99,12 @@ internal object SongRecognitionOverlay {
         density = metrics.density
         this.windowManager = wm
         this.onClosed = onClosed
+        playback = runCatching {
+            EntryPointAccessors.fromApplication(
+                app,
+                FloatingBallDeps::class.java,
+            ).recognitionPlayback()
+        }.getOrNull()
         active = true
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -323,6 +339,44 @@ internal object SongRecognitionOverlay {
                 topMargin = dp(10)
             },
         )
+        val primary = LinearLayout(app).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val play = TextView(app).apply {
+            text = "播放"
+            setTextColor(Color.rgb(6, 28, 20))
+            textSize = 10.5f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                cornerRadius = dp(9).toFloat()
+                setColor(Color.rgb(132, 255, 208))
+            }
+            setOnClickListener { playCurrent() }
+        }
+        val searchButtonView = TextView(app).apply {
+            text = "搜版本"
+            setTextColor(Color.argb(190, 207, 227, 246))
+            textSize = 10f
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                cornerRadius = dp(9).toFloat()
+                setColor(Color.argb(16, 255, 255, 255))
+                setStroke(dp(1), Color.argb(24, 184, 218, 246))
+            }
+            setOnClickListener { currentSong?.let(::searchVersions) }
+        }
+        primary.addView(play, LinearLayout.LayoutParams(0, dp(36), 1f))
+        primary.addView(
+            searchButtonView,
+            LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginStart = dp(8) },
+        )
+        result.addView(
+            primary,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(11)
+            },
+        )
         val actions = LinearLayout(app).apply {
             orientation = LinearLayout.HORIZONTAL
         }
@@ -362,6 +416,30 @@ internal object SongRecognitionOverlay {
         )
         card.addView(result)
 
+        val searchPanel = LinearLayout(app).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        searchPanel.addView(TextView(app).apply {
+            text = "选择要播放的版本"
+            setTextColor(Color.argb(170, 196, 218, 240))
+            textSize = 9.5f
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
+        val searchRows = LinearLayout(app).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        searchPanel.addView(searchRows, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        val searchBack = TextView(app).apply {
+            text = "返回识别结果"
+            setTextColor(Color.argb(160, 207, 227, 246))
+            textSize = 9.5f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(7), 0, dp(7))
+            setOnClickListener { currentSong?.let(::showResult) }
+        }
+        searchPanel.addView(searchBack)
+        card.addView(searchPanel)
+
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -391,6 +469,10 @@ internal object SongRecognitionOverlay {
         resultArtist = artist
         resultAlbum = album
         coverView = cover
+        playButton = play
+        searchButton = searchButtonView
+        this.searchView = searchPanel
+        this.searchRows = searchRows
         card.animate()
             .alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
             .setDuration(280L)
@@ -410,6 +492,8 @@ internal object SongRecognitionOverlay {
             return
         }
         resultView?.visibility = View.GONE
+        searchView?.visibility = View.GONE
+        currentSong = null
         listeningView?.visibility = View.VISIBLE
         retryButton?.visibility = View.GONE
         subtitleView?.text = "正在听附近的声音"
@@ -588,8 +672,102 @@ internal object SongRecognitionOverlay {
         return if (https.contains('?')) "$https&param=200y200" else "$https?param=200y200"
     }
 
-    private fun showResult(song: RecognizedSong) {
+    private fun playCurrent() {
+        val song = currentSong ?: return
+        val bridge = playback
+        if (bridge == null) {
+            toast("播放服务未就绪")
+            return
+        }
+        playButton?.isEnabled = false
+        searchButton?.isEnabled = false
+        scope?.launch {
+            val outcome = bridge.play(song)
+            playButton?.isEnabled = true
+            searchButton?.isEnabled = true
+            if (outcome.started) {
+                toast(if (outcome.trial) "正在播放试听片段：${outcome.title}" else "正在播放：${outcome.title}")
+                close()
+            } else {
+                toast(outcome.message ?: "没有可播放版本，帮你搜索")
+                searchVersions(song)
+            }
+        }
+    }
+
+    private fun playOnline(online: OnlineSong) {
+        val bridge = playback ?: return
+        scope?.launch {
+            val outcome = bridge.playOnline(online)
+            if (outcome.started) {
+                toast(if (outcome.trial) "正在播放试听片段：${outcome.title}" else "正在播放：${outcome.title}")
+                close()
+            } else {
+                toast(outcome.message ?: "播放失败")
+            }
+        }
+    }
+
+    private fun searchVersions(song: RecognizedSong) {
+        val bridge = playback
+        if (bridge == null) {
+            toast("搜索服务未就绪")
+            return
+        }
+        currentSong = song
+        resultView?.visibility = View.GONE
         listeningView?.visibility = View.GONE
+        searchView?.visibility = View.VISIBLE
+        searchRows?.removeAllViews()
+        subtitleView?.text = "正在搜索可播放版本"
+        searchRows?.addView(TextView(root?.context).apply {
+            text = "正在搜索…"
+            setTextColor(Color.argb(120, 196, 218, 240))
+            textSize = 9.5f
+            setPadding(0, dp(12), 0, dp(12))
+            gravity = Gravity.CENTER
+        })
+        scope?.launch {
+            val songs = bridge.search(song)
+            if (!active) return@launch
+            searchRows?.removeAllViews()
+            if (songs.isEmpty()) {
+                searchRows?.addView(TextView(root?.context).apply {
+                    text = "没搜到可播放版本"
+                    setTextColor(Color.argb(150, 196, 218, 240))
+                    textSize = 10f
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(14), 0, dp(14))
+                })
+                return@launch
+            }
+            songs.forEach { online ->
+                searchRows?.addView(TextView(root?.context).apply {
+                    text = online.title + "\n" + listOf(online.artist, online.album).filter { it.isNotBlank() }.joinToString(" · ")
+                    setTextColor(Color.argb(225, 234, 247, 255))
+                    textSize = 10.5f
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(9).toFloat()
+                        setColor(Color.argb(16, 255, 255, 255))
+                    }
+                    setOnClickListener { playOnline(online) }
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(6)
+                })
+            }
+        }
+    }
+
+    private fun toast(message: String) {
+        val context = root?.context ?: return
+        runCatching { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun showResult(song: RecognizedSong) {
+        currentSong = song
+        listeningView?.visibility = View.GONE
+        searchView?.visibility = View.GONE
         resultView?.visibility = View.VISIBLE
         subtitleView?.text = "已找到这首歌"
         resultTitle?.text = song.title
@@ -605,6 +783,7 @@ internal object SongRecognitionOverlay {
     private fun showError(message: String) {
         listeningView?.visibility = View.VISIBLE
         resultView?.visibility = View.GONE
+        searchView?.visibility = View.GONE
         subtitleView?.text = "识别未完成"
         wave?.setRunning(false)
         statusView?.text = message
@@ -647,6 +826,12 @@ internal object SongRecognitionOverlay {
         coverUrl = null
         coverJob?.cancel()
         coverJob = null
+        playButton = null
+        searchButton = null
+        searchView = null
+        searchRows = null
+        currentSong = null
+        playback = null
         windowManager = null
         if (frame == null) return
         if (immediate) {

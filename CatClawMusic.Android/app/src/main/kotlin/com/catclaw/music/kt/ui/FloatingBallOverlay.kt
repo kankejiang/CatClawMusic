@@ -32,6 +32,7 @@ import com.catclaw.music.kt.ui.chat.voice.TtsSettingsStore
 import com.catclaw.music.kt.ui.chat.voice.VoiceInputController
 import com.catclaw.music.kt.ui.chat.voice.VoiceModelManager
 import com.catclaw.music.kt.ui.chat.voice.VoiceTts
+import com.catclaw.music.kt.service.RecognitionPlayback
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -56,6 +57,7 @@ internal interface FloatingBallDeps {
     fun voiceModelManager(): VoiceModelManager
     fun libraryRepository(): LibraryRepository
     fun ttsSettingsStore(): TtsSettingsStore
+    fun recognitionPlayback(): RecognitionPlayback
 }
 
 /**

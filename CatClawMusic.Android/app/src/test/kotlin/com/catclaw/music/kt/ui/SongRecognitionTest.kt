@@ -57,4 +57,17 @@ class SongRecognitionTest {
         assertTrue(manifest.contains("FOREGROUND_SERVICE_MEDIA_PROJECTION"))
     }
 
+    @Test
+    fun `识曲结果可以播放和搜索兜底`() {
+        val bridge = source("app/src/main/kotlin/com/catclaw/music/kt/service/RecognitionPlayback.kt")
+        val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/SongRecognitionOverlay.kt")
+        assertTrue(bridge.contains("NeteasePlayUrlResolver"))
+        assertTrue(bridge.contains("playbackSession.ensure()"))
+        assertTrue(bridge.contains("controller.playSongs"))
+        assertTrue(bridge.contains("api.searchSongs"))
+        assertTrue(overlay.contains("playCurrent()"))
+        assertTrue(overlay.contains("searchVersions("))
+        assertTrue(overlay.contains("playOnline("))
+    }
+
 }

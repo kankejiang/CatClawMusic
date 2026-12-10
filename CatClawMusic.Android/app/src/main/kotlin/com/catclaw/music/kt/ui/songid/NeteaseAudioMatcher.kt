@@ -11,7 +11,7 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class RecognizedSong(
+data class RecognizedSong(
     val id: Long,
     val title: String,
     val artists: String,
