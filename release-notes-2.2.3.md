@@ -43,8 +43,8 @@ CatClawMusic 2.2.3 新增听歌识曲，并把悬浮球语音回复收成简单�
 
 - 文件：`catclaw.music-2.2.3-arm64.apk`
 - 版本：`2.2.3` / `versionCode 223`
-- 大小：构建后填写
-- SHA-256：构建后填写
+- 大小：`35,342,909` bytes
+- SHA-256：`EB1B49B1C54D53FBD6DAA1E2F1DC2F2641B9205505C4E8261DBB0AAC2E329FAE`
 - 测试：全量 JVM 测试通过
 
 感谢使用猫爪音乐。
