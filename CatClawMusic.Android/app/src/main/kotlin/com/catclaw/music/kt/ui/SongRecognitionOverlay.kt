@@ -4,13 +4,16 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Handler
@@ -21,12 +24,16 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import com.catclaw.music.kt.data.media.RemoteImages
 import com.catclaw.music.kt.ui.songid.AfpEncoder
+import com.catclaw.music.kt.ui.songid.InternalAudioCapture
 import com.catclaw.music.kt.ui.songid.NeteaseAudioMatcher
 import com.catclaw.music.kt.ui.songid.RecognizedSong
+import com.catclaw.music.kt.ui.songid.isMediaProjectionSupported
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -60,9 +67,13 @@ internal object SongRecognitionOverlay {
     private var resultTitle: TextView? = null
     private var resultArtist: TextView? = null
     private var resultAlbum: TextView? = null
+    private var coverView: ImageView? = null
+    private var coverUrl: String? = null
+    private var coverJob: Job? = null
     private var windowManager: WindowManager? = null
     private var encoder: AfpEncoder? = null
     private var audioRecord: AudioRecord? = null
+    private var timerJob: Job? = null
     private var scope: CoroutineScope? = null
     private var active = false
     private var onClosed: (() -> Unit)? = null
@@ -273,7 +284,9 @@ internal object SongRecognitionOverlay {
                 setStroke(dp(1), Color.argb(18, 184, 218, 246))
             }
         }
-        val cover = View(app).apply {
+        val cover = ImageView(app).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(
                 Color.rgb(227, 236, 247),
                 Color.rgb(154, 171, 194),
@@ -377,6 +390,7 @@ internal object SongRecognitionOverlay {
         resultTitle = title
         resultArtist = artist
         resultAlbum = album
+        coverView = cover
         card.animate()
             .alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
             .setDuration(280L)
@@ -405,7 +419,58 @@ internal object SongRecognitionOverlay {
         resetEncoder()
         wave?.setRunning(true)
         active = true
+        if (isMediaProjectionSupported && shouldUseInternalAudio(context)) {
+            startInternalAudio(context)
+        } else {
+            startMicrophone()
+        }
+    }
+
+    private fun startMicrophone() {
+        subtitleView?.text = "正在用麦克风听"
+        statusView?.text = "正在听…"
+        hintView?.text = "让音乐外放，或靠近音源"
+        startTimer()
         scope?.launch {
+            val pcm = withContext(Dispatchers.IO) { recordPcm() }
+            if (!active) return@launch
+            if (pcm == null || pcm.isEmpty()) {
+                showError("录音失败，请检查麦克风权限")
+                return@launch
+            }
+            processPcm(pcm)
+        }
+    }
+
+    private fun startInternalAudio(context: Context) {
+        subtitleView?.text = "正在申请内录权限"
+        statusView?.text = "等待授权…"
+        hintView?.text = "允许屏幕录制后，会直接采集其他 App 的声音"
+        startTimer()
+        InternalAudioCapture.capture(context, scope ?: return) { pcm ->
+            if (!active) return@capture
+            if (pcm == null || pcm.isEmpty()) {
+                subtitleView?.text = "内录不可用，已改用麦克风"
+                hintView?.text = "如果戴着耳机，麦克风可能听不到声音"
+                startMicrophone()
+            } else {
+                processPcm(pcm)
+            }
+        }
+    }
+
+    private fun processPcm(pcm: FloatArray) {
+        if (!active) return
+        timerView?.text = "0:00"
+        statusView?.text = "正在识别…"
+        hintView?.text = "已录到声音，正在比对指纹"
+        wave?.setRunning(false)
+        encoder?.encode(pcm, MATCH_SECONDS)
+    }
+
+    private fun startTimer() {
+        timerJob?.cancel()
+        timerJob = scope?.launch {
             var seconds = 0
             while (active && seconds < MATCH_SECONDS) {
                 delay(1_000L)
@@ -414,19 +479,21 @@ internal object SongRecognitionOverlay {
                 timerView?.text = "0:" + seconds.toString().padStart(2, '0')
             }
         }
-        scope?.launch {
-            val pcm = withContext(Dispatchers.IO) { recordPcm() }
-            if (!active) return@launch
-            if (pcm == null || pcm.isEmpty()) {
-                showError("录音失败，请检查麦克风权限")
-                return@launch
-            }
-            timerView?.text = "0:00"
-            statusView?.text = "正在识别…"
-            hintView?.text = "已录到声音，正在比对指纹"
-            wave?.setRunning(false)
-            encoder?.encode(pcm, MATCH_SECONDS)
-        }
+    }
+
+    private fun shouldUseInternalAudio(context: Context): Boolean {
+        val manager = context.getSystemService(AudioManager::class.java) ?: return false
+        val headsetTypes = setOf(
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_USB_DEVICE,
+            AudioDeviceInfo.TYPE_HEARING_AID,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+        )
+        return manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in headsetTypes }
     }
 
     private fun resetEncoder() {
@@ -496,13 +563,42 @@ internal object SongRecognitionOverlay {
         }.onFailure { showError(it.message ?: "指纹生成失败") }
     }
 
+    private fun loadCover(url: String?) {
+        coverJob?.cancel()
+        coverUrl = url
+        coverView?.setImageDrawable(null)
+        coverView?.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(
+            Color.rgb(227, 236, 247),
+            Color.rgb(154, 171, 194),
+            Color.rgb(23, 32, 43),
+        )).apply { cornerRadius = dp(11).toFloat() }
+        if (url.isNullOrBlank()) return
+        val normalized = normalizeCoverUrl(url)
+        coverJob = scope?.launch {
+            val bytes = withContext(Dispatchers.IO) { RemoteImages.fetchBytes(normalized) }
+            val bitmap = bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+            if (bitmap != null && coverUrl == url && active) {
+                coverView?.setImageBitmap(bitmap)
+            }
+        }
+    }
+
+    private fun normalizeCoverUrl(raw: String): String {
+        val https = raw.replaceFirst("http://", "https://")
+        return if (https.contains('?')) "$https&param=200y200" else "$https?param=200y200"
+    }
+
     private fun showResult(song: RecognizedSong) {
         listeningView?.visibility = View.GONE
         resultView?.visibility = View.VISIBLE
         subtitleView?.text = "已找到这首歌"
         resultTitle?.text = song.title
         resultArtist?.text = if (song.artists.isBlank()) "未知歌手" else song.artists
-        resultAlbum?.text = song.album.ifBlank { "网易云音乐" }
+        resultAlbum?.text = buildList {
+            if (song.album.isNotBlank() && song.album != song.title) add(song.album)
+            add("网易云音乐")
+        }.joinToString(" · ")
+        loadCover(song.coverUrl)
         FloatingBallFace.happy()
     }
 
@@ -520,6 +616,9 @@ internal object SongRecognitionOverlay {
     fun close(immediate: Boolean = false) {
         if (!active && root == null) return
         active = false
+        InternalAudioCapture.cancel()
+        timerJob?.cancel()
+        timerJob = null
         runCatching { audioRecord?.stop() }
         audioRecord = null
         scope?.cancel()
@@ -544,6 +643,10 @@ internal object SongRecognitionOverlay {
         resultTitle = null
         resultArtist = null
         resultAlbum = null
+        coverView = null
+        coverUrl = null
+        coverJob?.cancel()
+        coverJob = null
         windowManager = null
         if (frame == null) return
         if (immediate) {

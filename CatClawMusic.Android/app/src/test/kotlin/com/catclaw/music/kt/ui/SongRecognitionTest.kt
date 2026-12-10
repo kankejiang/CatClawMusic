@@ -23,6 +23,9 @@ class SongRecognitionTest {
         assertTrue(matcher.contains("shazam_v2"))
         assertTrue(overlay.contains("AudioRecord("))
         assertTrue(overlay.contains("AfpEncoder(") && overlay.contains("matcher.match("))
+        assertTrue(overlay.contains("RemoteImages.fetchBytes"))
+        assertTrue(overlay.contains("normalizeCoverUrl"))
+        assertTrue(overlay.contains("ImageView"))
     }
 
     @Test
@@ -40,4 +43,18 @@ class SongRecognitionTest {
     }
 
     private fun source(path: String): String = File(root, path).readText()
+    @Test
+    fun `耳机场景自动走内录并保留麦克风回退`() {
+        val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/SongRecognitionOverlay.kt")
+        val service = source("app/src/main/kotlin/com/catclaw/music/kt/ui/songid/InternalAudioCaptureService.kt")
+        val manifest = source("app/src/main/AndroidManifest.xml")
+        assertTrue(overlay.contains("shouldUseInternalAudio"))
+        assertTrue(overlay.contains("InternalAudioCapture.capture"))
+        assertTrue(overlay.contains("startMicrophone()"))
+        assertFalse(overlay.contains("DEBUG_TEST_INTERNAL"))
+        assertTrue(service.contains("AudioPlaybackCaptureConfiguration"))
+        assertTrue(manifest.contains("foregroundServiceType=\"mediaProjection\""))
+        assertTrue(manifest.contains("FOREGROUND_SERVICE_MEDIA_PROJECTION"))
+    }
+
 }

@@ -30,6 +30,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" android:minSdkVersion="34" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" android:minSdkVersion="34" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" android:minSdkVersion="34" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- 通知栏播放控制器（Android 13+） -->
@@ -107,6 +108,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 识曲手机内录：MediaProjection 授权 Activity（透明，无界面） -->
+        <activity
+            android:name=".ui.songid.AudioCapturePermissionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- 识曲手机内录前台服务 -->
+        <service
+            android:name=".ui.songid.InternalAudioCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection"
+            android:stopWithTask="false" />
 
         <!-- 应用外悬浮球麦克风保活：没有这个前台服务，退到后台后 Recording 会被系统拒绝 -->
         <service
