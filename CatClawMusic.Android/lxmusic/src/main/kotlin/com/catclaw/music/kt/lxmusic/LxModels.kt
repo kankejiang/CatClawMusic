@@ -11,4 +11,3 @@ data class LxSourceInfo(
     val lyric: Boolean = true,
     val pic: Boolean = true,
 )
-
