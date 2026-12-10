@@ -5,6 +5,8 @@ import com.catclaw.music.kt.data.netease.NeteaseApiClient
 import com.catclaw.music.kt.data.netease.NeteasePlayUrlResolver
 import com.catclaw.music.kt.data.netease.NeteaseSongMapper
 import com.catclaw.music.kt.data.netease.OnlineSong
+import com.catclaw.music.kt.data.repository.netease.NeteaseLikeRepository
+import com.catclaw.music.kt.data.repository.netease.NeteaseAccountRepository
 import com.catclaw.music.kt.data.service.PlaybackSessionStarter
 import com.catclaw.music.kt.ui.songid.RecognizedSong
 import javax.inject.Inject
@@ -22,6 +24,8 @@ class RecognitionPlayback @Inject constructor(
     private val resolver: NeteasePlayUrlResolver,
     private val controller: PlayerController,
     private val playbackSession: PlaybackSessionStarter,
+    private val likes: NeteaseLikeRepository,
+    private val account: NeteaseAccountRepository,
 ) {
     data class Outcome(
         val started: Boolean,
@@ -62,6 +66,21 @@ class RecognitionPlayback @Inject constructor(
         }.getOrElse {
             Outcome(false, message = it.message ?: "播放失败")
         }
+    }
+
+    fun isLiked(songId: Long): Boolean = likes.likedIds.value.contains(songId.toString())
+
+    suspend fun toggleFavorite(song: RecognizedSong): Result<Boolean> {
+        if (!account.loggedIn.value) {
+            return Result.failure(IllegalStateException("请先登录网易云账号"))
+        }
+        val id = song.id.toString()
+        val current = likes.likedIds.value
+        val target = id !in current
+        val ok = runCatching { api.likeSong(id, target) }.getOrDefault(false)
+        if (!ok) return Result.failure(IllegalStateException("收藏失败，请稍后再试"))
+        likes.adopt(if (target) current + id else current - id)
+        return Result.success(target)
     }
 
     suspend fun search(song: RecognizedSong, limit: Int = 5): List<OnlineSong> {

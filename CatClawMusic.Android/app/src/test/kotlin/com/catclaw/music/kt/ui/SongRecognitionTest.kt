@@ -70,4 +70,17 @@ class SongRecognitionTest {
         assertTrue(overlay.contains("playOnline("))
     }
 
+    @Test
+    fun `结果卡有历史收藏分享和打开网易云`() {
+        val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/SongRecognitionOverlay.kt")
+        val history = source("app/src/main/kotlin/com/catclaw/music/kt/service/RecognitionHistory.kt")
+        val bridge = source("app/src/main/kotlin/com/catclaw/music/kt/service/RecognitionPlayback.kt")
+        assertTrue(overlay.contains("showHistory()"))
+        assertTrue(overlay.contains("toggleFavorite()"))
+        assertTrue(overlay.contains("Intent.ACTION_SEND"))
+        assertTrue(overlay.contains("music.163.com/song?id="))
+        assertTrue(history.contains("SharedPreferences") || history.contains("getSharedPreferences"))
+        assertTrue(bridge.contains("toggleFavorite"))
+    }
+
 }

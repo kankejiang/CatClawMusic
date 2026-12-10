@@ -3,6 +3,7 @@ package com.catclaw.music.kt.ui
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -10,6 +11,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.net.Uri
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -34,6 +36,7 @@ import com.catclaw.music.kt.data.media.RemoteImages
 import com.catclaw.music.kt.data.netease.OnlineSong
 import com.catclaw.music.kt.ui.songid.AfpEncoder
 import com.catclaw.music.kt.ui.songid.InternalAudioCapture
+import com.catclaw.music.kt.service.RecognitionHistory
 import com.catclaw.music.kt.service.RecognitionPlayback
 import com.catclaw.music.kt.ui.songid.NeteaseAudioMatcher
 import com.catclaw.music.kt.ui.songid.RecognizedSong
@@ -80,6 +83,9 @@ internal object SongRecognitionOverlay {
     private var searchButton: TextView? = null
     private var searchView: LinearLayout? = null
     private var searchRows: LinearLayout? = null
+    private var favoriteButton: TextView? = null
+    private var historyPanel: LinearLayout? = null
+    private var historyRows: LinearLayout? = null
     private var windowManager: WindowManager? = null
     private var encoder: AfpEncoder? = null
     private var audioRecord: AudioRecord? = null
@@ -184,6 +190,20 @@ internal object SongRecognitionOverlay {
             }
             setOnClickListener { close() }
         }
+        val history = TextView(app).apply {
+            text = "历史"
+            setTextColor(Color.argb(130, 196, 218, 240))
+            textSize = 8.5f
+            gravity = Gravity.CENTER
+            setPadding(dp(5), 0, dp(5), 0)
+            setOnClickListener { showHistory() }
+        }
+        header.addView(
+            history,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(26)).apply {
+                marginEnd = dp(4)
+            },
+        )
         header.addView(close, LinearLayout.LayoutParams(dp(26), dp(26)))
         card.addView(header)
 
@@ -377,6 +397,39 @@ internal object SongRecognitionOverlay {
                 topMargin = dp(11)
             },
         )
+        val tools = LinearLayout(app).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val favorite = TextView(app).apply {
+            text = "收藏"
+            setTextColor(Color.argb(180, 207, 227, 246))
+            textSize = 9.5f
+            gravity = Gravity.CENTER
+            setOnClickListener { toggleFavorite() }
+        }
+        val share = TextView(app).apply {
+            text = "分享"
+            setTextColor(Color.argb(180, 207, 227, 246))
+            textSize = 9.5f
+            gravity = Gravity.CENTER
+            setOnClickListener { currentSong?.let(::shareSong) }
+        }
+        val open = TextView(app).apply {
+            text = "网易云"
+            setTextColor(Color.argb(160, 196, 218, 240))
+            textSize = 9.5f
+            gravity = Gravity.CENTER
+            setOnClickListener { currentSong?.let(::openNetease) }
+        }
+        tools.addView(favorite, LinearLayout.LayoutParams(0, dp(30), 1f))
+        tools.addView(share, LinearLayout.LayoutParams(0, dp(30), 1f))
+        tools.addView(open, LinearLayout.LayoutParams(0, dp(30), 1f))
+        result.addView(
+            tools,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(8)
+            },
+        )
         val actions = LinearLayout(app).apply {
             orientation = LinearLayout.HORIZONTAL
         }
@@ -440,6 +493,43 @@ internal object SongRecognitionOverlay {
         searchPanel.addView(searchBack)
         card.addView(searchPanel)
 
+        val historyPanel = LinearLayout(app).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        val historyHead = LinearLayout(app).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        historyHead.addView(TextView(app).apply {
+            text = "最近识别"
+            setTextColor(Color.argb(180, 196, 218, 240))
+            textSize = 9.5f
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        historyHead.addView(TextView(app).apply {
+            text = "清空"
+            setTextColor(Color.argb(100, 196, 218, 240))
+            textSize = 8.5f
+            setOnClickListener {
+                root?.context?.let(RecognitionHistory::clear)
+                showHistory()
+            }
+        })
+        historyPanel.addView(historyHead, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
+        val historyRows = LinearLayout(app).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        historyPanel.addView(historyRows, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        historyPanel.addView(TextView(app).apply {
+            text = "返回识别结果"
+            setTextColor(Color.argb(150, 207, 227, 246))
+            textSize = 9.5f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(7), 0, dp(7))
+            setOnClickListener { currentSong?.let(::showResult) }
+        })
+        card.addView(historyPanel)
+
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -471,6 +561,9 @@ internal object SongRecognitionOverlay {
         coverView = cover
         playButton = play
         searchButton = searchButtonView
+        favoriteButton = favorite
+        this.historyPanel = historyPanel
+        this.historyRows = historyRows
         this.searchView = searchPanel
         this.searchRows = searchRows
         card.animate()
@@ -493,6 +586,7 @@ internal object SongRecognitionOverlay {
         }
         resultView?.visibility = View.GONE
         searchView?.visibility = View.GONE
+        historyPanel?.visibility = View.GONE
         currentSong = null
         listeningView?.visibility = View.VISIBLE
         retryButton?.visibility = View.GONE
@@ -672,6 +766,86 @@ internal object SongRecognitionOverlay {
         return if (https.contains('?')) "$https&param=200y200" else "$https?param=200y200"
     }
 
+    private fun toggleFavorite() {
+        val song = currentSong ?: return
+        val bridge = playback
+        if (bridge == null) {
+            toast("收藏服务未就绪")
+            return
+        }
+        scope?.launch {
+            bridge.toggleFavorite(song)
+                .onSuccess { liked ->
+                    favoriteButton?.text = if (liked) "已收藏" else "收藏"
+                    favoriteButton?.setTextColor(
+                        if (liked) Color.rgb(132, 255, 208) else Color.argb(180, 207, 227, 246),
+                    )
+                    toast(if (liked) "已收藏到网易云" else "已取消收藏")
+                }
+                .onFailure { toast(it.message ?: "收藏失败") }
+        }
+    }
+
+    private fun shareSong(song: RecognizedSong) {
+        val context = root?.context ?: return
+        val text = "${song.title} - ${song.artists}\nhttps://music.163.com/song?id=${song.id}"
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(intent, "分享歌曲").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    private fun openNetease(song: RecognizedSong) {
+        val context = root?.context ?: return
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://music.163.com/song?id=${song.id}")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    private fun showHistory() {
+        val context = root?.context ?: return
+        if (listeningView?.visibility == View.VISIBLE) {
+            toast("先取消当前识别")
+            return
+        }
+        resultView?.visibility = View.GONE
+        listeningView?.visibility = View.GONE
+        searchView?.visibility = View.GONE
+        historyPanel?.visibility = View.VISIBLE
+        subtitleView?.text = "最近识别"
+        historyRows?.removeAllViews()
+        val entries = RecognitionHistory.list(context).take(6)
+        if (entries.isEmpty()) {
+            historyRows?.addView(TextView(context).apply {
+                text = "还没有识别记录"
+                setTextColor(Color.argb(140, 196, 218, 240))
+                textSize = 10f
+                gravity = Gravity.CENTER
+                setPadding(0, dp(18), 0, dp(18))
+            })
+            return
+        }
+        entries.forEach { entry ->
+            historyRows?.addView(TextView(context).apply {
+                text = entry.title + "\n" + entry.artists
+                setTextColor(Color.argb(220, 234, 247, 255))
+                textSize = 10f
+                setPadding(dp(9), dp(7), dp(9), dp(7))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(8).toFloat()
+                    setColor(Color.argb(14, 255, 255, 255))
+                }
+                setOnClickListener { showResult(entry.toSong()) }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(5)
+            })
+        }
+    }
+
     private fun playCurrent() {
         val song = currentSong ?: return
         val bridge = playback
@@ -768,7 +942,9 @@ internal object SongRecognitionOverlay {
         currentSong = song
         listeningView?.visibility = View.GONE
         searchView?.visibility = View.GONE
+        historyPanel?.visibility = View.GONE
         resultView?.visibility = View.VISIBLE
+        root?.context?.let { RecognitionHistory.record(it, song) }
         subtitleView?.text = "已找到这首歌"
         resultTitle?.text = song.title
         resultArtist?.text = if (song.artists.isBlank()) "未知歌手" else song.artists
@@ -776,6 +952,11 @@ internal object SongRecognitionOverlay {
             if (song.album.isNotBlank() && song.album != song.title) add(song.album)
             add("网易云音乐")
         }.joinToString(" · ")
+        favoriteButton?.text = if (playback?.isLiked(song.id) == true) "已收藏" else "收藏"
+        favoriteButton?.setTextColor(
+            if (playback?.isLiked(song.id) == true) Color.rgb(132, 255, 208)
+            else Color.argb(180, 207, 227, 246),
+        )
         loadCover(song.coverUrl)
         FloatingBallFace.happy()
     }
@@ -830,6 +1011,9 @@ internal object SongRecognitionOverlay {
         searchButton = null
         searchView = null
         searchRows = null
+        favoriteButton = null
+        historyPanel = null
+        historyRows = null
         currentSong = null
         playback = null
         windowManager = null
