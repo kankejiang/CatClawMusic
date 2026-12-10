@@ -134,6 +134,7 @@ internal object FloatingBallOverlay {
     }
 
     fun hide() {
+        SongRecognitionOverlay.close(immediate = true)
         FloatingReplyBubble.close(immediate = true)
         replyTts = null
         FloatingAssistantLauncher.setVoiceReplyListener(null)
@@ -356,6 +357,7 @@ internal object FloatingBallOverlay {
         menuOpen = true
         latestVoiceText = ""
         pendingSend = false
+        SongRecognitionOverlay.close(immediate = true)
         FloatingReplyBubble.close(immediate = true)
         FloatingAssistantLauncher.setVoiceReplyListener(null)
         view?.alpha = 0f
@@ -470,9 +472,9 @@ internal object FloatingBallOverlay {
                 voiceController?.cancel()
                 toggleFavorite()
             }
-            RadialAction.LYRICS -> {
+            RadialAction.RECOGNIZE -> {
                 voiceController?.cancel()
-                openLyrics()
+                openSongRecognition()
             }
         }
     }
@@ -562,13 +564,12 @@ internal object FloatingBallOverlay {
         }
     }
 
-    private fun openLyrics() {
+    private fun openSongRecognition() {
         val context = appContext ?: return
-        val intent = Intent(context, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            putExtra(MainActivity.EXTRA_OPEN_LYRICS, true)
+        FloatingReplyBubble.close(immediate = true)
+        SongRecognitionOverlay.show(context) {
+            handler.post { FloatingBallFace.randomEmotion() }
         }
-        runCatching { context.startActivity(intent) }
     }
 
     private fun toast(text: String) {

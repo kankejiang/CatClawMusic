@@ -37,7 +37,7 @@ internal enum class RadialAction(val label: String, val glyph: String) {
     PLAY_PAUSE("播放/暂停", "▶"),
     NEXT("下一曲", "⏭"),
     FAVORITE("收藏", "♥"),
-    LYRICS("歌词", "词"),
+    RECOGNIZE("识曲", "识"),
 }
 
 /**
@@ -179,7 +179,7 @@ internal object FloatingVoiceRadialMenu {
                 text = action.glyph
                 gravity = Gravity.CENTER
                 setTextColor(Color.WHITE)
-                textSize = if (action == RadialAction.LYRICS) 13f else 18f
+                textSize = if (action == RadialAction.RECOGNIZE) 13f else 18f
                 typeface = Typeface.DEFAULT_BOLD
                 background = discBackground(false)
             }

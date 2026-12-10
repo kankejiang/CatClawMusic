@@ -90,6 +90,7 @@ dependencies {
     implementation("com.bihe0832.android:lib-sherpa-onnx:8.6.10")
     // Edge 在线语音合成（WebSocket）
     implementation(libs.okhttp)
+    implementation("androidx.webkit:webkit:1.12.1")
     // Halcyon 的液态玻璃：miuix-blur + 搬来的 liquid 效果包
     implementation(libs.miuix.blur.android)
     implementation(libs.androidx.compose.ui.tooling.preview)

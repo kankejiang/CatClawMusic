@@ -271,10 +271,10 @@ class ChatPageTest {
     fun `长按语音菜单是七个动作且按半圆对齐`() {
         val menu = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingVoiceRadialMenu.kt")
         val overlay = source("app/src/main/kotlin/com/catclaw/music/kt/ui/FloatingBallOverlay.kt")
-        listOf("CANCEL", "EDIT", "PREVIOUS", "PLAY_PAUSE", "NEXT", "FAVORITE", "LYRICS").forEach {
+        listOf("CANCEL", "EDIT", "PREVIOUS", "PLAY_PAUSE", "NEXT", "FAVORITE", "RECOGNIZE").forEach {
             assertTrue("缺少菜单动作 $it", menu.contains(it))
         }
-        assertTrue("取消/歌词要在 270/90 垂直线上", menu.contains("270f") && menu.contains("90f"))
+        assertTrue("取消/识曲要在 270/90 垂直线上", menu.contains("270f") && menu.contains("90f"))
         assertTrue("播放在 180 水平线上", menu.contains("180f"))
         assertTrue("长按要启动半圆菜单", overlay.contains("FloatingVoiceRadialMenu.show("))
         assertTrue("松手要按选中项执行", overlay.contains("FloatingVoiceRadialMenu.selectedAction()"))
