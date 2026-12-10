@@ -13,6 +13,7 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.net.Uri
 import android.graphics.drawable.GradientDrawable
+import android.util.LruCache
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -96,6 +97,7 @@ internal object SongRecognitionOverlay {
     private var density = 1f
     private val handler = Handler(Looper.getMainLooper())
     private val matcher = NeteaseAudioMatcher()
+    private val coverCache = LruCache<String, android.graphics.Bitmap>(8)
 
     fun show(context: Context, onClosed: () -> Unit) {
         close(immediate = true)
@@ -752,10 +754,15 @@ internal object SongRecognitionOverlay {
         )).apply { cornerRadius = dp(11).toFloat() }
         if (url.isNullOrBlank()) return
         val normalized = normalizeCoverUrl(url)
+        coverCache.get(normalized)?.let {
+            coverView?.setImageBitmap(it)
+            return
+        }
         coverJob = scope?.launch {
             val bytes = withContext(Dispatchers.IO) { RemoteImages.fetchBytes(normalized) }
             val bitmap = bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
             if (bitmap != null && coverUrl == url && active) {
+                coverCache.put(normalized, bitmap)
                 coverView?.setImageBitmap(bitmap)
             }
         }

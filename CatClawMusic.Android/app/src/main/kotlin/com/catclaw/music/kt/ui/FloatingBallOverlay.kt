@@ -29,7 +29,6 @@ import com.catclaw.music.kt.ui.chat.voice.TtsEngineKind
 import com.catclaw.music.kt.ui.chat.voice.TtsSettingsStore
 import com.catclaw.music.kt.ui.chat.voice.VoiceInputController
 import com.catclaw.music.kt.ui.chat.voice.VoiceModelManager
-import com.catclaw.music.kt.ui.chat.voice.VoiceTts
 import com.catclaw.music.kt.service.RecognitionPlayback
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -87,7 +86,6 @@ internal object FloatingBallOverlay {
     private var editing = false
     private var latestVoiceText = ""
     private var pendingSend = false
-    private var replyTts: VoiceTts? = null
 
     fun attach(context: Context) {
         appContext = context.applicationContext
@@ -136,7 +134,6 @@ internal object FloatingBallOverlay {
     fun hide() {
         SongRecognitionOverlay.close(immediate = true)
         FloatingReplyBubble.close(immediate = true)
-        replyTts = null
         FloatingAssistantLauncher.setVoiceReplyListener(null)
         if (menuOpen) {
             menuOpen = false
@@ -510,7 +507,6 @@ internal object FloatingBallOverlay {
             FloatingBallFace.happy()
             return
         }
-        replyTts = tts
         FloatingBallFace.happy()
         FloatingReplyBubble.show(
             context = context,
@@ -520,7 +516,6 @@ internal object FloatingBallOverlay {
             userText = userText,
             ttsEngine = tts,
             onClosed = {
-                replyTts = null
                 FloatingAssistantLauncher.setVoiceReplyListener(null)
                 FloatingBallFace.randomEmotion()
             },

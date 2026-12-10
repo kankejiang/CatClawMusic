@@ -15,7 +15,6 @@ import androidx.webkit.WebViewAssetLoader
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.min
 
 /**
  * 用隐藏 WebView 跑网易云 AFP WASM。
@@ -33,6 +32,7 @@ internal class AfpEncoder(
     private val done = AtomicBoolean(false)
     private var ready = false
     private var pending: Pair<FloatArray, Int>? = null
+    private var timeoutRunnable: Runnable? = null
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -70,11 +70,21 @@ internal class AfpEncoder(
     }
 
     fun encode(pcm: FloatArray, seconds: Int) {
+        armTimeout()
         if (!ready) {
             pending = pcm to seconds
             return
         }
         start(pcm, seconds)
+    }
+
+    private fun armTimeout() {
+        timeoutRunnable?.let(mainHandler::removeCallbacks)
+        val runnable = Runnable {
+            if (!done.get()) deliver(Result.failure(IllegalStateException("指纹生成超时")))
+        }
+        timeoutRunnable = runnable
+        mainHandler.postDelayed(runnable, 20_000L)
     }
 
     private fun start(pcm: FloatArray, seconds: Int) {
@@ -91,6 +101,8 @@ internal class AfpEncoder(
     }
 
     fun release() {
+        timeoutRunnable?.let(mainHandler::removeCallbacks)
+        timeoutRunnable = null
         runCatching { webView.removeJavascriptInterface("AfpBridge") }
         runCatching { webView.loadUrl("about:blank") }
         runCatching { webView.destroy() }
@@ -99,6 +111,8 @@ internal class AfpEncoder(
 
     private fun deliver(result: Result<String>) {
         if (!done.compareAndSet(false, true)) return
+        timeoutRunnable?.let(mainHandler::removeCallbacks)
+        timeoutRunnable = null
         mainHandler.post { onResult(result) }
     }
 
@@ -118,8 +132,4 @@ internal class AfpEncoder(
         }
     }
 
-    private companion object {
-        @Suppress("unused")
-        val MAX_SECONDS = 6
-    }
 }
