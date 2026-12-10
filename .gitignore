@@ -452,3 +452,7 @@ CatClawMusic.Android/lyrico-audiotag/.cxx/
 # ---- 本次新增：本地交付产物与 LX 音源测试脚本（不入库，APK 走 GitHub Release）----
 /deliver/
 /*.js
+
+# 本地发布素材/交互演示，不入库
+/publish-assets/
+/design/floating-ball-radial-menu/
