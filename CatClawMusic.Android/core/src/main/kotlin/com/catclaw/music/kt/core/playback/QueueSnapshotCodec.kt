@@ -9,10 +9,6 @@ interface KeyValueStore {
 
     fun get(key: String): String?
 
-    object Noop : KeyValueStore {
-        override fun put(key: String, value: String) = Unit
-        override fun get(key: String): String? = null
-    }
 }
 
 /**

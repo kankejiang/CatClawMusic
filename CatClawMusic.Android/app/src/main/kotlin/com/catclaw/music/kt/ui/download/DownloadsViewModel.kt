@@ -100,12 +100,6 @@ class DownloadsViewModel @Inject constructor(
     fun pause(songId: Int) = downloads.pause(songId)
     fun resume(songId: Int) = downloads.resume(songId)
 
-    private suspend fun pathOf(songId: Int): String? {
-        val task = downloads.tasks.value.firstOrNull { it.songId == songId } ?: return null
-        val snapshot = downloads.snapshot()
-        return java.io.File(snapshot.directoryPath, task.fileName).absolutePath
-    }
-
     /**
      * 「歌曲信息」入口：先把文件入库拿到曲库 id，再复用曲库/播放页那套 [SongDetailScreen]。
      * 这样标签编辑、歌词匹配、封面匹配都走既有实现，不再重复造页面。

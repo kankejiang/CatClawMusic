@@ -401,9 +401,6 @@ fun formatRdCount(count: Long): String = when {
     else -> count.toString()
 }
 
-/** 供横滑行使用的内边距 */
-val RdRowPadding = PaddingValues(horizontal = 18.dp)
-
 /** 胶囊分段 tab（音乐/歌单、单曲/歌单等）：选中项反白 */
 @Composable
 fun RdSegTabs(
@@ -436,22 +433,6 @@ fun RdSegTabs(
             )
         }
     }
-}
-
-/** 音源角标（LX：酷我 / 酷狗 / QQ / 网易 / 咪咕），用于歌曲行、歌单卡 */
-@Composable
-fun RdSourceTag(source: String, modifier: Modifier = Modifier) {
-    Text(
-        text = source,
-        fontSize = 8.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Color(LocalCatClawPalette.current.textSecondary),
-        maxLines = 1,
-        modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(Color(LocalCatClawPalette.current.textPrimary).copy(alpha = 0.08f))
-            .padding(horizontal = 4.dp, vertical = 1.dp),
-    )
 }
 
 /** 统一顶栏：圆角返回 + 标题/副标题 + 右侧动作区（网易云 Hub / LX 共用） */

@@ -45,13 +45,6 @@ data class OnlinePlaylist(
     val playCount: Long? = null,
 )
 
-/** 排行榜 tab 的一块：榜单本体 + 更新频率 + 前三首预览 */
-data class ToplistBlock(
-    val playlist: OnlinePlaylist,
-    val updateFrequency: String = "",
-    val topSongs: List<OnlineSong> = emptyList(),
-)
-
 /** 歌单广场官方分类分组（语种 / 风格 / 场景 / 情感 / 主题） */
 data class CatalogueGroup(val group: String, val names: List<String>)
 
@@ -72,53 +65,10 @@ data class NeteaseAlbum(
     val publishYear: String? = null,
 )
 
-data class NeteaseMv(
-    val id: String,
-    val name: String,
-    val coverUrl: String? = null,
-    val playCount: Long = 0,
-    val durationMs: Int = 0,
-)
-
-/** 歌手简介：一句话 + 分节长文（演艺经历 / 代表作品 / 重要里程碑…） */
-data class ArtistIntro(
-    val briefDesc: String = "",
-    val sections: List<IntroSection> = emptyList(),
-)
-
 data class IntroSection(val title: String, val text: String)
-
-data class SongComment(
-    val id: Long,
-    val user: String,
-    val content: String,
-    val time: Long,
-    val likedCount: Int,
-    val avatarUrl: String? = null,
-)
 
 /** 搜索联想词：type = song / album / artist */
 data class SearchSuggestion(val word: String, val type: String = "song")
-
-data class SimilarPlaylistInfo(
-    val id: String,
-    val name: String,
-    val coverUrl: String? = null,
-    val songCount: Int = 0,
-    val playCount: Int = 0,
-    val creator: String = "",
-)
-
-/** 歌单动态：详情页头部的创建者、播放量、收藏/评论/分享数 */
-data class PlaylistDynamicInfo(
-    val creatorName: String? = null,
-    val creatorAvatar: String? = null,
-    val playCount: Long = 0,
-    val subscribedCount: Long = 0,
-    val commentCount: Long = 0,
-    val shareCount: Long = 0,
-    val trackCount: Int = 0,
-)
 
 /** 歌词三流：原版 / 翻译 / 罗马音 */
 data class NeteaseLyrics(

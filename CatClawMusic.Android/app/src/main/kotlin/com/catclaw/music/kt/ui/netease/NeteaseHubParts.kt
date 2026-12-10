@@ -295,38 +295,6 @@ private fun HubArtistCard(artist: NeteaseArtist, onClick: () -> Unit) {
 }
 
 
-@Composable
-private fun ProfileStatCell(
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-) {
-    val palette = LocalCatClawPalette.current
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .glassCard(palette = palette, corner = 16)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Text(
-            text = value,
-            fontSize = 21.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(palette.textPrimary),
-        )
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            color = Color(palette.textSecondary),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 3.dp),
-        )
-    }
-}
-
 // ───────────────────────── 搜索 tab 空态 ─────────────────────────
 
 @Composable

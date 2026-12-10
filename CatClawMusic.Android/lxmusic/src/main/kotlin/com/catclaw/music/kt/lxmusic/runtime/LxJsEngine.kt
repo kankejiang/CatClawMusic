@@ -190,7 +190,6 @@ class LxJsEngine private constructor() : AutoCloseable {
     }
 
     companion object {
-        private const val TAG = "LxJsEngine"
         private const val SCRIPT_NAME = "lx.js"
         private const val DEFAULT_TIMEOUT_MS = 20_000L
         private const val JS_THREAD_STACK_BYTES = 8L * 1024 * 1024

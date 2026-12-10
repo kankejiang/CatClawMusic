@@ -12,12 +12,3 @@ data class LxSourceInfo(
     val pic: Boolean = true,
 )
 
-/** 搜索/榜单/歌单的统一分组结果；`listJson` 是 lx 原始歌曲对象数组的 JSON。 */
-data class LxSongGroup(
-    val source: String,
-    val listJson: String,
-    val total: Int = 0,
-    val allPage: Int = 1,
-    val page: Int = 1,
-    val limit: Int = 30,
-)

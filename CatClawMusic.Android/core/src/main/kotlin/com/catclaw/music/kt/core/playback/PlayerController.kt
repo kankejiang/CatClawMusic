@@ -771,8 +771,6 @@ class PlayerController(
     /** 队列耗尽补货进行中：防止连续 ENDED 回调并发起多轮补货 */
     private var emptyEndGuard = false
 
-    private var upgradeJob: kotlinx.coroutines.Job? = null
-    private var upgradedForId = -1
     private var ensureJob: kotlinx.coroutines.Job? = null
     /** 本次切歌内已经为哪一首做过"错误后强制重取"，防止 next() 循环 */
     private var repairedSongId = -1

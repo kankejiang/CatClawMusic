@@ -195,8 +195,6 @@ data class RpcSong(
     }
 }
 
-/** 一条方法调用的失败原因。`retryable` 让宿主能区分"换一首重试"和"这源废了"。 */
-data class RpcFailure(val code: Int, val message: String, val retryable: Boolean)
 private fun JsonPrimitive.booleanOrNullSafe(): Boolean? = if (isString) content.toBooleanStrictOrNull() else booleanOrNull
 
 /**

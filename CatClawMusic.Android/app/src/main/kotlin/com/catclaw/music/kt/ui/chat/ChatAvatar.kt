@@ -173,19 +173,6 @@ private fun DefaultUserAvatar(size: Dp) {
     }
 }
 
-/** 顶部/迷你条用的圆形头像框（带描边） */
-@Composable
-internal fun AvatarRing(size: Dp, content: @Composable () -> Unit) {
-    val palette = LocalCatClawPalette.current
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(Color(palette.textPrimary).copy(alpha = 0.06f))
-            .border(1.dp, Color(palette.textPrimary).copy(alpha = 0.14f), CircleShape),
-    ) { content() }
-}
-
 /** 小圆点：Yuki 在线状态 */
 @Composable
 internal fun OnlineDot(size: Dp = 6.dp) {

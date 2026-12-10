@@ -43,9 +43,6 @@ internal const val CREAM = 0xFFF7E3C8.toInt()
 internal const val CREAM_DIM = 0x8CF7E3C8.toInt()
 /** 米白 34%（视频里非当前行歌词） */
 internal const val CREAM_FAINT = 0x57F7E3C8.toInt()
-/** 米白 22%（虚线分隔） */
-internal const val CREAM_LINE = 0x38F7E3C8.toInt()
-
 /** 暖棕底三段（demo 的 158deg 渐变） */
 internal const val BROWN_TOP = 0xFF9C6A3C.toInt()
 internal const val BROWN_MID = 0xFF81522C.toInt()
@@ -220,61 +217,6 @@ internal fun drawVignette(
         )
     }
     canvas.drawRect(bounds, paint)
-}
-
-/** 与 demo 同一套算法的「像二维码」占位矩阵（21×21 + 三个定位角） */
-internal fun drawQrPlaceholder(canvas: Canvas, bounds: RectF, color: Int) {
-    val n = 21
-    val grid = Array(n) { IntArray(n) }
-    var seed = 20261126
-    fun rnd(): Int {
-        seed = (seed * 1103515245 + 12345) and 0x7fffffff
-        return seed
-    }
-    fun finder(x: Int, y: Int) {
-        for (i in 0 until 7) for (j in 0 until 7) {
-            val ring = i == 0 || i == 6 || j == 0 || j == 6
-            val core = i in 2..4 && j in 2..4
-            grid[y + i][x + j] = if (ring || core) 1 else 0
-        }
-    }
-    finder(0, 0)
-    finder(n - 7, 0)
-    finder(0, n - 7)
-    fun inFinder(x: Int, y: Int): Boolean =
-        (x < 8 && y < 8) || (x >= n - 8 && y < 8) || (x < 8 && y >= n - 8)
-    for (y in 0 until n) for (x in 0 until n) {
-        if (!inFinder(x, y)) grid[y][x] = if (rnd() % 100 > 52) 1 else 0
-    }
-    val cell = bounds.width() / n
-    val paint = Paint().apply { this.color = color }
-    for (y in 0 until n) for (x in 0 until n) {
-        if (grid[y][x] == 1) {
-            canvas.drawRect(
-                bounds.left + x * cell,
-                bounds.top + y * cell,
-                bounds.left + (x + 1) * cell,
-                bounds.top + (y + 1) * cell,
-                paint,
-            )
-        }
-    }
-}
-
-/** 爪印：主掌 + 四趾，与 demo 的图标语言一致 */
-internal fun drawPaw(canvas: Canvas, bounds: RectF, color: Int) {
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-    val w = bounds.width()
-    val h = bounds.height()
-    canvas.drawOval(
-        RectF(bounds.left + w * 0.13f, bounds.top + h * 0.45f, bounds.right - w * 0.13f, bounds.bottom),
-        paint,
-    )
-    val toe = w * 0.115f
-    canvas.drawCircle(bounds.left + w * 0.18f, bounds.top + h * 0.34f, toe, paint)
-    canvas.drawCircle(bounds.left + w * 0.385f, bounds.top + h * 0.19f, toe * 1.05f, paint)
-    canvas.drawCircle(bounds.left + w * 0.615f, bounds.top + h * 0.19f, toe * 1.05f, paint)
-    canvas.drawCircle(bounds.left + w * 0.82f, bounds.top + h * 0.34f, toe, paint)
 }
 
 internal fun layoutOf(

@@ -65,5 +65,4 @@ object HtmlText {
         return if (s.length <= maxChars) s else s.substring(0, maxChars)
     }
 
-    private fun decodeEntitiesLegacyRemoved(input: String): String = input
 }

@@ -13,8 +13,6 @@ package com.catclaw.music.kt.core.lyrics
 object LrcParser {
 
     const val NO_LYRICS_PLACEHOLDER = "还没有歌词"
-    private const val MERGE_TOLERANCE_MS = 300L
-
     private val TIME = Regex("""\[(\d+):(\d+)(?:\.(\d+))?\]""")
     private val WORD_TIME = Regex("""<(\d+):(\d+)(?:\.(\d+))?>""")
     private val TAG = Regex("""\[(ti|ar|al|by|re|ve):(.+)\]""", RegexOption.IGNORE_CASE)

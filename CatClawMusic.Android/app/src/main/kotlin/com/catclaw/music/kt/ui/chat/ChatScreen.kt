@@ -2253,26 +2253,6 @@ private fun VoicePermissionDialog(
     }
 }
 
-/** 听写时的音量条（3 根，随 RMS 抖动，让用户知道麦克风在工作） */
-@Composable
-private fun VoiceLevelBars(level: Float, color: Color) {
-    Canvas(modifier = Modifier.size(width = 18.dp, height = 14.dp)) {
-        val normalized = level.coerceIn(0f, 1f)
-        val gap = size.width * 0.16f
-        val barWidth = (size.width - gap * 2) / 3f
-        repeat(3) { index ->
-            val factor = listOf(0.45f, 1f, 0.7f)[index]
-            val height = size.height * (0.18f + 0.82f * normalized * factor)
-            drawRoundRect(
-                color = color.copy(alpha = 0.75f),
-                topLeft = Offset(index * (barWidth + gap), size.height - height),
-                size = Size(barWidth, height),
-                cornerRadius = CornerRadius(barWidth / 2f),
-            )
-        }
-    }
-}
-
 /** 语音模型下载/管理面板（首次使用时从设置或麦克风入口打开） */
 @Composable
 private fun VoiceModelSheet(

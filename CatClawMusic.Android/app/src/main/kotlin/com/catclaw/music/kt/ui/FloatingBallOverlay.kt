@@ -3,7 +3,6 @@ package com.catclaw.music.kt.ui
 import android.Manifest
 import android.animation.ValueAnimator
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.ImageDecoder
@@ -20,7 +19,6 @@ import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.Toast
-import com.catclaw.music.kt.MainActivity
 import com.catclaw.music.kt.R
 import com.catclaw.music.kt.core.playback.PlayerController
 import com.catclaw.music.kt.data.repository.library.LibraryRepository
@@ -640,12 +638,4 @@ internal object FloatingBallOverlay {
         }
     }
 
-    private fun openChat(context: Context, startVoice: Boolean) {
-        val intent = Intent(context, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            putExtra(MainActivity.EXTRA_OPEN_CHAT, true)
-            if (startVoice) putExtra(MainActivity.EXTRA_START_VOICE, true)
-        }
-        runCatching { context.startActivity(intent) }
-    }
 }

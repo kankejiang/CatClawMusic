@@ -6,8 +6,6 @@ package com.catclaw.music.kt.core.lyrics
  */
 data class WordTimestamp(val word: String, val startMs: Long, val durationMs: Long)
 
-enum class LineAlignment { Left, Center, Right }
-
 data class LyricLine(
     val startMs: Long,
     var text: String = "",

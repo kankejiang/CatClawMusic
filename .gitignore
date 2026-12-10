@@ -262,6 +262,13 @@ Backup*/
 # 而 clone 出去的人只会看到一个引用了不存在包的工程。这里显式放行整个源码路径。
 !CatClawMusic.Android/**/backup/
 !CatClawMusic.Android/**/backup/**
+# 同一类误伤也发生在 Windows 移植工程：`CatClawMusic.Core/Backup/` 与
+# `CatClawMusic.Data/Backup/` 是备份/恢复的源码目录，同样被大小写不敏感地吞掉过，
+# 结果 Windows 解决方案 clone 后缺文件、编译 7 个错误。同样显式放行。
+!CatClawMusic.Core/Backup/
+!CatClawMusic.Core/Backup/**
+!CatClawMusic.Data/Backup/
+!CatClawMusic.Data/Backup/**
 UpgradeLog*.XML
 UpgradeLog*.htm
 ServiceFabricBackup/

@@ -237,11 +237,6 @@ object SmbBrowser {
         return if (cleaned.isEmpty()) "\\" else "\\$cleaned"
     }
 
-    private fun smbConfig(): SmbConfig = SmbConfig.builder()
-        .withTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        .withSoTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        .withMultiProtocolNegotiate(true)
-        .build()
 
     private const val TIMEOUT_SECONDS = 30L
 }
