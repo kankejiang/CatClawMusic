@@ -105,6 +105,8 @@ internal object FloatingVoiceRadialMenu {
             setBackgroundColor(Color.argb(96, 0, 0, 0))
             isClickable = false
             isFocusable = false
+            clipChildren = false
+            clipToPadding = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         // 球本身也画在菜单层，避免菜单窗口盖住原窗口后看不到中心。
@@ -168,6 +170,10 @@ internal object FloatingVoiceRadialMenu {
                 gravity = Gravity.CENTER_HORIZONTAL
                 isClickable = false
                 isFocusable = false
+                // 选中时 disc 会放大到 1.26 倍；父容器必须允许画到边界外，
+                // 否则按钮上半圆会被 LinearLayout 的默认 clipChildren 切平。
+                clipChildren = false
+                clipToPadding = false
             }
             val discView = TextView(app).apply {
                 text = action.glyph
