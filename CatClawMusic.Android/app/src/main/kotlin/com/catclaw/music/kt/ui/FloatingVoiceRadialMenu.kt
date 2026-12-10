@@ -1,5 +1,6 @@
 package com.catclaw.music.kt.ui
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Color
 import android.graphics.ImageDecoder
@@ -14,6 +15,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -61,6 +64,10 @@ internal object FloatingVoiceRadialMenu {
     private val itemViews = linkedMapOf<RadialAction, ItemView>()
     private var transcript: TextView? = null
     private var playIcon: TextView? = null
+    private var coreView: ImageView? = null
+    private var coreAura: View? = null
+    private var currentAngles: FloatArray = floatArrayOf(270f, 240f, 210f, 180f, 150f, 120f, 90f)
+    private val breathAnimators = mutableListOf<ValueAnimator>()
     private var editorRoot: FrameLayout? = null
     private var editorWm: WindowManager? = null
     private var editorParams: WindowManager.LayoutParams? = null
@@ -73,6 +80,8 @@ internal object FloatingVoiceRadialMenu {
         val cy: Float,
         val container: LinearLayout,
         val disc: TextView,
+        val label: TextView,
+        val index: Int,
     )
 
     /** 右侧停靠时菜单朝左，左侧停靠时菜单朝右；角度按屏幕坐标（0°=右，90°=下）。 */
@@ -80,7 +89,7 @@ internal object FloatingVoiceRadialMenu {
     private val leftAngles = floatArrayOf(270f, 300f, 330f, 0f, 30f, 60f, 90f)
 
     fun show(context: Context, anchorX: Int, anchorY: Int, ballOnLeft: Boolean) {
-        close()
+        close(animate = false)
         val app = context.applicationContext
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
         val metrics = app.resources.displayMetrics
@@ -90,6 +99,7 @@ internal object FloatingVoiceRadialMenu {
         sideLeft = ballOnLeft
         selected = null
         itemViews.clear()
+        currentAngles = if (ballOnLeft) leftAngles else rightAngles
 
         val frame = FrameLayout(app).apply {
             setBackgroundColor(Color.argb(96, 0, 0, 0))
@@ -113,6 +123,27 @@ internal object FloatingVoiceRadialMenu {
                 setImageDrawable(d)
             }
         }
+        val auraSize = (104 * density).roundToInt()
+        val aura = View(app).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(1), Color.argb(95, 132, 255, 208))
+            }
+            alpha = 0f
+        }
+        frame.addView(
+            aura,
+            FrameLayout.LayoutParams(auraSize, auraSize).apply {
+                leftMargin = (centerX - auraSize / 2f).roundToInt()
+                topMargin = (centerY - auraSize / 2f).roundToInt()
+            },
+        )
+        coreView = core
+        coreAura = aura
+        core.scaleX = .5f
+        core.scaleY = .5f
+        core.alpha = 0f
         frame.addView(
             core,
             FrameLayout.LayoutParams(coreSize, coreSize).apply {
@@ -160,6 +191,11 @@ internal object FloatingVoiceRadialMenu {
                     topMargin = labelGap
                 },
             )
+            container.alpha = 0f
+            container.scaleX = .2f
+            container.scaleY = .2f
+            container.translationX = centerX - cx
+            container.translationY = centerY - cy
             frame.addView(
                 container,
                 FrameLayout.LayoutParams(itemW, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -168,7 +204,7 @@ internal object FloatingVoiceRadialMenu {
                 },
             )
             if (action == RadialAction.PLAY_PAUSE) playIcon = discView
-            itemViews[action] = ItemView(action, cx, cy, container, discView)
+            itemViews[action] = ItemView(action, cx, cy, container, discView, label, index)
         }
 
         val text = TextView(app).apply {
@@ -217,6 +253,60 @@ internal object FloatingVoiceRadialMenu {
         windowManager = wm
         params = lp
         root = frame
+        frame.alpha = 0f
+        frame.animate().alpha(1f).setDuration(180L).start()
+        core.animate()
+            .alpha(1f).scaleX(1f).scaleY(1f)
+            .setDuration(420L)
+            .setInterpolator(OvershootInterpolator(.85f))
+            .start()
+        itemViews.values.forEach { item ->
+            item.container.animate()
+                .alpha(1f).scaleX(1f).scaleY(1f)
+                .translationX(0f).translationY(0f)
+                .setStartDelay(60L + item.index * 38L)
+                .setDuration(520L)
+                .setInterpolator(OvershootInterpolator(.9f))
+                .start()
+        }
+        startBreathing()
+    }
+
+    private fun startBreathing() {
+        stopBreathing()
+        val core = coreView ?: return
+        val breath = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1_700L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { anim ->
+                val t = anim.animatedValue as Float
+                val scale = 1f + t * .045f
+                core.scaleX = scale
+                core.scaleY = scale
+            }
+            start()
+        }
+        val aura = coreAura ?: return
+        val auraAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 2_300L
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { anim ->
+                val t = anim.animatedValue as Float
+                aura.scaleX = .82f + t * .75f
+                aura.scaleY = .82f + t * .75f
+                aura.alpha = .55f * (1f - t)
+            }
+            start()
+        }
+        breathAnimators += breath
+        breathAnimators += auraAnim
+    }
+
+    private fun stopBreathing() {
+        breathAnimators.forEach { runCatching { it.cancel() } }
+        breathAnimators.clear()
     }
 
     fun setTranscript(value: String) {
@@ -225,9 +315,57 @@ internal object FloatingVoiceRadialMenu {
 
     fun highlight(action: RadialAction?) {
         if (selected == action) return
-        selected?.let { itemViews[it]?.disc?.background = discBackground(false) }
         selected = action
-        selected?.let { itemViews[it]?.disc?.background = discBackground(true) }
+        val angles = currentAngles
+        val selectedIndex = action?.let { itemViews[it]?.index } ?: -1
+        val baseRadius = RADIUS_DP * density
+        itemViews.values.forEach { item ->
+            val isSelected = item.index == selectedIndex
+            item.disc.background = discBackground(isSelected)
+            item.disc.animate()
+                .scaleX(if (isSelected) 1.26f else if (selectedIndex >= 0) .84f else 1f)
+                .scaleY(if (isSelected) 1.26f else if (selectedIndex >= 0) .84f else 1f)
+                .alpha(if (selectedIndex >= 0 && !isSelected) .62f else 1f)
+                .setDuration(240L)
+                .start()
+            item.label.animate()
+                .alpha(if (selectedIndex >= 0 && !isSelected) .38f else 1f)
+                .setDuration(180L)
+                .start()
+            item.label.setTextColor(
+                if (isSelected) Color.rgb(132, 255, 208)
+                else Color.argb(210, 220, 234, 251),
+            )
+            if (selectedIndex < 0) {
+                item.container.animate().translationX(0f).translationY(0f).setDuration(240L).start()
+                return@forEach
+            }
+            if (isSelected) {
+                item.container.animate().translationX(0f).translationY(0f).setDuration(240L).start()
+                return@forEach
+            }
+            var delta = angles[item.index] - angles[selectedIndex]
+            while (delta > 180f) delta -= 360f
+            while (delta < -180f) delta += 360f
+            val dir = if (delta >= 0f) 1f else -1f
+            val distance = kotlin.math.abs(delta)
+            val push = when {
+                distance <= 31f -> 8.5f
+                distance <= 61f -> 4.5f
+                else -> 1.5f
+            }
+            val newAngle = angles[item.index] + dir * push
+            val newRadius = baseRadius + if (distance <= 31f) 12f else 6f
+            val ox = Math.cos(Math.toRadians(newAngle.toDouble())).toFloat() * newRadius -
+                Math.cos(Math.toRadians(angles[item.index].toDouble())).toFloat() * baseRadius
+            val oy = Math.sin(Math.toRadians(newAngle.toDouble())).toFloat() * newRadius -
+                Math.sin(Math.toRadians(angles[item.index].toDouble())).toFloat() * baseRadius
+            item.container.animate()
+                .translationX(ox).translationY(oy)
+                .setDuration(280L)
+                .setInterpolator(OvershootInterpolator(.65f))
+                .start()
+        }
     }
 
     fun updateSelection(rawX: Float, rawY: Float) {
@@ -407,16 +545,40 @@ internal object FloatingVoiceRadialMenu {
         runCatching { wm?.removeView(frame) }
     }
 
-    fun close() {
+    fun close(animate: Boolean = true) {
         val frame = root ?: return
         root = null
+        stopBreathing()
         transcript = null
         playIcon = null
+        coreView = null
+        coreAura = null
         selected = null
+        val items = itemViews.values.toList()
         itemViews.clear()
-        runCatching { windowManager?.removeView(frame) }
-        windowManager = null
-        params = null
+        if (animate) {
+            frame.animate().alpha(0f).setDuration(180L).start()
+            items.forEach { item ->
+                item.container.animate()
+                    .alpha(0f)
+                    .scaleX(.2f).scaleY(.2f)
+                    .translationX(centerX - item.cx)
+                    .translationY(centerY - item.cy)
+                    .setStartDelay((6 - item.index) * 14L)
+                    .setDuration(230L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+            mainHandler.postDelayed({
+                runCatching { windowManager?.removeView(frame) }
+                windowManager = null
+                params = null
+            }, 300L)
+        } else {
+            runCatching { windowManager?.removeView(frame) }
+            windowManager = null
+            params = null
+        }
     }
 
     private fun discBackground(active: Boolean): GradientDrawable = GradientDrawable().apply {
