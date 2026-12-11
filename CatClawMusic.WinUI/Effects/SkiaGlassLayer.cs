@@ -35,6 +35,7 @@ public sealed partial class SkiaGlassLayer : Grid
     private readonly CancellationTokenSource _cts = new();
     private List<PanelSpec> _panels = new();
     private SKImage? _frame;
+    private SKImage? _sharpFrame;
     private SKImage? _placeholder;
     private bool _dark;
     private double? _coverHue;
@@ -100,10 +101,11 @@ public sealed partial class SkiaGlassLayer : Grid
         {
             try
             {
-                SKImage? frame = CaptureFrame();
+                (SKImage? frame, SKImage? sharpFrame) = CaptureFrame();
                 if (frame is not null)
                 {
                     Interlocked.Exchange(ref _frame, frame);
+                    if (sharpFrame is not null) Interlocked.Exchange(ref _sharpFrame, sharpFrame);
                     DispatcherQueue.TryEnqueue(() => _canvas.Invalidate());
                 }
             }
@@ -114,20 +116,21 @@ public sealed partial class SkiaGlassLayer : Grid
         }
     }
 
-    /// <summary>截取本窗口下面的实时画面：屏幕 → 裁到窗口区域 → 降采样 → 高斯模糊 + 霜罩。</summary>
-    private static SKImage? CaptureFrame()
+    /// <summary>截取本窗口下面的实时画面：屏幕 → 裁到窗口区域 → 降采样；
+    /// 返回「模糊+霜罩」的整窗背景，以及「只做轻微模糊」的清晰版本给玻璃折射用。</summary>
+    private static (SKImage? Blurred, SKImage? Sharp) CaptureFrame()
     {
         try
         {
             int screenWidth = GetSystemMetrics(0);
             int screenHeight = GetSystemMetrics(1);
             IntPtr hwnd = GetForegroundCaptureWindow();
-            if (hwnd == IntPtr.Zero || screenWidth <= 0 || screenHeight <= 0) return null;
-            if (!GetWindowRect(hwnd, out RECT windowRect)) return null;
+            if (hwnd == IntPtr.Zero || screenWidth <= 0 || screenHeight <= 0) return (null, null);
+            if (!GetWindowRect(hwnd, out RECT windowRect)) return (null, null);
 
             int windowWidth = windowRect.Right - windowRect.Left;
             int windowHeight = windowRect.Bottom - windowRect.Top;
-            if (windowWidth < 120 || windowHeight < 120) return null;
+            if (windowWidth < 120 || windowHeight < 120) return (null, null);
 
             using var screen = new System.Drawing.Bitmap(screenWidth, screenHeight);
             using (var graphics = System.Drawing.Graphics.FromImage(screen))
@@ -152,14 +155,15 @@ public sealed partial class SkiaGlassLayer : Grid
 
             // 小图 → SKBitmap：模糊 + 霜罩（不走 PNG 编解码，省 CPU）
             using SKBitmap? source = BitmapToSkBitmap(small);
-            if (source is null) return null;
+            if (source is null) return (null, null);
             var targetInfo = new SKImageInfo(
                 frameWidth, frameHeight, SKColorType.Bgra8888, SKAlphaType.Opaque, SKColorSpace.CreateSrgb());
             var target = new SKBitmap(targetInfo);
+            var sharpTarget = new SKBitmap(targetInfo);
             using (var canvas = new SKCanvas(target))
             {
                 canvas.Clear(SKColors.Black);
-                float sigma = Math.Max(3f, frameWidth / 90f);
+                float sigma = Math.Max(3f, frameWidth / 60f);
                 using var sourceImage = SKImage.FromBitmap(source);
                 using var blurPaint = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(sigma, sigma) };
                 canvas.DrawImage(
@@ -169,7 +173,7 @@ public sealed partial class SkiaGlassLayer : Grid
                     blurPaint);
 
                 // 霜罩：让下层窗口的细节柔化，同时保证本应用内容可读
-                using (var wash = new SKPaint { Color = new SKColor(248, 250, 255, 110) })
+                using (var wash = new SKPaint { Color = new SKColor(248, 250, 255, 74) })
                 {
                     canvas.DrawRect(new SKRect(0, 0, frameWidth, frameHeight), wash);
                 }
@@ -186,6 +190,19 @@ public sealed partial class SkiaGlassLayer : Grid
                 }
             }
 
+            // 玻璃折射用的清晰版：只做一点点预模糊，保留可折射的细节
+            using (var sharpCanvas = new SKCanvas(sharpTarget))
+            {
+                sharpCanvas.Clear(SKColors.Black);
+                using var sourceImage = SKImage.FromBitmap(source);
+                using var softPaint = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(1.2f, 1.2f) };
+                sharpCanvas.DrawImage(
+                    sourceImage,
+                    new SKRect(0, 0, frameWidth, frameHeight),
+                    new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear),
+                    softPaint);
+            }
+
             if (Environment.GetEnvironmentVariable("CATCLAW_SAVE_FRAME") == "1")
             {
                 try
@@ -200,11 +217,11 @@ public sealed partial class SkiaGlassLayer : Grid
                 catch { }
             }
 
-            return SKImage.FromBitmap(target);
+            return (SKImage.FromBitmap(target), SKImage.FromBitmap(sharpTarget));
         }
         catch
         {
-            return null;
+            return (null, null);
         }
     }
 
@@ -253,23 +270,43 @@ public sealed partial class SkiaGlassLayer : Grid
         }
 
         SKImage? frame = Volatile.Read(ref _frame);
-        if (frame is not null)
+        SKImage? sharpFrame = Volatile.Read(ref _sharpFrame);
+        SKImage? backdrop = frame ?? _placeholder;
+        if (backdrop is not null)
         {
-            DrawCover(canvas, frame, pixelWidth, pixelHeight);
-        }
-        else if (_placeholder is not null)
-        {
-            DrawCover(canvas, _placeholder, pixelWidth, pixelHeight);
+            DrawCover(canvas, backdrop, pixelWidth, pixelHeight);
         }
         else
         {
             DrawAurora(canvas, pixelWidth, pixelHeight, dipToPixel, dark, coverHue, 0f);
         }
 
-        DrawGlassPanels(canvas, dipToPixel, dark, coverHue);
+        DrawGlassPanels(canvas, backdrop, sharpFrame, pixelWidth, pixelHeight, dipToPixel, dark, coverHue);
+        MaybeSaveComposite(e.Surface);
     }
 
-    private static void DrawCover(SKCanvas canvas, SKImage image, int pixelWidth, int pixelHeight)
+    private static bool _compositeSaved;
+
+    /// <summary>调试：把应用实际渲染出来的一帧（含玻璃）存成 PNG，便于不截图也能核对效果。</summary>
+    private static void MaybeSaveComposite(SKSurface surface)
+    {
+        if (_compositeSaved || Environment.GetEnvironmentVariable("CATCLAW_SAVE_COMPOSITE") != "1") return;
+        _compositeSaved = true;
+        try
+        {
+            using var snapshot = surface.Snapshot();
+            using var data = snapshot.Encode(SKEncodedImageFormat.Png, 95);
+            if (data is not null)
+            {
+                File.WriteAllBytes(
+                    Path.Combine(AppContext.BaseDirectory, "composite-frame.png"),
+                    data.ToArray());
+            }
+        }
+        catch { }
+    }
+
+    private static void DrawCover(SKCanvas canvas, SKImage image, int pixelWidth, int pixelHeight, SKPaint? paint = null)
     {
         float cover = Math.Max((float)pixelWidth / image.Width, (float)pixelHeight / image.Height);
         float width = image.Width * cover;
@@ -279,11 +316,17 @@ public sealed partial class SkiaGlassLayer : Grid
         canvas.DrawImage(
             image,
             new SKRect(left, top, left + width, top + height),
-            new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+            new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear),
+            paint);
     }
 
-    /// <summary>轻量玻璃面板：阴影 + 半透明填充 + 高光描边（比每帧跑折射着色器便宜得多）。</summary>
-    private void DrawGlassPanels(SKCanvas canvas, float dipToPixel, bool dark, double? coverHue)
+    /// <summary>
+    /// 玻璃面板：真折射 + 色散（对实时背景做放大/分通道位移，边缘可见弯折和彩边），
+    /// 再叠半透明填充、外描边、顶部高光。全部是便宜的光栅操作，能跟上实时背景。
+    /// </summary>
+    private void DrawGlassPanels(
+        SKCanvas canvas, SKImage? backdrop, SKImage? lensSource, int pixelWidth, int pixelHeight,
+        float dipToPixel, bool dark, double? coverHue)
     {
         List<PanelSpec> panels;
         lock (_sync)
@@ -294,10 +337,10 @@ public sealed partial class SkiaGlassLayer : Grid
         double hue = coverHue ?? 0;
         SKColor topFill = dark
             ? Hsl(hue, 0.42, 0.30, 0.30)
-            : new SKColor(255, 255, 255, 122);
+            : new SKColor(255, 255, 255, 66);
         SKColor bottomFill = dark
             ? Hsl(hue, 0.42, 0.16, 0.20)
-            : new SKColor(255, 255, 255, 70);
+            : new SKColor(255, 255, 255, 30);
         SKColor border = dark
             ? new SKColor(255, 255, 255, 58)
             : new SKColor(255, 255, 255, 195);
@@ -326,6 +369,14 @@ public sealed partial class SkiaGlassLayer : Grid
                     rect.Right + 2 * dipToPixel,
                     rect.Bottom + 7 * dipToPixel);
                 canvas.DrawRoundRect(shadowRect, radius, radius, shadow);
+            }
+
+            // 折射 + 色散：把实时背景按面板放大，R/G/B 通道用不同放大倍率错开，
+            // 面板边缘就能看到内容弯折和彩色镶边（真·液态玻璃观感）
+            SKImage? lens = lensSource ?? backdrop;
+            if (lens is not null)
+            {
+                DrawLens(canvas, lens, rect, radius, pixelWidth, pixelHeight);
             }
 
             // 玻璃填充
@@ -373,6 +424,79 @@ public sealed partial class SkiaGlassLayer : Grid
                     highlight);
             }
         }
+    }
+
+    /// <summary>折射透镜：面板区域裁切 + 放大背景 + RGB 通道错位（色散）。</summary>
+    private static void DrawLens(
+        SKCanvas canvas, SKImage image, SKRect rect, float radius, int pixelWidth, int pixelHeight)
+    {
+        canvas.Save();
+        using (var clip = new SKPath())
+        {
+            clip.AddRoundRect(rect, radius, radius);
+            canvas.ClipPath(clip, SKClipOperation.Intersect, true);
+        }
+
+        // 打底：避免通道叠加把下面的背景也加亮
+        using (var basePaint = new SKPaint { Color = SKColors.Black })
+        {
+            canvas.DrawRoundRect(rect, radius, radius, basePaint);
+        }
+
+        float cx = rect.MidX;
+        float cy = rect.MidY;
+        float[] scales = { 1.016f, 1.034f, 1.052f };
+        SKColorFilter[] filters = ChannelFilters();
+        for (int i = 0; i < 3; i++)
+        {
+            canvas.Save();
+            canvas.Translate(cx, cy);
+            canvas.Scale(scales[i], scales[i]);
+            canvas.Translate(-cx, -cy);
+            using var paint = new SKPaint
+            {
+                IsAntialias = true,
+                BlendMode = SKBlendMode.Plus,
+                ColorFilter = filters[i],
+            };
+            DrawCover(canvas, image, pixelWidth, pixelHeight, paint);
+            canvas.Restore();
+        }
+
+        canvas.Restore();
+    }
+
+    private static SKColorFilter[]? _channelFilters;
+
+    private static SKColorFilter[] ChannelFilters()
+    {
+        if (_channelFilters is not null) return _channelFilters;
+        // 只保留单个颜色通道（alpha 不动），三通道 Plus 叠加还原彩色画面
+        _channelFilters = new[]
+        {
+            SKColorFilter.CreateColorMatrix(new float[]
+            {
+                1, 0, 0, 0, 0,
+                0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0,
+                0, 0, 0, 1, 0,
+            }),
+            SKColorFilter.CreateColorMatrix(new float[]
+            {
+                0, 0, 0, 0, 0,
+                0, 1, 0, 0, 0,
+                0, 0, 0, 0, 0,
+                0, 0, 0, 1, 0,
+            }),
+            SKColorFilter.CreateColorMatrix(new float[]
+            {
+                0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0,
+                0, 0, 1, 0, 0,
+                0, 0, 0, 1, 0,
+            }),
+        };
+        return _channelFilters;
     }
 
     /// <summary>抓不到屏幕时的兜底背景：白珍珠 / 封面主色流光。</summary>
