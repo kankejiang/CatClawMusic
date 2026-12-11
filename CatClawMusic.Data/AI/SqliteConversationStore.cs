@@ -88,6 +88,22 @@ public sealed class SqliteConversationStore(CatClawDatabase db) : IConversationS
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
+    public async Task<int> DeleteNewestAsync(int count, CancellationToken ct = default)
+    {
+        int keep = Math.Max(0, count);
+        if (keep == 0) return 0;
+
+        await db.EnsureInitializedAsync(ct).ConfigureAwait(false);
+        using SqliteConnection connection = db.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            DELETE FROM ChatMessageRecord WHERE Id IN (
+                SELECT Id FROM ChatMessageRecord ORDER BY Id DESC LIMIT $count
+            )
+            """;
+        command.Parameters.AddWithValue("$count", keep);
+        return await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
     public async Task ClearAsync(CancellationToken ct = default)
     {
         await db.EnsureInitializedAsync(ct).ConfigureAwait(false);

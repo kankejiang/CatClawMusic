@@ -184,6 +184,34 @@ public sealed partial class AssistantViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task RegenerateAsync()
+    {
+        if (Busy || _session is null) return;
+        _cts?.Dispose();
+        var cts = _cts = new CancellationTokenSource();
+        Busy = true;
+        try
+        {
+            Status = "正在重新生成…";
+            await _session.RetryLastAsync(cts.Token).ConfigureAwait(true);
+            Status = "已重新生成。";
+        }
+        catch (OperationCanceledException)
+        {
+            Status = "已停止。";
+        }
+        catch (Exception ex)
+        {
+            Status = "重新生成失败：" + ex.Message;
+        }
+        finally
+        {
+            Busy = false;
+            SyncMessages();
+        }
+    }
+
+    [RelayCommand]
     private void Stop()
     {
         _cts?.Cancel();
@@ -339,6 +367,7 @@ public sealed partial class AssistantViewModel : ObservableObject
             localCommand: LocalReplyAsync,
             isConfigured: IsConfigured,
             persist: (role, content, ct) => _conversationStore.AppendAsync(role, content, ct),
+            deleteNewest: (count, ct) => _conversationStore.DeleteNewestAsync(count, ct),
             loadRecent: (limit, ct) => _conversationStore.GetRecentAsync(limit, ct),
             loadOlder: (beforeId, limit, ct) => _conversationStore.GetOlderThanAsync(beforeId, limit, ct));
         session.Changed += () => _ui.Post(SyncMessages);

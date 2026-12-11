@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using System.Collections.Specialized;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 
 namespace CatClawMusic.WinUI.Views;
@@ -24,6 +25,26 @@ public sealed partial class AssistantPage : Page
     {
         if ((sender as FrameworkElement)?.DataContext is not AiChatRow row) return;
         await ViewModel.SpeakAsync(row.Text);
+    }
+
+    private void OnCopyMessageClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not AiChatRow row) return;
+        try
+        {
+            var package = new DataPackage();
+            package.SetText(row.Text ?? "");
+            Clipboard.SetContent(package);
+        }
+        catch
+        {
+            // 剪贴板被占用时忽略。
+        }
+    }
+
+    private async void OnRegenerateClick(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.RegenerateCommand.ExecuteAsync(null);
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)

@@ -86,6 +86,9 @@ public interface IConversationStore
     Task TrimKeepingNewestAsync(int keep, CancellationToken ct = default);
 
     Task ClearAsync(CancellationToken ct = default);
+
+    /// <summary>删掉最新 count 条消息（重新生成前清理旧的一问一答）。返回实际删除条数。</summary>
+    Task<int> DeleteNewestAsync(int count, CancellationToken ct = default);
 }
 
 /// <summary>

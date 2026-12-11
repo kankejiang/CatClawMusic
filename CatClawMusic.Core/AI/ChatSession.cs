@@ -45,10 +45,12 @@ public sealed class ChatSession
     private readonly Func<string, CancellationToken, Task<ChatMessage?>> _localCommand;
     private readonly Func<bool> _isConfigured;
     private readonly Func<string, string, CancellationToken, Task> _persist;
+    private readonly Func<int, CancellationToken, Task> _deleteNewest;
     private readonly Func<int, CancellationToken, Task<IReadOnlyList<ConversationMessage>>> _loadRecent;
     private readonly Func<long, int, CancellationToken, Task<IReadOnlyList<ConversationMessage>>> _loadOlder;
 
     private readonly List<ChatBubble> _messages = new();
+    private readonly HashSet<int> _persistedIds = new();
     private int _localId;
     private bool _loaded;
     private bool _loadingMore;
@@ -59,12 +61,14 @@ public sealed class ChatSession
         Func<bool>? isConfigured = null,
         Func<string, string, CancellationToken, Task>? persist = null,
         Func<int, CancellationToken, Task<IReadOnlyList<ConversationMessage>>>? loadRecent = null,
-        Func<long, int, CancellationToken, Task<IReadOnlyList<ConversationMessage>>>? loadOlder = null)
+        Func<long, int, CancellationToken, Task<IReadOnlyList<ConversationMessage>>>? loadOlder = null,
+        Func<int, CancellationToken, Task>? deleteNewest = null)
     {
         _agentSend = agentSend ?? throw new ArgumentNullException(nameof(agentSend));
         _localCommand = localCommand ?? ((_, _) => Task.FromResult<ChatMessage?>(null));
         _isConfigured = isConfigured ?? (() => true);
         _persist = persist ?? ((_, _, _) => Task.CompletedTask);
+        _deleteNewest = deleteNewest ?? ((_, _) => Task.CompletedTask);
         _loadRecent = loadRecent ?? ((_, _) => Task.FromResult<IReadOnlyList<ConversationMessage>>(Array.Empty<ConversationMessage>()));
         _loadOlder = loadOlder ?? ((_, _, _) => Task.FromResult<IReadOnlyList<ConversationMessage>>(Array.Empty<ConversationMessage>()));
     }
@@ -168,8 +172,10 @@ public sealed class ChatSession
         if (userMessage.Length == 0) return;
         _loaded = true;
 
-        Add(new ChatBubble(NextLocalId(), "user", Content: userMessage));
+        int userId = NextLocalId();
+        Add(new ChatBubble(userId, "user", Content: userMessage));
         await PersistSafeAsync("user", userMessage, ct).ConfigureAwait(false);
+        _persistedIds.Add(userId);
 
         if (!_isConfigured())
         {
@@ -183,8 +189,10 @@ public sealed class ChatSession
                 // 本地命令失败按「未配置」提示处理
             }
             string content = reply is { Content.Length: > 0 } ? reply.Content : NotConfiguredHint;
-            Add(new ChatBubble(NextLocalId(), "assistant", Content: content, Songs: reply?.Songs));
+            int assistantId = NextLocalId();
+            Add(new ChatBubble(assistantId, "assistant", Content: content, Songs: reply?.Songs));
             await PersistSafeAsync("assistant", content, ct).ConfigureAwait(false);
+            _persistedIds.Add(assistantId);
             return;
         }
 
@@ -210,7 +218,7 @@ public sealed class ChatSession
                 Thinking = false,
                 Steps = DropThinkingPlaceholder(bubble.StepList),
             });
-            await PersistSafeAsync("assistant", content, ct).ConfigureAwait(false);
+            if (await PersistSafeAsync("assistant", content, ct).ConfigureAwait(false)) _persistedIds.Add(id);
         }
         catch (OperationCanceledException)
         {
@@ -223,8 +231,8 @@ public sealed class ChatSession
                 Thinking = false,
                 Steps = DropThinkingPlaceholder(bubble.StepList),
             });
-            await PersistSafeAsync("assistant", CurrentContent(id, "已停止回复喵。"), CancellationToken.None)
-                .ConfigureAwait(false);
+            if (await PersistSafeAsync("assistant", CurrentContent(id, "已停止回复喵。"), CancellationToken.None)
+                .ConfigureAwait(false)) _persistedIds.Add(id);
         }
         catch (Exception error)
         {
@@ -234,13 +242,57 @@ public sealed class ChatSession
                 Thinking = false,
                 Steps = DropThinkingPlaceholder(bubble.StepList),
             });
-            await PersistSafeAsync("assistant", CurrentContent(id, "出错了喵。"), ct).ConfigureAwait(false);
+            if (await PersistSafeAsync("assistant", CurrentContent(id, "出错了喵。"), ct).ConfigureAwait(false)) _persistedIds.Add(id);
         }
         finally
         {
             Thinking = false;
             Notify();
         }
+    }
+
+    /// <summary>
+    /// 重新生成最后一条回复：删掉最新一轮「user + assistant」气泡与落库行，再用同一条用户消息重发。
+    /// 没有用户消息（只有问候语）时什么也不做。
+    /// </summary>
+    public async Task RetryLastAsync(CancellationToken ct = default)
+    {
+        int userIndex = -1;
+        for (int i = 0; i < _messages.Count; i++)
+        {
+            if (_messages[i].Role == "user")
+            {
+                userIndex = i;
+                break;
+            }
+        }
+        if (userIndex < 0) return;
+
+        string userMessage = _messages[userIndex].Content;
+        int persisted = 0;
+        for (int i = 0; i <= userIndex; i++)
+        {
+            int bubbleId = _messages[i].Id;
+            if (bubbleId > 0 || _persistedIds.Contains(bubbleId)) persisted++;
+            _persistedIds.Remove(bubbleId);
+        }
+
+        _messages.RemoveRange(0, userIndex + 1);
+        Notify();
+
+        if (persisted > 0)
+        {
+            try
+            {
+                await _deleteNewest(persisted, ct).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // 历史清理失败不影响重新生成本身。
+            }
+        }
+
+        await SendAsync(userMessage, ct).ConfigureAwait(false);
     }
 
     /// <summary>Agent 中段回调：工具步骤进折叠区，正文/推理增量进气泡本身。</summary>
@@ -284,15 +336,17 @@ public sealed class ChatSession
         }
     }
 
-    private async Task PersistSafeAsync(string role, string content, CancellationToken ct)
+    private async Task<bool> PersistSafeAsync(string role, string content, CancellationToken ct)
     {
         try
         {
             await _persist(role, content, ct).ConfigureAwait(false);
+            return true;
         }
         catch (Exception)
         {
             // 落库失败不打断聊天
+            return false;
         }
     }
 
