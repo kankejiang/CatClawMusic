@@ -4,16 +4,23 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.catclaw.music.kt.R
@@ -75,9 +83,9 @@ object LocalFileBrowser {
 /**
  * 全局唯一的文件管理器界面。
  *
- * 本地真实路径、WebDAV、以后的 SMB 都复用这一个组件：调用方只提供
- * 「当前目录 → 子目录列表」的加载函数，不再各写一套列表/返回/授权逻辑。
- * 面板使用 [liquidGlass]，和播放器/设置里的玻璃材质一致。
+ * 外观直接复用播放页 SongActionMenu 的底部玻璃弹层：遮罩 + 抓手 + 标题/关闭 + 底部面板，
+ * 不再是另一个居中 Dialog。本地真实路径、WebDAV、以后的 SMB 都复用这一个组件：
+ * 调用方只提供「当前目录 → 子目录列表」的加载函数。
  */
 @Composable
 fun FileBrowserDialog(
@@ -128,110 +136,156 @@ fun FileBrowserDialog(
 
     val canGoUp = currentPath.trimEnd('/') != rootPath.trimEnd('/') && currentPath != "/"
 
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
+    // 全屏 Dialog + 底部面板：与 SongActionMenu 使用同一套「遮罩 + 底部液态玻璃」形状。
+    // 不用 centered Dialog 的默认宽度，否则会变成另一个弹框，而不是这个 App 的底部弹层。
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        var entered by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { entered = true }
+
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 580.dp)
-                .clip(RoundedCornerShape(26.dp))
-                // Dialog 是独立窗口，liquidGlass 采不到页面底；先铺一层主题底色保证可读，
-                // 再叠液态玻璃的描边/高光，观感仍是玻璃而不是一块纯灰。
-                .background(Color(palette.backgroundStops.last().argb).copy(alpha = 0.68f))
-                .liquidGlass(palette = palette, corner = 26)
-                // Dialog 无法真采样页面背景，补一层斜向高光，避免看起来只是灰色实心块。
-                .background(
-                    Brush.linearGradient(
-                        0f to Color.White.copy(alpha = 0.10f),
-                        0.38f to Color.Transparent,
-                        0.72f to Color.White.copy(alpha = 0.025f),
-                        1f to Color.Transparent,
-                    ),
-                )
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.42f))
+                .clickable(onClick = onDismiss),
         ) {
-            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = primary)
-            Text(currentPath.ifBlank { rootPath }, fontSize = 11.sp, color = secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            AnimatedVisibility(
+                visible = entered,
+                enter = slideInVertically(tween(180)) { it / 4 } + fadeIn(tween(140)),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val panelCap = maxHeight - 20.dp
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(horizontal = 10.dp, vertical = 12.dp)
+                            .heightIn(max = panelCap)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(Color(palette.backgroundStops.last().argb).copy(alpha = 0.92f))
+                            .liquidGlass(palette = palette, corner = 28)
+                            .background(
+                                Brush.linearGradient(
+                                    0f to Color.White.copy(alpha = 0.10f),
+                                    0.38f to Color.Transparent,
+                                    0.72f to Color.White.copy(alpha = 0.025f),
+                                    1f to Color.Transparent,
+                                ),
+                            )
+                            .padding(top = 8.dp, bottom = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        PanelGrabber()
+                        BrowserHeader(title = title, path = currentPath, primary = primary, secondary = secondary, onClose = onDismiss)
 
-            if (requireAllFilesAccess && !allFilesGranted) {
-                Text(stringResource(R.string.folder_picker_need_permission), fontSize = 12.sp, color = secondary)
-                BrowserButton(
-                    label = stringResource(R.string.folder_picker_grant),
-                    filled = true,
-                    onClick = {
-                        val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                            data = Uri.parse("package:${context.packageName}")
-                        }
-                        runCatching { context.startActivity(intent) }
-                    },
-                )
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = canGoUp) {
-                            currentPath = File(currentPath).parentFile?.absolutePath ?: rootPath
-                        }
-                        .padding(horizontal = 8.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text("↑", fontSize = 16.sp, color = if (canGoUp) primary else secondary.copy(alpha = 0.4f))
-                    Text(
-                        stringResource(R.string.folder_picker_up),
-                        fontSize = 13.sp,
-                        color = if (canGoUp) primary else secondary.copy(alpha = 0.4f),
-                    )
-                }
+                        when {
+                            requireAllFilesAccess && !allFilesGranted -> {
+                                Text(
+                                    text = stringResource(R.string.folder_picker_need_permission),
+                                    fontSize = 12.sp,
+                                    color = secondary,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                                BrowserButton(
+                                    label = stringResource(R.string.folder_picker_grant),
+                                    filled = true,
+                                    onClick = {
+                                        val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                                            data = Uri.parse("package:${context.packageName}")
+                                        }
+                                        runCatching { context.startActivity(intent) }
+                                    },
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                            }
 
-                Box(modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 330.dp)) {
-                    when {
-                        loading -> Text("…", fontSize = 13.sp, color = secondary)
-                        error != null -> Text(
-                            text = stringResource(R.string.folder_picker_load_failed) + ": " + error,
-                            fontSize = 11.sp,
-                            color = Color(0xFFFF9C9C),
-                        )
-                        entries.isEmpty() -> Text(
-                            stringResource(R.string.folder_picker_empty),
-                            fontSize = 12.sp,
-                            color = secondary,
-                        )
-                        else -> LazyColumn {
-                            items(entries, key = { it.path }) { entry ->
+                            else -> {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { currentPath = entry.path }
-                                        .padding(horizontal = 8.dp, vertical = 9.dp),
+                                        .clickable(enabled = canGoUp) {
+                                            currentPath = File(currentPath).parentFile?.absolutePath ?: rootPath
+                                        }
+                                        .padding(horizontal = 20.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_nav_folder),
-                                        contentDescription = null,
-                                        tint = secondary,
-                                        modifier = Modifier.size(17.dp),
+                                    Text("↑", fontSize = 16.sp, color = if (canGoUp) primary else secondary.copy(alpha = 0.4f))
+                                    Text(
+                                        stringResource(R.string.folder_picker_up),
+                                        fontSize = 13.sp,
+                                        color = if (canGoUp) primary else secondary.copy(alpha = 0.4f),
                                     )
-                                    Text(entry.name, fontSize = 13.sp, color = primary, modifier = Modifier.weight(1f))
-                                    Text("›", fontSize = 15.sp, color = secondary.copy(alpha = 0.6f))
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f, fill = false)
+                                        .heightIn(min = 100.dp, max = 360.dp),
+                                ) {
+                                    when {
+                                        loading -> Text("…", fontSize = 13.sp, color = secondary)
+                                        error != null -> Text(
+                                            text = stringResource(R.string.folder_picker_load_failed) + ": " + error,
+                                            fontSize = 11.sp,
+                                            color = Color(0xFFFF9C9C),
+                                            modifier = Modifier.padding(horizontal = 20.dp),
+                                        )
+                                        entries.isEmpty() -> Text(
+                                            stringResource(R.string.folder_picker_empty),
+                                            fontSize = 12.sp,
+                                            color = secondary,
+                                            modifier = Modifier.padding(horizontal = 20.dp),
+                                        )
+                                        else -> LazyColumn {
+                                            items(entries, key = { it.path }) { entry ->
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable { currentPath = entry.path }
+                                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                ) {
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.ic_nav_folder),
+                                                        contentDescription = null,
+                                                        tint = secondary,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                    Text(entry.name, fontSize = 14.sp, color = primary, modifier = Modifier.weight(1f))
+                                                    Text("›", fontSize = 16.sp, color = secondary.copy(alpha = 0.6f))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    BrowserButton(
+                                        label = stringResource(R.string.folder_picker_cancel),
+                                        filled = false,
+                                        onClick = onDismiss,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    BrowserButton(
+                                        label = stringResource(R.string.folder_picker_pick),
+                                        filled = true,
+                                        onClick = { onPick(currentPath) },
+                                        modifier = Modifier.weight(1f),
+                                    )
                                 }
                             }
                         }
                     }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BrowserButton(
-                        label = stringResource(R.string.folder_picker_cancel),
-                        filled = false,
-                        onClick = onDismiss,
-                    )
-                    BrowserButton(
-                        label = stringResource(R.string.folder_picker_pick),
-                        filled = true,
-                        onClick = { onPick(currentPath) },
-                    )
                 }
             }
         }
@@ -239,7 +293,60 @@ fun FileBrowserDialog(
 }
 
 @Composable
-private fun BrowserButton(label: String, filled: Boolean, onClick: () -> Unit) {
+private fun PanelGrabber() {
+    Box(
+        modifier = Modifier
+            .padding(bottom = 8.dp)
+            .size(width = 34.dp, height = 4.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(Color.White.copy(alpha = 0.28f)),
+    )
+}
+
+@Composable
+private fun BrowserHeader(
+    title: String,
+    path: String,
+    primary: Color,
+    secondary: Color,
+    onClose: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = primary)
+            Text(
+                text = path.ifBlank { "/" },
+                fontSize = 11.sp,
+                color = secondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        Text(
+            text = "✕",
+            fontSize = 18.sp,
+            color = secondary,
+            modifier = Modifier
+                .clickable(onClick = onClose)
+                .padding(8.dp),
+        )
+    }
+}
+
+@Composable
+private fun BrowserButton(
+    label: String,
+    filled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val palette = LocalCatClawPalette.current
     val shape = RoundedCornerShape(14.dp)
     Text(
@@ -247,10 +354,11 @@ private fun BrowserButton(label: String, filled: Boolean, onClick: () -> Unit) {
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
         color = if (filled) Color.White else Color(palette.textSecondary),
-        modifier = Modifier
-            .height(40.dp)
-            .background(if (filled) Color(palette.primary) else Color.White.copy(alpha = 0.07f), shape)
+        modifier = modifier
+            .height(42.dp)
+            .clip(shape)
+            .background(if (filled) Color(palette.primary) else Color.White.copy(alpha = 0.08f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     )
 }
