@@ -40,7 +40,10 @@ public sealed partial class DiscoverPage : Page
         bool empty = ViewModel.Query.Trim().Length > 0
                      && ViewModel.SearchResults.Count == 0
                      && !ViewModel.HasSearchAlbums
-                     && !ViewModel.HasSearchArtists;
+                     && !ViewModel.HasSearchArtists
+                     && !ViewModel.HasSearchOnline
+                     && !ViewModel.HasSearchOnlinePlaylists
+                     && !ViewModel.SearchOnlineLoading;
         SearchEmpty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
     }
 

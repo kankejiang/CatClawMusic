@@ -21,12 +21,13 @@ public sealed class DiagnosticService : IDiagnosticService
 
         // 受限用户配置（或沙箱）下目录可能不可写：环读取失败就退化成纯内存日志，
         // 不能因为「诊断日志」把整个设置页/DI 拖崩。
-        _ring = ring;
-        if (_ring is null)
+        DiagnosticRingBuffer? resolved = ring;
+        if (resolved is null)
         {
-            try { _ring = DiagnosticLogRing.ForDirectory(LogDirectory); }
-            catch { _ring = new DiagnosticRingBuffer(); }
+            try { resolved = DiagnosticLogRing.ForDirectory(LogDirectory); }
+            catch { resolved = new DiagnosticRingBuffer(); }
         }
+        _ring = resolved;
     }
 
     /// <summary>优先应用数据目录下的 logs；不可写时回退系统临时目录。</summary>
