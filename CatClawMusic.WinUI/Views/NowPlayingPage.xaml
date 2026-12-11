@@ -192,13 +192,14 @@
                             <DataTemplate x:DataType="vm:LyricRow">
                                 <Grid Padding="2,3"
                                       Opacity="{x:Bind Distance, Mode=OneWay, Converter={StaticResource LyricDistanceToOpacity}}">
-                                    <TextBlock Text="{x:Bind Text}"
-                                               FontSize="{x:Bind Distance, Mode=OneWay, Converter={StaticResource LyricDistanceToFontSize}}"
-                                               FontWeight="{x:Bind Distance, Mode=OneWay, Converter={StaticResource LyricDistanceToFontWeight}}"
-                                               Foreground="{x:Bind Distance, Mode=OneWay, Converter={StaticResource LyricDistanceToForeground}}"
-                                               TextWrapping="NoWrap"
-                                               TextTrimming="CharacterEllipsis"
-                                               MaxLines="1" />
+                                    <!-- 当前句逐字填充（对齐 Android KaraokeText），其余行 Progress=0 只显示暗底 -->
+                                    <controls:KaraokeTextBlock Text="{x:Bind Text}"
+                                                               Progress="{x:Bind FillProgress, Mode=OneWay}"
+                                                               FontSize="{x:Bind Distance, Mode=OneWay, Converter={StaticResource LyricDistanceToFontSize}}"
+                                                               FontWeight="{x:Bind Distance, Mode=OneWay, Converter={StaticResource LyricDistanceToFontWeight}}"
+                                                               TextWrapping="NoWrap"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               TextAlignment="Left" />
                                 </Grid>
                             </DataTemplate>
                         </ListView.ItemTemplate>

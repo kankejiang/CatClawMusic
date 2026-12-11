@@ -16,7 +16,8 @@
                    HorizontalAlignment="Center"
                    Foreground="{StaticResource TextPrimaryBrush}"
                    Opacity="0.42"
-                   TextWrapping="Wrap"
+                   TextWrapping="{x:Bind TextWrapping, Mode=OneWay}"
+                   TextTrimming="{x:Bind TextTrimming, Mode=OneWay}"
                    IsHitTestVisible="False" />
         <TextBlock x:Name="FillText"
                    Text="{x:Bind Text, Mode=OneWay}"
@@ -25,7 +26,8 @@
                    TextAlignment="{x:Bind TextAlignment, Mode=OneWay}"
                    HorizontalAlignment="Center"
                    Foreground="{StaticResource TextPrimaryBrush}"
-                   TextWrapping="Wrap"
+                   TextWrapping="{x:Bind TextWrapping, Mode=OneWay}"
+                   TextTrimming="{x:Bind TextTrimming, Mode=OneWay}"
                    IsHitTestVisible="False" />
     </Grid>
 </UserControl>

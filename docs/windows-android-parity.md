@@ -39,7 +39,7 @@
 
 1. **插件脚本管理 UI**：Android 有 Lx 脚本导入 / 启用 / 编辑；WinUI 目前只有歌词源插件，缺脚本管理。
 2. **独立搜索页**：Android 搜索页支持图片/在线源结果；WinUI 只有本地库结果（无在线/插件源搜索）。
-3. **播放页细节对齐**：黑胶唱片旋转、卡拉OK 字效、歌词行渐变需逐项比对 Android `PlayingParts.kt`。
+3. **播放页细节对齐**：黑胶唱片、卡拉OK 字效已完成；歌词行渐变/背景动效仍可与 `PlayingParts.kt` 逐项比对。
 4. **本地音乐设置细化**：Android `LocalMusicSettingsScreen` 的扫描排除规则、自动扫描等，WinUI 需对齐字段。
 5. **分享面板 / 睡眠定时快捷弹层**：Android `ShareOptionsSheet`、`SleepTimerDialog` 在 WinUI 里入口分散，考虑收拢。
 6. 悬浮球 / FM 模式：桌面端形态不同，暂不做（FM 已在网易页有入口）。

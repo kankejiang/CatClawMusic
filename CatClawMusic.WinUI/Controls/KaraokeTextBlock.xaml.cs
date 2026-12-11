@@ -19,6 +19,14 @@ public sealed partial class KaraokeTextBlock : UserControl
         nameof(Progress), typeof(double), typeof(KaraokeTextBlock),
         new PropertyMetadata(0.0, OnProgressChanged));
 
+    public static readonly DependencyProperty TextWrappingProperty = DependencyProperty.Register(
+        nameof(TextWrapping), typeof(TextWrapping), typeof(KaraokeTextBlock),
+        new PropertyMetadata(TextWrapping.Wrap));
+
+    public static readonly DependencyProperty TextTrimmingProperty = DependencyProperty.Register(
+        nameof(TextTrimming), typeof(TextTrimming), typeof(KaraokeTextBlock),
+        new PropertyMetadata(TextTrimming.None));
+
     public static readonly DependencyProperty TextAlignmentProperty = DependencyProperty.Register(
         nameof(TextAlignment), typeof(TextAlignment), typeof(KaraokeTextBlock),
         new PropertyMetadata(TextAlignment.Center, OnTextAlignmentChanged));
@@ -33,6 +41,18 @@ public sealed partial class KaraokeTextBlock : UserControl
     {
         get => (double)GetValue(ProgressProperty);
         set => SetValue(ProgressProperty, value);
+    }
+
+    public TextWrapping TextWrapping
+    {
+        get => (TextWrapping)GetValue(TextWrappingProperty);
+        set => SetValue(TextWrappingProperty, value);
+    }
+
+    public TextTrimming TextTrimming
+    {
+        get => (TextTrimming)GetValue(TextTrimmingProperty);
+        set => SetValue(TextTrimmingProperty, value);
     }
 
     public TextAlignment TextAlignment
