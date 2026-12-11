@@ -18,6 +18,8 @@ public enum SettingsSectionKind
     DesktopLyric,
     General,
     LocalMusic,
+    NetworkSync,
+    LyricRules,
     Ai,
     Plugins,
     Diagnostic,
@@ -317,6 +319,8 @@ public sealed partial class SettingsSectionViewModel : ObservableObject
         SettingsSectionKind.DesktopLyric => "桌面歌词",
         SettingsSectionKind.General => "通用设置",
         SettingsSectionKind.LocalMusic => "本地音乐",
+        SettingsSectionKind.NetworkSync => "网络同步",
+        SettingsSectionKind.LyricRules => "歌词规则",
         SettingsSectionKind.Ai => "Yuki 与 AI",
         SettingsSectionKind.Plugins => "歌词源插件",
         SettingsSectionKind.Diagnostic => "诊断日志",
@@ -330,6 +334,8 @@ public sealed partial class SettingsSectionViewModel : ObservableObject
         SettingsSectionKind.DesktopLyric => "桌面歌词开关与显示方式",
         SettingsSectionKind.General => "音量、均衡器、缓存与存储",
         SettingsSectionKind.LocalMusic => "扫描目录、重新扫描与曲库统计",
+        SettingsSectionKind.NetworkSync => "CatClaw Server 地址、密钥与同步",
+        SettingsSectionKind.LyricRules => "批量转换、匹配与写词共用的歌词规则",
         SettingsSectionKind.Ai => "服务商地址、密钥与模型；密钥只存本机",
         SettingsSectionKind.Plugins => "放入 plugins/<id>/plugin.json 后重新扫描",
         SettingsSectionKind.Diagnostic => "日志目录与诊断包导出",
@@ -341,6 +347,8 @@ public sealed partial class SettingsSectionViewModel : ObservableObject
     public bool IsDesktopLyric => Section == SettingsSectionKind.DesktopLyric;
     public bool IsGeneral => Section == SettingsSectionKind.General;
     public bool IsLocalMusic => Section == SettingsSectionKind.LocalMusic;
+    public bool IsNetworkSync => Section == SettingsSectionKind.NetworkSync;
+    public bool IsLyricRules => Section == SettingsSectionKind.LyricRules;
     public bool IsAi => Section == SettingsSectionKind.Ai;
     public bool IsPlugins => Section == SettingsSectionKind.Plugins;
     public bool IsDiagnostic => Section == SettingsSectionKind.Diagnostic;
@@ -2918,6 +2926,8 @@ public sealed partial class SettingsSectionViewModel : ObservableObject
         "appearance" => SettingsSectionKind.Appearance,
         "desktop-lyric" => SettingsSectionKind.DesktopLyric,
         "local-music" => SettingsSectionKind.LocalMusic,
+        "network-sync" => SettingsSectionKind.NetworkSync,
+        "lyric-rules" => SettingsSectionKind.LyricRules,
         "ai" => SettingsSectionKind.Ai,
         "plugins" => SettingsSectionKind.Plugins,
         "diagnostic" => SettingsSectionKind.Diagnostic,

@@ -29,6 +29,12 @@ public sealed partial class SettingsPage : Page
         => ViewModel.OpenSectionCommand.Execute("local-music");
     private void OnGeneralClick(object sender, RoutedEventArgs e)
         => ViewModel.OpenSectionCommand.Execute("general");
+    private void OnNetworkSyncClick(object sender, RoutedEventArgs e)
+        => ViewModel.OpenSectionCommand.Execute("network-sync");
+
+    private void OnLyricRulesClick(object sender, RoutedEventArgs e)
+        => ViewModel.OpenSectionCommand.Execute("lyric-rules");
+
     private void OnPluginsClick(object sender, RoutedEventArgs e)
         => ViewModel.OpenSectionCommand.Execute("plugins");
     private void OnAiClick(object sender, RoutedEventArgs e)

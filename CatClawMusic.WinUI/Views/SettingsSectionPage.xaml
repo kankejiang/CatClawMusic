@@ -486,6 +486,9 @@
                         </StackPanel>
                     </Border>
 
+                </StackPanel>
+
+                <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.IsNetworkSync, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                     <!-- CatClaw Server 同步：地址/Key/分页 + 测试连接 + 立即同步 -->
                     <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
                             BorderThickness="1" CornerRadius="22" Padding="16">
@@ -962,6 +965,9 @@
                         </StackPanel>
                     </Border>
 
+                </StackPanel>
+
+                <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.IsLyricRules, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                     <!-- 歌词规则（Lyrico）：预览、批量转换与写词共用这一份 -->
                     <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
                             BorderThickness="1" CornerRadius="22" Padding="16">

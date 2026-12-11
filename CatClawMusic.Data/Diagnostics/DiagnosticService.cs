@@ -17,9 +17,40 @@ public sealed class DiagnosticService : IDiagnosticService
     public DiagnosticService(IAppPaths paths, DiagnosticRingBuffer? ring = null)
     {
         _paths = paths;
-        LogDirectory = Path.Combine(paths.DataDirectory, "logs");
-        Directory.CreateDirectory(LogDirectory);
-        _ring = ring ?? DiagnosticLogRing.ForDirectory(LogDirectory);
+        LogDirectory = ResolveLogDirectory(paths);
+
+        // 受限用户配置（或沙箱）下目录可能不可写：环读取失败就退化成纯内存日志，
+        // 不能因为「诊断日志」把整个设置页/DI 拖崩。
+        _ring = ring;
+        if (_ring is null)
+        {
+            try { _ring = DiagnosticLogRing.ForDirectory(LogDirectory); }
+            catch { _ring = new DiagnosticRingBuffer(); }
+        }
+    }
+
+    /// <summary>优先应用数据目录下的 logs；不可写时回退系统临时目录。</summary>
+    private static string ResolveLogDirectory(IAppPaths paths)
+    {
+        string preferred = Path.Combine(paths.DataDirectory, "logs");
+        try
+        {
+            Directory.CreateDirectory(preferred);
+            return preferred;
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+
+        string fallback = Path.Combine(Path.GetTempPath(), "CatClawMusic", "logs");
+        try
+        {
+            Directory.CreateDirectory(fallback);
+            return fallback;
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+
+        return preferred;
     }
 
     public string LogDirectory { get; }

@@ -158,6 +158,28 @@
                                 </Grid>
                             </Button>
                             <Rectangle Height="1" Fill="#12FFFFFF" Margin="66,0,0,0" />
+                            <Button Style="{StaticResource HubRowButton}" Click="OnNetworkSyncClick">
+                                <Grid Padding="14,12" ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="38" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="16" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="38" Height="38" CornerRadius="12"
+                                            Background="#288FA3CC" BorderBrush="#3D8FA3CC" BorderThickness="1">
+                                        <FontIcon Glyph="&#xE895;" FontSize="20" Foreground="{StaticResource AccentBrush}" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                        <TextBlock Text="网络同步" FontSize="15" FontWeight="SemiBold" />
+                                        <TextBlock Text="CatClaw Server 地址、密钥与同步" FontSize="12" Opacity="0.75"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
+                                              Foreground="{StaticResource TextSecondaryBrush}" />
+                                </Grid>
+                            </Button>
+                            <Rectangle Height="1" Fill="#12FFFFFF" Margin="66,0,0,0" />
                             <Button Style="{StaticResource HubRowButton}" Command="{x:Bind ViewModel.OpenDownloadsCommand}">
                                 <Grid Padding="14,12" ColumnSpacing="14">
                                     <Grid.ColumnDefinitions>
@@ -205,6 +227,28 @@
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                                         <TextBlock Text="歌词源插件" FontSize="15" FontWeight="SemiBold" />
                                         <TextBlock Text="插件目录扫描与订阅源" FontSize="12" Opacity="0.75"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
+                                              Foreground="{StaticResource TextSecondaryBrush}" />
+                                </Grid>
+                            </Button>
+                            <Rectangle Height="1" Fill="#12FFFFFF" Margin="66,0,0,0" />
+                            <Button Style="{StaticResource HubRowButton}" Click="OnLyricRulesClick">
+                                <Grid Padding="14,12" ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="38" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="16" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="38" Height="38" CornerRadius="12"
+                                            Background="#288FA3CC" BorderBrush="#3D8FA3CC" BorderThickness="1">
+                                        <FontIcon Glyph="&#xE8E9;" FontSize="20" Foreground="{StaticResource AccentBrush}" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                        <TextBlock Text="歌词规则" FontSize="15" FontWeight="SemiBold" />
+                                        <TextBlock Text="批量转换、匹配与写词共用的规则" FontSize="12" Opacity="0.75"
                                                    Foreground="{StaticResource TextSecondaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>

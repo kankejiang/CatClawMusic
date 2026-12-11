@@ -14,7 +14,10 @@ public sealed class AppPaths : IAppPaths
             ?? Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "CatClawMusic");
-        Directory.CreateDirectory(DataDirectory);
+        // 受限环境（只读配置目录/沙箱）创建失败不致命：后续写入各自有失败兜底。
+        try { Directory.CreateDirectory(DataDirectory); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
         CoversDirectory = Path.Combine(DataDirectory, "covers");
         LogsDirectory = Path.Combine(DataDirectory, "logs");
         DatabasePath = Path.Combine(DataDirectory, "catclaw.db");
