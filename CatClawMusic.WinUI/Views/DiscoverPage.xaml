@@ -184,6 +184,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
             <Grid Margin="18,4,18,8" ColumnSpacing="10">
@@ -254,12 +255,49 @@
                           ScrollViewer.VerticalScrollBarVisibility="Disabled" />
             </StackPanel>
 
-            <ListView Grid.Row="3" x:Name="SearchList" Margin="12,0,12,12"
+            <!-- 在线结果（网易云）：本地结果先出，在线结果异步补进 -->
+            <StackPanel Grid.Row="3" Margin="18,2,18,4"
+                        Visibility="{x:Bind ViewModel.ShowSearchOnline, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                <Grid Margin="2,0,2,4">
+                    <TextBlock Text="在线音乐" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                    <TextBlock HorizontalAlignment="Right" FontSize="10.5"
+                               Text="{x:Bind ViewModel.SearchOnlineStatus, Mode=OneWay}"
+                               Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" MaxWidth="280" />
+                </Grid>
+                <ListView ItemsSource="{x:Bind ViewModel.SearchOnline}" MaxHeight="176"
+                          SelectionMode="None" Background="Transparent" BorderThickness="0"
+                          IsItemClickEnabled="True" ItemClick="OnOnlineResultClick">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:OnlineSearchRow">
+                            <Border Background="#10FFFFFF" CornerRadius="12" Padding="12,8" Margin="0,2">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="1">
+                                        <TextBlock Text="{x:Bind Title}" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind Subtitle}" FontSize="10.5"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{x:Bind DurationText}" FontSize="10.5"
+                                               Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </StackPanel>
+
+            <ListView Grid.Row="4" x:Name="SearchList" Margin="12,0,12,12"
                       Background="Transparent" BorderThickness="0"
                       ItemTemplate="{StaticResource SearchSongTemplate}"
                       SelectionMode="None" IsItemClickEnabled="True"
                       ItemClick="OnSearchResultClick" />
-            <TextBlock Grid.Row="3" x:Name="SearchEmpty" Text="没有找到匹配的歌曲"
+            <TextBlock Grid.Row="4" x:Name="SearchEmpty" Text="没有找到匹配的歌曲"
                        FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
                        HorizontalAlignment="Center" VerticalAlignment="Center"
                        Visibility="Collapsed" />

@@ -1,10 +1,19 @@
 using System.Collections.ObjectModel;
 using CatClawMusic.Core.Abstractions;
+using CatClawMusic.Core.Models;
+using CatClawMusic.Core.Netease;
 using CatClawMusic.Core.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace CatClawMusic.WinUI.ViewModels;
+
+/// <summary>全局搜索里的在线结果行（来自网易云，点击直接在线播放）。</summary>
+public sealed record OnlineSearchRow(string Id, string Title, string Artist, string Album, int DurationSeconds)
+{
+    public string Subtitle => string.IsNullOrWhiteSpace(Album) ? Artist : $"{Artist} · {Album}";
+    public string DurationText => $"{Math.Max(0, DurationSeconds) / 60}:{Math.Max(0, DurationSeconds) % 60:00}";
+}
 
 /// <summary>
 /// 发现页 VM：对齐 Android SearchScreen / DiscoverScreens 的横屏舞台。
@@ -16,6 +25,8 @@ public sealed partial class DiscoverViewModel : ObservableObject
     private readonly INavigationService _navigation;
     private readonly ISettingsStore _settingsStore;
     private readonly IUiDispatcher _ui;
+    private readonly INeteaseService _netease;
+    private readonly IPlaybackService _playback;
 
     private SongRow? _hero;
     private IReadOnlyList<SongRow> _recommendations = Array.Empty<SongRow>();
@@ -29,12 +40,16 @@ public sealed partial class DiscoverViewModel : ObservableObject
         LibraryViewModel library,
         INavigationService navigation,
         ISettingsStore settingsStore,
-        IUiDispatcher ui)
+        IUiDispatcher ui,
+        INeteaseService netease,
+        IPlaybackService playback)
     {
         _library = library;
         _navigation = navigation;
         _settingsStore = settingsStore;
         _ui = ui;
+        _netease = netease;
+        _playback = playback;
         _ = LoadSearchHistoryAsync();
     }
 
@@ -57,6 +72,54 @@ public sealed partial class DiscoverViewModel : ObservableObject
     public ObservableCollection<SongRow> SearchResults { get; } = new();
     public ObservableCollection<AlbumRow> SearchAlbums { get; } = new();
     public ObservableCollection<ArtistRow> SearchArtists { get; } = new();
+
+    /// <summary>在线（网易云）搜索结果；离线/失败时为空并给状态提示。</summary>
+    public ObservableCollection<OnlineSearchRow> SearchOnline { get; } = new();
+
+    private CancellationTokenSource? _onlineSearchCts;
+    private bool _hasSearchOnline;
+    private bool _searchOnlineLoading;
+    private string _searchOnlineStatus = "";
+
+    public bool HasSearchOnline
+    {
+        get => _hasSearchOnline;
+        private set
+        {
+            if (_hasSearchOnline == value) return;
+            _hasSearchOnline = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowSearchOnline));
+        }
+    }
+
+    public bool SearchOnlineLoading
+    {
+        get => _searchOnlineLoading;
+        private set
+        {
+            if (_searchOnlineLoading == value) return;
+            _searchOnlineLoading = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowSearchOnline));
+        }
+    }
+
+    public string SearchOnlineStatus
+    {
+        get => _searchOnlineStatus;
+        private set
+        {
+            if (_searchOnlineStatus == value) return;
+            _searchOnlineStatus = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowSearchOnline));
+        }
+    }
+
+    /// <summary>查询非空且（有结果/正在搜/有状态）时展示在线区。</summary>
+    public bool ShowSearchOnline =>
+        _query.Trim().Length > 0 && (_hasSearchOnline || _searchOnlineLoading || _searchOnlineStatus.Length > 0);
 
     /// <summary>搜索历史（最近在前，持久化在 settings.json）。</summary>
     public ObservableCollection<string> SearchHistory { get; } = new();
@@ -211,7 +274,11 @@ public sealed partial class DiscoverViewModel : ObservableObject
         HasSearchArtists = false;
 
         string q = Query.Trim();
-        if (q.Length == 0) return;
+        if (q.Length == 0)
+        {
+            ResetOnlineSearch();
+            return;
+        }
 
         foreach (SongRow row in _library.State.Songs
                      .Where(song => song.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
@@ -239,11 +306,92 @@ public sealed partial class DiscoverViewModel : ObservableObject
 
         HasSearchAlbums = SearchAlbums.Count > 0;
         HasSearchArtists = SearchArtists.Count > 0;
+        StartOnlineSearch(q);
+    }
+
+    /// <summary>取消并清空在线搜索（查询为空/关闭搜索时）。</summary>
+    private void ResetOnlineSearch()
+    {
+        _onlineSearchCts?.Cancel();
+        _onlineSearchCts?.Dispose();
+        _onlineSearchCts = null;
+        SearchOnline.Clear();
+        HasSearchOnline = false;
+        SearchOnlineLoading = false;
+        SearchOnlineStatus = "";
+    }
+
+    /// <summary>本地结果立即出，在线结果防抖后异步补进（对齐 Android SearchScreen 的在线来源）。</summary>
+    private void StartOnlineSearch(string query)
+    {
+        _onlineSearchCts?.Cancel();
+        _onlineSearchCts?.Dispose();
+        var cts = new CancellationTokenSource(TimeSpan.FromSeconds(9));
+        _onlineSearchCts = cts;
+
+        SearchOnline.Clear();
+        HasSearchOnline = false;
+        SearchOnlineLoading = true;
+        SearchOnlineStatus = "正在搜索在线音乐…";
+        _ = SearchOnlineAsync(query, cts.Token);
+    }
+
+    private async Task SearchOnlineAsync(string query, CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(450, ct).ConfigureAwait(true);
+
+            IReadOnlyList<OnlineTrack>? tracks =
+                await _netease.SearchSongsAsync(query, 1, 10, ct).ConfigureAwait(true);
+            if (ct.IsCancellationRequested) return;
+
+            SearchOnline.Clear();
+            foreach (OnlineTrack track in tracks ?? Array.Empty<OnlineTrack>())
+            {
+                SearchOnline.Add(new OnlineSearchRow(
+                    track.Id, track.Title, track.Artist, track.Album, track.DurationSeconds));
+            }
+
+            HasSearchOnline = SearchOnline.Count > 0;
+            SearchOnlineStatus = HasSearchOnline ? "来自网易云 · 点击直接播放" : "没有在线结果";
+            SearchOnlineLoading = false;
+        }
+        catch (OperationCanceledException)
+        {
+            // 新查询已接管，保留新状态。
+        }
+        catch (Exception ex)
+        {
+            if (ct.IsCancellationRequested) return;
+            SearchOnlineStatus = "在线搜索失败：" + ex.Message;
+            SearchOnlineLoading = false;
+        }
+    }
+
+    /// <summary>点击在线结果：解析流地址 → 映射成在线 Song（负数 id / netease: 前缀）→ 播放。</summary>
+    public async Task PlayOnlineAsync(OnlineSearchRow? row)
+    {
+        if (row is null) return;
+        try
+        {
+            SearchOnlineStatus = $"正在解析《{row.Title}》…";
+            string streamUrl = await _netease.ResolveStreamAsync(row.Id).ConfigureAwait(true);
+            string? lyricsPath = await _netease.GetLyricsFileAsync(row.Id).ConfigureAwait(true);
+            var track = new OnlineTrack(
+                row.Id, row.Title, row.Artist, row.Album, row.DurationSeconds, null, false, false);
+            Song song = OnlineSongMap.ToSong(track, streamUrl, lyricsPath);
+            await _playback.PlayAsync(new[] { song }, 0).ConfigureAwait(true);
+            SearchOnlineStatus = "正在播放：" + row.Title;
+        }
+        catch (Exception ex)
+        {
+            SearchOnlineStatus = "在线播放失败：" + ex.Message;
+        }
     }
 
     [RelayCommand]
-    private void ToggleSearch()
-    {
+    private void ToggleSearch()    {
         SearchOpen = !SearchOpen;
         if (!SearchOpen) SetQuery("");
     }

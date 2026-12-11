@@ -52,6 +52,11 @@ public sealed partial class DiscoverPage : Page
         UpdateSearchEmpty();
     }
 
+    private async void OnOnlineResultClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is OnlineSearchRow row) await ViewModel.PlayOnlineAsync(row);
+    }
+
     private void OnSearchResultClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is SongRow row)

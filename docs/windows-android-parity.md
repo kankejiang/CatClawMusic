@@ -38,7 +38,7 @@
 ## 仍缺（建议按此顺序补）
 
 1. **AI 对话补齐**：语音输入、图片/文件附件、Agent 计划面板（Android `ChatPlusHost.kt`、`AgentToolCards.kt`）；Markdown 与 TTS 已完成。
-2. **设置项对齐（第三批）**：迁移下载目录、播客/通知等剩余 Android 通用设置项逐项核对。
+2. **搜索在线/插件源第二批**：在线结果支持续页与歌单/艺人联动；插件源搜索结果（Android SearchScreen 的 sourceFilter）。
 2. **独立搜索页**：Android 搜索页支持图片/在线源结果；WinUI 只有本地库结果（无在线/插件源搜索）。
 3. **播放页细节对齐**：黑胶唱片、卡拉OK 字效已完成；歌词行渐变/背景动效仍可与 `PlayingParts.kt` 逐项比对。
 4. **本地音乐设置细化**：Android `LocalMusicSettingsScreen` 的扫描排除规则、自动扫描等，WinUI 需对齐字段。
