@@ -57,6 +57,11 @@ public sealed partial class ShellWindow : Window
         _hwnd = hwnd;
         Interop.DwmEffects.RoundCorners(hwnd);
         Interop.DwmEffects.NoBorder(hwnd);
+        if (Environment.GetEnvironmentVariable("CATCLAW_ALLOW_CAPTURE") != "1")
+        {
+            Interop.DwmEffects.ExcludeFromCapture(hwnd);
+        }
+        Effects.SkiaGlassLayer.SetCaptureWindow(hwnd);
         // 真·透视桌面。远程会话（RDP）里 DWM 的亚克力/云母材质会被降级成实色，
         // 所以要分两条路：本地用桌面亚克力模糊；远程用纯 alpha 透明 + 中等白霜。
         _remoteSession = Interop.DwmEffects.IsRemoteSession();

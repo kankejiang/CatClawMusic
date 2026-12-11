@@ -1,371 +1,389 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using CatClawMusic.Core.Theme;
-using LiquidGlass.Skia;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media.Imaging;
 using SkiaSharp;
-using Windows.Storage.Streams;
+using SkiaSharp.Views.Windows;
 
 namespace CatClawMusic.WinUI.Effects;
 
 /// <summary>
-/// 液态玻璃层（Skia 渲染，静态帧 + 后台线程）：
-/// 先在后台线程把「流光背景 + 液态玻璃面板（折射 / 色散 / 模糊）」渲染成位图，
-/// 再作为普通 Image 铺在 Shell 底层。这样不占用 UI 线程、也不会触发重绘风暴。
-/// 面板布局 / 主题变化时重新渲染一帧。
+/// 实时毛玻璃 + 液态玻璃 UI 层。
+/// 后台线程用 GDI 持续截取「本窗口下面」的屏幕画面（窗口本身已用
+/// SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE) 排除在截屏之外，
+/// 所以抓到的是下层窗口/桌面的实时画面），降采样 + 高斯模糊后铺满窗口；
+/// 上层再用轻量玻璃面板画高光/描边/半透明填充，就是实时亚克力 + 液态玻璃质感。
 /// </summary>
 public sealed partial class SkiaGlassLayer : Grid
 {
     /// <summary>一块玻璃面板的布局（DIP）。</summary>
     public sealed record PanelSpec(double X, double Y, double Width, double Height, double Radius);
 
-    private readonly Image _image;
+    /// <summary>启动时截的桌面（在窗口出现前），作为首帧占位素材。</summary>
+    public static byte[]? CapturedBackground { get; set; }
+
+    private const int CaptureIntervalMs = 120;
+    private const int FrameWidth = 420;
+
+    private readonly SKXamlCanvas _canvas;
     private readonly object _sync = new();
-    private readonly List<PanelSpec> _panels = new();
+    private readonly CancellationTokenSource _cts = new();
+    private List<PanelSpec> _panels = new();
+    private SKImage? _frame;
+    private SKImage? _placeholder;
     private bool _dark;
     private double? _coverHue;
-    private float _time;
-    private bool _renderRunning;
-    private bool _renderQueued;
+    private bool _captureStarted;
 
     public SkiaGlassLayer()
     {
         IsHitTestVisible = false;
-        _image = new Image
+        _canvas = new SKXamlCanvas { IsHitTestVisible = false };
+        _canvas.PaintSurface += OnPaintSurface;
+        Children.Add(_canvas);
+        SizeChanged += (_, _) => _canvas.Invalidate();
+        Loaded += (_, _) => StartCapture();
+        Unloaded += (_, _) =>
         {
-            Stretch = Microsoft.UI.Xaml.Media.Stretch.Fill,
-            IsHitTestVisible = false,
-        };
-        Children.Add(_image);
-        SizeChanged += (_, e) =>
-        {
-            ScheduleRender();
+            _cts.Cancel();
         };
     }
 
-    /// <summary>更新需要画玻璃的面板（导航栏 / 内容托板 / 迷你播放条）。</summary>
+    /// <summary>更新需要画玻璃的面板（标题栏 / 导航栏 / 内容托板 / 迷你播放条）。</summary>
     public void UpdatePanels(IReadOnlyList<PanelSpec> panels)
     {
         lock (_sync)
         {
-            _panels.Clear();
-            _panels.AddRange(panels);
+            _panels = new List<PanelSpec>(panels);
         }
-        ScheduleRender();
+        _canvas.Invalidate();
     }
 
-    /// <summary>主题：空闲浅色白珍珠 / 播放深色封面着色。</summary>
+    /// <summary>主题：空闲浅色白玻璃 / 播放深色封面着色。</summary>
     public void SetTheme(bool dark, double? coverHue)
     {
         lock (_sync)
         {
             _dark = dark;
             _coverHue = coverHue;
-            _time = 0f;
         }
-        ScheduleRender();
+        _canvas.Invalidate();
     }
 
-    /// <summary>空闲/播放切换时的渐变动画可以预渲染多帧；当前先静态一帧。</summary>
-    public void Advance(float dt)
+    private void StartCapture()
     {
-        _time += dt;
-    }
+        if (_captureStarted) return;
+        _captureStarted = true;
 
-    private void ScheduleRender()
-    {
-        lock (_sync)
-        {
-            if (_renderRunning)
-            {
-                _renderQueued = true;
-                return;
-            }
-        }
-        _ = RenderAsync();
-    }
-
-    private async Task RenderAsync()
-    {
-        // 读取当前状态快照
-        List<PanelSpec> panels;
-        bool dark;
-        double? hue;
-        float time;
-        int dipWidth;
-        int dipHeight;
-        lock (_sync)
-        {
-            _renderRunning = true;
-            panels = new List<PanelSpec>(_panels);
-            dark = _dark;
-            hue = _coverHue;
-            time = _time;
-            dipWidth = (int)Math.Round(ActualWidth);
-            dipHeight = (int)Math.Round(ActualHeight);
-        }
-
-        try
-        {
-            if (dipWidth < 80 || dipHeight < 80) return;
-
-            byte[] png = await Task.Run(() => RenderPng(panels, dark, hue, time, dipWidth, dipHeight));
-            if (png.Length == 0) return;
-
-            DispatcherQueue.TryEnqueue(() => _ = ShowPngAsync(png));
-        }
-        finally
-        {
-            bool rerun;
-            lock (_sync)
-            {
-                _renderRunning = false;
-                rerun = _renderQueued;
-                _renderQueued = false;
-            }
-            if (rerun)
-            {
-                _ = RenderAsync();
-            }
-        }
-    }
-
-
-    private async Task ShowPngAsync(byte[] png)
-    {
-        try
-        {
-            using var stream = new InMemoryRandomAccessStream();
-            using (var writer = new DataWriter(stream.GetOutputStreamAt(0)))
-            {
-                writer.WriteBytes(png);
-                await writer.StoreAsync();
-                writer.DetachStream();
-            }
-            stream.Seek(0);
-            var bitmap = new BitmapImage();
-            await bitmap.SetSourceAsync(stream);
-            _image.Source = bitmap;
-        }
-        catch (Exception ex)
-        {
-        }
-    }
-
-    private static byte[] RenderPng(
-        List<PanelSpec> panels, bool dark, double? coverHue, float time, int dipWidth, int dipHeight)
-    {
-        try
-        {
-            // 低分辨率渲染再放大：玻璃是模糊材质，1/2 分辨率已足够，
-            // CPU Skia 的着色器成本按面积下降 4 倍。
-            float scale = Math.Min(1f, 1000f / dipWidth);
-            int width = Math.Max(1, (int)(dipWidth * scale));
-            int height = Math.Max(1, (int)(dipHeight * scale));
-            float dipToRender = width / (float)dipWidth;
-
-            using var surface = SKSurface.Create(new SKImageInfo(
-                width, height, SKColorType.Bgra8888, SKAlphaType.Opaque, SKColorSpace.CreateSrgb()));
-            if (surface is null) return Array.Empty<byte>();
-            SKCanvas canvas = surface.Canvas;
-            canvas.Clear(SKColors.Black);
-
-            // 1) 流光背景
-            DrawBackdrop(canvas, width, height, dipToRender, dark, coverHue, time);
-            using var snapshot = surface.Snapshot();
-
-            // 2) 液态玻璃面板
-            using var painter = new GlassPainter();
-            painter.SetSource(snapshot);
-            var options = dark
-                ? new GlassSurfaceOptions(Dark: true, TintAmount: 26, Density: Math.Max(1f, dipToRender))
-                : new GlassSurfaceOptions(Dark: false, TintAmount: 18, Density: Math.Max(1f, dipToRender));
-
-            foreach (PanelSpec panel in panels)
-            {
-                var rect = new SKRect(
-                    (float)panel.X * dipToRender,
-                    (float)panel.Y * dipToRender,
-                    (float)(panel.X + panel.Width) * dipToRender,
-                    (float)(panel.Y + panel.Height) * dipToRender);
-                if (rect.Width <= 1 || rect.Height <= 1) continue;
-                painter.DrawSurface(canvas, rect, (float)panel.Radius * dipToRender, options);
-            }
-
-            using var output = surface.Snapshot();
-            using var data = output.Encode(SKEncodedImageFormat.Png, 90);
-            return data.ToArray();
-        }
-        catch (Exception ex)
-        {
-            return Array.Empty<byte>();
-        }
-    }
-
-    /// <summary>启动时截取的桌面（PNG），作为毛玻璃背景素材。</summary>
-    public static byte[]? CapturedBackground { get; set; }
-
-    private static SKImage? _wallpaper;
-    private static bool _wallpaperLoaded;
-
-    /// <summary>桌面壁纸（磨砂背景的来源）。优先系统转码后的壁纸文件，其次内置壁纸。</summary>
-    private static SKImage? GetWallpaper()
-    {
-        if (_wallpaperLoaded) return _wallpaper;
-        _wallpaperLoaded = true;
-
-        // 优先：启动时截取的桌面（有图标/窗口等真实细节，毛玻璃和折射才看得出来）
+        // 首帧占位：启动时截的桌面，避免出现一瞬间空白
         try
         {
             if (CapturedBackground is { Length: > 0 } png)
             {
                 using var data = SKData.CreateCopy(png);
-                _wallpaper = SKImage.FromEncodedData(data);
-                if (_wallpaper is not null) return _wallpaper;
+                _placeholder = SKImage.FromEncodedData(data);
             }
         }
         catch { }
 
-        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string[] candidates =
-        {
-            Path.Combine(local, "Microsoft", "Windows", "Themes", "TranscodedWallpaper"),
-            @"C:\Windows\Web\Wallpaper\Windows\img0.jpg",
-            @"C:\Windows\Web\Wallpaper\Spotlight\img14.jpg",
-            @"C:\Windows\Web\Wallpaper\ThemeA\img20.jpg",
-        };
-        foreach (string path in candidates)
+        _ = Task.Run(CaptureLoopAsync);
+    }
+
+    private async Task CaptureLoopAsync()
+    {
+        while (!_cts.IsCancellationRequested)
         {
             try
             {
-                if (!File.Exists(path)) continue;
-                using var bitmap = SKBitmap.Decode(path);
-                if (bitmap is null || bitmap.Width < 32 || bitmap.Height < 32) continue;
-                _wallpaper = SKImage.FromBitmap(bitmap);
-                if (_wallpaper is not null) break;
+                SKImage? frame = CaptureFrame();
+                if (frame is not null)
+                {
+                    Interlocked.Exchange(ref _frame, frame);
+                    DispatcherQueue.TryEnqueue(() => _canvas.Invalidate());
+                }
             }
             catch { }
+
+            try { await Task.Delay(CaptureIntervalMs, _cts.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { break; }
         }
-        return _wallpaper;
     }
 
-    /// <summary>整窗背景：高斯模糊的桌面壁纸（毛玻璃），壁纸缺失时退回程序化流光。</summary>
-    private static void DrawBackdrop(
-        SKCanvas canvas, int width, int height, float scale,
-        bool dark, double? coverHue, float time)
+    /// <summary>截取本窗口下面的实时画面：屏幕 → 裁到窗口区域 → 降采样 → 高斯模糊 + 霜罩。</summary>
+    private static SKImage? CaptureFrame()
     {
-        SKImage? wallpaper = GetWallpaper();
-        if (wallpaper is null)
+        try
         {
-            DrawAurora(canvas, width, height, scale, dark, coverHue, time);
-            return;
+            int screenWidth = GetSystemMetrics(0);
+            int screenHeight = GetSystemMetrics(1);
+            IntPtr hwnd = GetForegroundCaptureWindow();
+            if (hwnd == IntPtr.Zero || screenWidth <= 0 || screenHeight <= 0) return null;
+            if (!GetWindowRect(hwnd, out RECT windowRect)) return null;
+
+            int windowWidth = windowRect.Right - windowRect.Left;
+            int windowHeight = windowRect.Bottom - windowRect.Top;
+            if (windowWidth < 120 || windowHeight < 120) return null;
+
+            using var screen = new System.Drawing.Bitmap(screenWidth, screenHeight);
+            using (var graphics = System.Drawing.Graphics.FromImage(screen))
+            {
+                graphics.CopyFromScreen(0, 0, 0, 0, new System.Drawing.Size(screenWidth, screenHeight));
+            }
+
+            int frameWidth = FrameWidth;
+            int frameHeight = Math.Max(2, windowWidth == 0 ? 2 : frameWidth * windowHeight / windowWidth);
+            using var small = new System.Drawing.Bitmap(frameWidth, frameHeight);
+            using (var graphics = System.Drawing.Graphics.FromImage(small))
+            {
+                graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
+                graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                graphics.DrawImage(
+                    screen,
+                    new System.Drawing.Rectangle(0, 0, frameWidth, frameHeight),
+                    new System.Drawing.Rectangle(windowRect.Left, windowRect.Top, windowWidth, windowHeight),
+                    System.Drawing.GraphicsUnit.Pixel);
+            }
+
+
+            // 小图 → SKBitmap：模糊 + 霜罩（不走 PNG 编解码，省 CPU）
+            using SKBitmap? source = BitmapToSkBitmap(small);
+            if (source is null) return null;
+            var targetInfo = new SKImageInfo(
+                frameWidth, frameHeight, SKColorType.Bgra8888, SKAlphaType.Opaque, SKColorSpace.CreateSrgb());
+            var target = new SKBitmap(targetInfo);
+            using (var canvas = new SKCanvas(target))
+            {
+                canvas.Clear(SKColors.Black);
+                float sigma = Math.Max(3f, frameWidth / 90f);
+                using var sourceImage = SKImage.FromBitmap(source);
+                using var blurPaint = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(sigma, sigma) };
+                canvas.DrawImage(
+                    sourceImage,
+                    new SKRect(0, 0, frameWidth, frameHeight),
+                    new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear),
+                    blurPaint);
+
+                // 霜罩：让下层窗口的细节柔化，同时保证本应用内容可读
+                using (var wash = new SKPaint { Color = new SKColor(248, 250, 255, 110) })
+                {
+                    canvas.DrawRect(new SKRect(0, 0, frameWidth, frameHeight), wash);
+                }
+                using (var glow = new SKPaint
+                {
+                    Shader = SKShader.CreateLinearGradient(
+                        new SKPoint(0, 0), new SKPoint(0, frameHeight * 0.55f),
+                        new[] { new SKColor(255, 255, 255, 90), new SKColor(255, 255, 255, 0) },
+                        null,
+                        SKShaderTileMode.Clamp),
+                })
+                {
+                    canvas.DrawRect(new SKRect(0, 0, frameWidth, frameHeight * 0.55f), glow);
+                }
+            }
+
+            if (Environment.GetEnvironmentVariable("CATCLAW_SAVE_FRAME") == "1")
+            {
+                try
+                {
+                    string path = Path.Combine(AppContext.BaseDirectory, "capture-frame.png");
+                    if (!File.Exists(path))
+                    {
+                        using var saved = target.Encode(SKEncodedImageFormat.Png, 90);
+                        if (saved is not null) File.WriteAllBytes(path, saved.ToArray());
+                    }
+                }
+                catch { }
+            }
+
+            return SKImage.FromBitmap(target);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>System.Drawing.Bitmap → SKBitmap（像素拷进去，SKBitmap 自己持有内存）。</summary>
+    private static SKBitmap? BitmapToSkBitmap(System.Drawing.Bitmap bitmap)
+    {
+        var info = new SKImageInfo(bitmap.Width, bitmap.Height, SKColorType.Bgra8888, SKAlphaType.Opaque);
+        var target = new SKBitmap(info);
+        var data = bitmap.LockBits(
+            new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height),
+            System.Drawing.Imaging.ImageLockMode.ReadOnly,
+            System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        try
+        {
+            IntPtr targetPixels = target.GetPixels();
+            int sourceStride = data.Stride;
+            int targetStride = target.RowBytes;
+            var row = new byte[Math.Min(sourceStride, targetStride)];
+            int copyBytes = Math.Min(sourceStride, targetStride);
+            for (int y = 0; y < bitmap.Height; y++)
+            {
+                Marshal.Copy(IntPtr.Add(data.Scan0, y * sourceStride), row, 0, copyBytes);
+                Marshal.Copy(row, 0, IntPtr.Add(targetPixels, y * targetStride), copyBytes);
+            }
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
+        }
+        return target;
+    }
+    private void OnPaintSurface(object? sender, SKPaintSurfaceEventArgs e)
+    {
+        SKCanvas canvas = e.Surface.Canvas;
+        int pixelWidth = e.Info.Width;
+        int pixelHeight = e.Info.Height;
+        canvas.Clear(SKColors.Black);
+
+        float dipToPixel = (float)(pixelWidth / Math.Max(1.0, ActualWidth));
+        bool dark;
+        double? coverHue;
+        lock (_sync)
+        {
+            dark = _dark;
+            coverHue = _coverHue;
         }
 
-        // cover 铺满 + 高斯模糊
-        float cover = Math.Max((float)width / wallpaper.Width, (float)height / wallpaper.Height);
-        float drawWidth = wallpaper.Width * cover;
-        float drawHeight = wallpaper.Height * cover;
-        float left = (width - drawWidth) * 0.5f;
-        float top = (height - drawHeight) * 0.5f;
-        float sigma = Math.Max(6f, 16f * scale);
-        using (var blurPaint = new SKPaint
+        SKImage? frame = Volatile.Read(ref _frame);
+        if (frame is not null)
         {
-            IsAntialias = true,
-            ImageFilter = SKImageFilter.CreateBlur(sigma, sigma),
-        })
-        {
-            canvas.DrawImage(
-                wallpaper,
-                new SKRect(left, top, left + drawWidth, top + drawHeight),
-                new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear),
-                blurPaint);
+            DrawCover(canvas, frame, pixelWidth, pixelHeight);
         }
-
-        // 磨砂白/暗罩：保证内容可读，同时留下壁纸的色彩
-        using (var wash = new SKPaint
+        else if (_placeholder is not null)
         {
-            Color = dark
-                ? new SKColor(14, 18, 28, 140)
-                : new SKColor(250, 251, 255, 120),
-        })
-        {
-            canvas.DrawRect(new SKRect(0, 0, width, height), wash);
-        }
-
-        // 主题光晕：空闲浅彩 / 播放封面主色
-        if (dark)
-        {
-            double hue = coverHue ?? 0;
-            DrawBlob(canvas, width, height, 0.30, 0.28, 0.52, Hsl(hue, 0.60, 0.32, 0.34));
-            DrawBlob(canvas, width, height, 0.74, 0.62, 0.52, Hsl(hue + 52, 0.55, 0.28, 0.28));
+            DrawCover(canvas, _placeholder, pixelWidth, pixelHeight);
         }
         else
         {
-            DrawBlob(canvas, width, height, 0.26, 0.30, 0.52, new SKColor(255, 255, 255, 120));
-            DrawBlob(canvas, width, height, 0.72, 0.66, 0.55, new SKColor(190, 210, 245, 70));
+            DrawAurora(canvas, pixelWidth, pixelHeight, dipToPixel, dark, coverHue, 0f);
         }
 
-        // 细颗粒：磨砂玻璃的通用质感，同时让玻璃内外的模糊差肉眼可辨
-        using (var grain = new SKPaint { Color = new SKColor(255, 255, 255, dark ? (byte)10 : (byte)26) })
+        DrawGlassPanels(canvas, dipToPixel, dark, coverHue);
+    }
+
+    private static void DrawCover(SKCanvas canvas, SKImage image, int pixelWidth, int pixelHeight)
+    {
+        float cover = Math.Max((float)pixelWidth / image.Width, (float)pixelHeight / image.Height);
+        float width = image.Width * cover;
+        float height = image.Height * cover;
+        float left = (pixelWidth - width) * 0.5f;
+        float top = (pixelHeight - height) * 0.5f;
+        canvas.DrawImage(
+            image,
+            new SKRect(left, top, left + width, top + height),
+            new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+    }
+
+    /// <summary>轻量玻璃面板：阴影 + 半透明填充 + 高光描边（比每帧跑折射着色器便宜得多）。</summary>
+    private void DrawGlassPanels(SKCanvas canvas, float dipToPixel, bool dark, double? coverHue)
+    {
+        List<PanelSpec> panels;
+        lock (_sync)
         {
-            var random = new Random(20260101);
-            int count = Math.Max(400, width * height / 900);
-            for (int i = 0; i < count; i++)
+            panels = new List<PanelSpec>(_panels);
+        }
+
+        double hue = coverHue ?? 0;
+        SKColor topFill = dark
+            ? Hsl(hue, 0.42, 0.30, 0.30)
+            : new SKColor(255, 255, 255, 122);
+        SKColor bottomFill = dark
+            ? Hsl(hue, 0.42, 0.16, 0.20)
+            : new SKColor(255, 255, 255, 70);
+        SKColor border = dark
+            ? new SKColor(255, 255, 255, 58)
+            : new SKColor(255, 255, 255, 195);
+
+        foreach (PanelSpec panel in panels)
+        {
+            var rect = new SKRect(
+                (float)panel.X * dipToPixel,
+                (float)panel.Y * dipToPixel,
+                (float)(panel.X + panel.Width) * dipToPixel,
+                (float)(panel.Y + panel.Height) * dipToPixel);
+            if (rect.Width <= 2 || rect.Height <= 2) continue;
+            float radius = (float)panel.Radius * dipToPixel;
+
+            // 投影
+            using (var shadow = new SKPaint
             {
-                float x = (float)(random.NextDouble() * width);
-                float y = (float)(random.NextDouble() * height);
-                float size = random.NextDouble() < 0.7 ? 1f : 1.6f;
-                canvas.DrawRect(x, y, size, size, grain);
+                IsAntialias = true,
+                Color = new SKColor(10, 18, 36, dark ? (byte)70 : (byte)38),
+                ImageFilter = SKImageFilter.CreateBlur(9f * dipToPixel, 9f * dipToPixel),
+            })
+            {
+                var shadowRect = new SKRect(
+                    rect.Left + 2 * dipToPixel,
+                    rect.Top + 5 * dipToPixel,
+                    rect.Right + 2 * dipToPixel,
+                    rect.Bottom + 7 * dipToPixel);
+                canvas.DrawRoundRect(shadowRect, radius, radius, shadow);
+            }
+
+            // 玻璃填充
+            using (var fill = new SKPaint
+            {
+                IsAntialias = true,
+                Shader = SKShader.CreateLinearGradient(
+                    new SKPoint(rect.Left, rect.Top),
+                    new SKPoint(rect.Left, rect.Bottom),
+                    new[] { topFill, bottomFill },
+                    null,
+                    SKShaderTileMode.Clamp),
+            })
+            {
+                canvas.DrawRoundRect(rect, radius, radius, fill);
+            }
+
+            // 外描边（玻璃边缘）
+            using (var stroke = new SKPaint
+            {
+                IsAntialias = true,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = Math.Max(1f, 1.1f * dipToPixel),
+                Color = border,
+            })
+            {
+                canvas.DrawRoundRect(rect, radius, radius, stroke);
+            }
+
+            // 顶部内高光，强化液态玻璃的"边缘亮线"
+            using (var highlight = new SKPaint
+            {
+                IsAntialias = true,
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = Math.Max(1f, 1.2f * dipToPixel),
+                Color = new SKColor(255, 255, 255, dark ? (byte)70 : (byte)210),
+            })
+            {
+                float inset = 1.5f * dipToPixel;
+                canvas.DrawLine(
+                    rect.Left + radius * 0.6f + inset,
+                    rect.Top + inset,
+                    rect.Right - radius * 0.6f - inset,
+                    rect.Top + inset,
+                    highlight);
             }
         }
-        // 顶部柔光，让内容浮起来
-        using var topGlow = new SKPaint
-        {
-            Shader = SKShader.CreateLinearGradient(
-                new SKPoint(0, 0), new SKPoint(0, height * 0.5f),
-                new[]
-                {
-                    new SKColor(255, 255, 255, dark ? (byte)12 : (byte)90),
-                    new SKColor(255, 255, 255, 0),
-                },
-                null,
-                SKShaderTileMode.Clamp),
-        };
-        canvas.DrawRect(new SKRect(0, 0, width, height * 0.5f), topGlow);
     }
-    /// <summary>空闲：白珍珠 + 柔和彩色光斑；播放：封面主色深色流光。</summary>
+
+    /// <summary>抓不到屏幕时的兜底背景：白珍珠 / 封面主色流光。</summary>
     private static void DrawAurora(
         SKCanvas canvas, int width, int height, float scale,
         bool dark, double? coverHue, float time)
     {
         double hue = coverHue ?? 0;
-
-        SKColor baseA, baseB, baseC, blob0, blob1, blob2, blob3;
-        if (dark)
-        {
-            baseA = Hsl(hue, 0.45, 0.10);
-            baseB = Hsl(hue + 24, 0.42, 0.16);
-            baseC = Hsl(hue - 26, 0.40, 0.10);
-            blob0 = Hsl(hue, 0.65, 0.32, 0.60);
-            blob1 = Hsl(hue + 52, 0.55, 0.28, 0.45);
-            blob2 = Hsl(hue - 48, 0.58, 0.26, 0.40);
-            blob3 = Hsl(hue + 112, 0.50, 0.30, 0.32);
-        }
-        else
-        {
-            baseA = new SKColor(247, 250, 255);
-            baseB = new SKColor(234, 241, 255);
-            baseC = new SKColor(253, 242, 250);
-            blob0 = new SKColor(255, 255, 255, 190);
-            blob1 = new SKColor(74, 123, 232, 190);
-            blob2 = new SKColor(232, 107, 184, 175);
-            blob3 = new SKColor(56, 201, 180, 160);
-        }
-
+        SKColor baseA = dark ? Hsl(hue, 0.45, 0.10) : new SKColor(247, 250, 255);
+        SKColor baseB = dark ? Hsl(hue + 24, 0.42, 0.16) : new SKColor(234, 241, 255);
+        SKColor baseC = dark ? Hsl(hue - 26, 0.40, 0.10) : new SKColor(253, 242, 250);
         using (var paint = new SKPaint
         {
             Shader = SKShader.CreateLinearGradient(
@@ -377,26 +395,14 @@ public sealed partial class SkiaGlassLayer : Grid
             canvas.DrawRect(new SKRect(0, 0, width, height), paint);
         }
 
-        DrawBlob(canvas, width, height, 0.28 + 0.06 * Math.Sin(time * 0.21), 0.30 + 0.05 * Math.Cos(time * 0.17), 0.62, blob0);
-        DrawBlob(canvas, width, height, 0.62 + 0.07 * Math.Cos(time * 0.19), 0.58 + 0.06 * Math.Sin(time * 0.23), 0.58, blob1);
-        DrawBlob(canvas, width, height, 0.76 + 0.05 * Math.Sin(time * 0.16 + 1.7), 0.30 + 0.07 * Math.Cos(time * 0.20 + 0.6), 0.52, blob2);
-        DrawBlob(canvas, width, height, 0.40 + 0.06 * Math.Cos(time * 0.18 + 2.4), 0.72 + 0.05 * Math.Sin(time * 0.15 + 1.1), 0.48, blob3);
-
-        using var sheen = new SKPaint
-        {
-            Shader = SKShader.CreateLinearGradient(
-                new SKPoint(0, 0), new SKPoint(width, height),
-                new[]
-                {
-                    new SKColor(255, 255, 255, 0),
-                    new SKColor(255, 255, 255, dark ? (byte)18 : (byte)40),
-                    new SKColor(255, 255, 255, 0),
-                },
-                new[] { 0f, 0.5f, 1f },
-                SKShaderTileMode.Clamp),
-            IsAntialias = true,
-        };
-        canvas.DrawRect(new SKRect(0, 0, width, height), sheen);
+        DrawBlob(canvas, width, height, 0.28 + 0.06 * Math.Sin(time * 0.21), 0.30 + 0.05 * Math.Cos(time * 0.17), 0.62,
+            dark ? Hsl(hue, 0.65, 0.32, 0.60) : new SKColor(255, 255, 255, 190));
+        DrawBlob(canvas, width, height, 0.62 + 0.07 * Math.Cos(time * 0.19), 0.58 + 0.06 * Math.Sin(time * 0.23), 0.58,
+            dark ? Hsl(hue + 52, 0.55, 0.28, 0.45) : new SKColor(74, 123, 232, 190));
+        DrawBlob(canvas, width, height, 0.76 + 0.05 * Math.Sin(time * 0.16 + 1.7), 0.30 + 0.07 * Math.Cos(time * 0.20 + 0.6), 0.52,
+            dark ? Hsl(hue - 48, 0.58, 0.26, 0.40) : new SKColor(232, 107, 184, 175));
+        DrawBlob(canvas, width, height, 0.40 + 0.06 * Math.Cos(time * 0.18 + 2.4), 0.72 + 0.05 * Math.Sin(time * 0.15 + 1.1), 0.48,
+            dark ? Hsl(hue + 112, 0.50, 0.30, 0.32) : new SKColor(56, 201, 180, 160));
     }
 
     private static void DrawBlob(
@@ -428,5 +434,36 @@ public sealed partial class SkiaGlassLayer : Grid
     {
         (byte r, byte g, byte b) = MonetPalette.HslRgb(hue, light, sat);
         return new SKColor(r, g, b, (byte)Math.Round(Math.Clamp(alpha, 0, 1) * 255));
+    }
+
+    // ---- Win32 ----
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    /// <summary>本应用窗口句柄：优先取当前前台窗口，交给 ShellWindow 注入。</summary>
+    private static IntPtr _captureWindow;
+
+    public static void SetCaptureWindow(IntPtr hwnd) => _captureWindow = hwnd;
+
+    private static IntPtr GetForegroundCaptureWindow()
+    {
+        if (_captureWindow != IntPtr.Zero) return _captureWindow;
+        return GetForegroundWindow();
     }
 }

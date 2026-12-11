@@ -84,6 +84,18 @@ internal static class DwmEffects
         };
         TrySet(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, value);
     }
+
+    private const uint WDA_EXCLUDEFROMCAPTURE = 0x00000011;
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
+
+    /// <summary>把窗口排除在截屏之外，这样实时抓屏拿到的是本窗口「下面」的画面（实时亚克力）。</summary>
+    public static void ExcludeFromCapture(IntPtr hwnd)
+    {
+        try { SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE); }
+        catch { }
+    }
 }
 
 internal enum SystemBackdropKind
