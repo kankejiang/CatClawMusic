@@ -83,6 +83,12 @@
                                                 </StackPanel>
                                                 <controls:MarkdownBlock Text="{x:Bind Text}"
                                                                         Foreground="{StaticResource TextPrimaryBrush}" />
+                                                <Button HorizontalAlignment="Right" Padding="6,2"
+                                                        Background="Transparent" BorderThickness="0"
+                                                        Click="OnSpeakClick" ToolTipService.ToolTip="朗读这条回复">
+                                                    <FontIcon Glyph="&#xE767;" FontSize="13"
+                                                              Foreground="{StaticResource TextSecondaryBrush}" />
+                                                </Button>
                                                 <TextBlock Text="{x:Bind Reasoning}" FontSize="10.5" Opacity="0.6"
                                                            FontStyle="Italic" TextWrapping="Wrap" MaxLines="6"
                                                            Foreground="{StaticResource TextSecondaryBrush}"

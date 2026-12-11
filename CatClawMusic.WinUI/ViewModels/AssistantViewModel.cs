@@ -59,6 +59,7 @@ public sealed partial class AssistantViewModel : ObservableObject
     private readonly IPlaybackService _playback;
     private readonly INavigationService _navigation;
     private readonly IUiDispatcher _ui;
+    private readonly ITtsService _tts;
     private readonly IYukiWordSource _wordSource;
 
     private AppSettings _settings = new();
@@ -80,7 +81,8 @@ public sealed partial class AssistantViewModel : ObservableObject
         IPlaybackService playback,
         IYukiWordSource wordSource,
         INavigationService navigation,
-        IUiDispatcher ui)
+        IUiDispatcher ui,
+        ITtsService tts)
     {
         _aiClient = aiClient;
         _tools = tools;
@@ -93,6 +95,7 @@ public sealed partial class AssistantViewModel : ObservableObject
         _wordSource = wordSource;
         _navigation = navigation;
         _ui = ui;
+        _tts = tts;
     }
 
     public string Input
@@ -218,6 +221,28 @@ public sealed partial class AssistantViewModel : ObservableObject
     }
 
     /// <summary>点击气泡里的歌曲卡片直接播放（Android ChatScreen 的 SongCards 点击）。</summary>
+    /// <summary>朗读一条助手回复（TTS）；正在朗读时再点一次则停止。</summary>
+    public async Task SpeakAsync(string? markdown)
+    {
+        try
+        {
+            if (_tts.IsSpeaking)
+            {
+                _tts.Stop();
+                return;
+            }
+
+            TtsSettings settings = (await _settingsStore.LoadAsync().ConfigureAwait(true)).Tts.Normalize();
+            string text = TtsRules.ToSpeakableText(markdown);
+            if (text.Length == 0) return;
+            await _tts.SpeakAsync(text, settings).ConfigureAwait(true);
+        }
+        catch
+        {
+            // 朗读失败不影响聊天。
+        }
+    }
+
     public async Task PlaySongAsync(int songId)
     {
         Song? song = await _library.GetSongAsync(songId).ConfigureAwait(true);

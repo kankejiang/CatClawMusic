@@ -838,6 +838,80 @@
                                        FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
+
+                    <!-- 助手朗读（TTS）：对齐 Android TtsSettings -->
+                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
+                            BorderThickness="1" CornerRadius="22" Padding="16">
+                        <StackPanel Spacing="10">
+                            <Grid>
+                                <TextBlock Text="助手朗读" FontSize="15" FontWeight="SemiBold" />
+                                <ToggleSwitch HorizontalAlignment="Right"
+                                              IsOn="{x:Bind ViewModel.TtsEnabled, Mode=OneWay}"
+                                              Toggled="OnTtsToggled" />
+                            </Grid>
+                            <TextBlock Text="Yuki 回复后可用系统音色朗读；点消息里的喇叭图标也会按这里的设置朗读。"
+                                       FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="72" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="音色" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                          ItemsSource="{x:Bind ViewModel.TtsVoices, Mode=OneWay}"
+                                          SelectedItem="{x:Bind ViewModel.TtsVoice, Mode=OneWay}"
+                                          SelectionChanged="OnTtsVoiceChanged"
+                                          PlaceholderText="系统默认中文音色" />
+                            </Grid>
+                            <TextBlock Text="{x:Bind ViewModel.TtsVoiceHint, Mode=OneWay}" FontSize="10.5"
+                                       Foreground="#FFFF8A80" TextWrapping="Wrap"
+                                       Visibility="{x:Bind ViewModel.TtsVoiceHint, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="72" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="56" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="语速" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                <Slider Grid.Column="1" Minimum="0.5" Maximum="2" StepFrequency="0.1"
+                                        Value="{x:Bind ViewModel.TtsRate, Mode=OneWay}"
+                                        ValueChanged="OnTtsRateChanged"
+                                        PointerReleased="OnTtsRateReleased" />
+                                <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.TtsRateText, Mode=OneWay}"
+                                           FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                            </Grid>
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="72" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="56" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="音量" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                <Slider Grid.Column="1" Minimum="0" Maximum="1" StepFrequency="0.05"
+                                        Value="{x:Bind ViewModel.TtsVolume, Mode=OneWay}"
+                                        ValueChanged="OnTtsVolumeChanged"
+                                        PointerReleased="OnTtsVolumeReleased" />
+                                <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.TtsVolumeText, Mode=OneWay}"
+                                           FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Style="{StaticResource PillButton}" Click="OnTtsSaveClick">
+                                    <TextBlock Text="保存朗读设置" />
+                                </Button>
+                                <Button Style="{StaticResource PillButton}" Click="OnTtsPreviewClick">
+                                    <TextBlock Text="试听" />
+                                </Button>
+                            </StackPanel>
+                            <TextBlock Text="{x:Bind ViewModel.TtsStatus, Mode=OneWay}" FontSize="11"
+                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind ViewModel.TtsStatus, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <!-- 插件中心：安装/卸载/启动/状态 + 市场 -->

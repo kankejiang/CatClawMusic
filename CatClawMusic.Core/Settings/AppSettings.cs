@@ -141,6 +141,9 @@ public sealed record AppSettings
     /// <summary>CatClaw Server 可选 API Key（为空则不带 <c>X-Api-Key</c> 头）。</summary>
     public string CatClawServerApiKey { get; init; } = "";
 
+    /// <summary>助手朗读（TTS）设置。</summary>
+    public TtsSettings Tts { get; init; } = new();
+
     /// <summary>分页大小（1..1000，默认 <see cref="CatClawServerRules.DefaultPageSize"/> = 200）。</summary>
     public int CatClawServerPageSize { get; init; } = CatClawServerRules.DefaultPageSize;
 

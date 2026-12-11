@@ -20,6 +20,12 @@ public sealed partial class AssistantPage : Page
 
     public AssistantViewModel ViewModel { get; }
 
+    private async void OnSpeakClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not AiChatRow row) return;
+        await ViewModel.SpeakAsync(row.Text);
+    }
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
         => await ViewModel.LoadAsync();
 

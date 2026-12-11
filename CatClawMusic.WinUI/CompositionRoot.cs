@@ -144,6 +144,8 @@ services.AddSingleton<DiscoverViewModel>();
 services.AddSingleton<DownloadsViewModel>();
         services.AddSingleton<LibraryDetailViewModel>();
 services.AddSingleton<SongDetailViewModel>();
+services.AddSingleton<TtsService>();
+        services.AddSingleton<ITtsService>(sp => sp.GetRequiredService<TtsService>());
 services.AddSingleton<BatchViewModel>();
         services.AddSingleton<PlaylistViewModel>();
         services.AddSingleton<PlaylistDetailViewModel>();

@@ -262,7 +262,8 @@ public sealed partial class SettingsSectionViewModel : ObservableObject
         IDesktopLyricSettingsStore desktopLyricSettings,
         IDesktopLyricsService desktopLyricsService,
         ICatClawServerSyncService catClawServer,
-        IMusicLibraryRefreshService libraryRefresh)
+        IMusicLibraryRefreshService libraryRefresh,
+        ITtsService ttsService)
     {
         Settings = settings;
         _navigation = navigation;
@@ -282,6 +283,8 @@ public sealed partial class SettingsSectionViewModel : ObservableObject
         _desktopLyricsWindow = desktopLyricsService;
         _catClawServer = catClawServer;
         _libraryRefresh = libraryRefresh;
+        _ttsService = ttsService;
+        _ttsService = ttsService;
         _catalogEnabled = catalogClient.Enabled;
         _aiToolRoundsIndex = NearestToolRoundsIndex(_aiMaxToolRounds);
         _aiReasoningIndex = ReasoningIndex(_aiReasoningEffort);
@@ -522,6 +525,7 @@ public sealed partial class SettingsSectionViewModel : ObservableObject
         await Settings.LoadAsync().ConfigureAwait(true);
         _settings = await _settingsStore.LoadAsync().ConfigureAwait(true);
         OnSettingsLoaded();
+        OnTtsSettingsLoaded();
 
         _loading = true;
         try

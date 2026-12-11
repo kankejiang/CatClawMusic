@@ -134,6 +134,54 @@ public sealed partial class SettingsSectionPage : Page
         if (_ready) await ViewModel.CommitCrossfadeSecondsAsync();
     }
 
+    private void OnTtsToggled(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null) return;
+        ViewModel.TtsEnabled = (sender as ToggleSwitch)?.IsOn == true;
+        _ = ViewModel.SaveTtsCommand.ExecuteAsync(null);
+    }
+
+    private void OnTtsVoiceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ViewModel is null) return;
+        if ((sender as ComboBox)?.SelectedItem is string voice) ViewModel.TtsVoice = voice;
+    }
+
+    private void OnTtsRateChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (ViewModel is null) return;
+        ViewModel.TtsRate = e.NewValue;
+    }
+
+    private void OnTtsRateReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (ViewModel is null) return;
+        _ = ViewModel.SaveTtsCommand.ExecuteAsync(null);
+    }
+
+    private void OnTtsVolumeChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (ViewModel is null) return;
+        ViewModel.TtsVolume = e.NewValue;
+    }
+
+    private void OnTtsVolumeReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (ViewModel is null) return;
+        _ = ViewModel.SaveTtsCommand.ExecuteAsync(null);
+    }
+
+    private async void OnTtsSaveClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null) return;
+        await ViewModel.SaveTtsCommand.ExecuteAsync(null);
+    }
+
+    private async void OnTtsPreviewClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null) return;
+        await ViewModel.PreviewTtsCommand.ExecuteAsync(null);
+    }
     private void OnCacheLimitChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (ViewModel is null) return;
