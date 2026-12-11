@@ -18,7 +18,7 @@
         </Style>
     </Page.Resources>
 
-    <Grid Background="{StaticResource AppBackgroundBrush}">
+    <Grid Background="Transparent">
         <!-- 选歌主界面 -->
         <Grid Padding="16,12,16,8" Visibility="{x:Bind ViewModel.ShowTasks, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}">
             <Grid.RowDefinitions>

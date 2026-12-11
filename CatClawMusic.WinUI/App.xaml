@@ -15,13 +15,17 @@
             <SolidColorBrush x:Key="TextSecondaryBrush" Color="#CCFFFFFF" />
             <SolidColorBrush x:Key="TextTertiaryBrush" Color="#99FFFFFF" />
             <SolidColorBrush x:Key="AccentBrush" Color="#8FA3CC" />
-            <SolidColorBrush x:Key="LineBrush" Color="#1FFFFFFF" />
-            <AcrylicBrush x:Key="GlassPanelBrush"
-                          TintColor="#171C2A" TintOpacity="0.55"
-                          FallbackColor="#CC171C2A" />
-            <AcrylicBrush x:Key="GlassRailBrush"
-                          TintColor="#171C2A" TintOpacity="0.62"
-                          FallbackColor="#DD171C2A" />
+            <SolidColorBrush x:Key="LineBrush" Color="#2BFFFFFF" />
+            <!-- 液态玻璃体系：全部用半透明色，压在全局流光背板上。
+                 （没用 AcrylicBrush：背板本身已经是柔和渐变，模糊收益低，半透明色更"透"）
+                 空闲白珍珠/播放封面着色由 AmbientBackdrop 决定，这里只负责压暗保证白字可读。 -->
+            <SolidColorBrush x:Key="GlassPanelBrush" Color="#9E10151F" />
+            <SolidColorBrush x:Key="GlassRailBrush" Color="#8C10151F" />
+            <!-- 内容区玻璃托板 -->
+            <LinearGradientBrush x:Key="ContentSheetBrush" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#C4121826" Offset="0" />
+                <GradientStop Color="#B20E1420" Offset="1" />
+            </LinearGradientBrush>
 
             <local:PathToImageSourceConverter x:Key="PathToImage" />
             <local:SecondsToTextConverter x:Key="SecondsToText" />

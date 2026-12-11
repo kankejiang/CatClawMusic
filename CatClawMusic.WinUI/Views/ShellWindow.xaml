@@ -5,17 +5,27 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:effects="using:CatClawMusic.WinUI.Effects"
     mc:Ignorable="d">
 
-    <Grid x:Name="RootGrid" RequestedTheme="Dark" Background="{StaticResource AppBackgroundBrush}">
+    <Grid x:Name="RootGrid" RequestedTheme="Dark" Background="Transparent">
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="*" />
             <RowDefinition x:Name="MiniPlayerRow" Height="84" />
         </Grid.RowDefinitions>
 
+        <!-- 全局液态玻璃背景：空闲=白珍珠流光，播放中=封面着色 -->
+        <effects:AmbientBackdrop x:Name="Backdrop" Grid.RowSpan="3" />
+
         <!-- 自绘标题栏：系统只负责拖动/双击/贴边，按钮仍是我们自己的 -->
-        <Grid x:Name="AppTitleBar" Grid.Row="0" Background="Transparent">
+        <Grid x:Name="AppTitleBar" Grid.Row="0">
+            <Grid.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#B30B0F16" Offset="0" />
+                    <GradientStop Color="#400B0F16" Offset="1" />
+                </LinearGradientBrush>
+            </Grid.Background>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0" Spacing="10">
                 <FontIcon Glyph="&#xE8D6;" FontSize="14" Foreground="{StaticResource AccentBrush}" />
                 <TextBlock Text="CatClaw Music" FontSize="13" FontWeight="SemiBold"
@@ -93,8 +103,12 @@
                 </Grid>
             </Border>
 
-            <Frame x:Name="ContentFrame" Grid.Column="1" Margin="8,6,12,6"
-                   Background="Transparent" />
+            <!-- 内容玻璃托板：浮在液态玻璃背板上，页面本身保持透明 -->
+            <Border x:Name="ContentSheet" Grid.Column="1" Margin="8,6,12,6" CornerRadius="24"
+                    Background="{StaticResource ContentSheetBrush}"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                <Frame x:Name="ContentFrame" Background="Transparent" />
+            </Border>
         </Grid>
 
         <!-- 底部整条播放器 -->
