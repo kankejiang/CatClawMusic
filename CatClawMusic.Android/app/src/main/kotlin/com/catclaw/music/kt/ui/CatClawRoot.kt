@@ -138,6 +138,7 @@ import kotlinx.coroutines.launch
 private const val PAGE_FULL_LYRICS = 0
 private const val PAGE_NOW_PLAYING = 1
 private const val PAGE_DISCOVER = 2
+private const val PAGE_PLAYLIST = 3
 private const val PAGE_LIBRARY = 4
 
 /**
@@ -450,6 +451,24 @@ private fun TabsHost(
     }
     val discoverEntranceDir = if (lastNonDiscoverPage < PAGE_DISCOVER) 1 else -1
 
+    // 歌单页复用发现页的入场动画：从播放/发现（左侧）进入 → 从右滑入；从音乐库（右侧）回来 → 从左滑入。
+    var lastNonPlaylistPage by remember { mutableIntStateOf(PAGE_DISCOVER) }
+    var playlistEntranceSession by remember { mutableIntStateOf(0) }
+    var playlistEntranceStartedAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(pagerState) {
+        var previous = pagerState.currentPage
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            if (page != PAGE_PLAYLIST) {
+                lastNonPlaylistPage = page
+            } else if (previous != PAGE_PLAYLIST) {
+                playlistEntranceSession += 1
+                playlistEntranceStartedAt = android.os.SystemClock.elapsedRealtime()
+            }
+            previous = page
+        }
+    }
+    val playlistEntranceDir = if (lastNonPlaylistPage < PAGE_PLAYLIST) 1 else -1
+
     val dropletTabs = remember { TopTab.entries.map { DropletTab(it.labelRes, it.iconRes) } }
 
 
@@ -650,6 +669,9 @@ private fun TabsHost(
                                     onOpenNeteaseMusic = onOpenNeteaseMusic,
                                     onOpenLxMusic = onOpenLxMusic,
                                     onOpenLxPlaylist = onOpenLxPlaylist,
+                                    entranceDir = playlistEntranceDir,
+                                    entranceSession = playlistEntranceSession,
+                                    entranceStartedAt = playlistEntranceStartedAt,
                                 )
                             }
                             else -> Box(Modifier.fillMaxSize()) {

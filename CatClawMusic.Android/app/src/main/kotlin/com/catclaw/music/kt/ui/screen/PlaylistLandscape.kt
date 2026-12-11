@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.catclaw.music.kt.core.theme.CatClawPalette
 import com.catclaw.music.kt.data.netease.OnlinePlaylist
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -82,8 +83,10 @@ import com.catclaw.music.kt.ui.song.rememberSongMenu
 import com.catclaw.music.kt.ui.song.songMenuSubtitle
 import com.catclaw.music.kt.data.db.PlaylistCover
 import com.catclaw.music.kt.data.db.entity.PlaylistEntity
+import com.catclaw.music.kt.ui.playlist.LxRecommendation
 import com.catclaw.music.kt.ui.playlist.PlaylistViewModel
 import com.catclaw.music.kt.ui.playlist.PlaylistDetailContent
+import com.catclaw.music.kt.lxmusic.LxPlaylistItem
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.BackTile
 import com.catclaw.music.kt.ui.theme.inkOn
@@ -122,6 +125,10 @@ internal fun LandscapePlaylistStage(
     primary: Color,
     secondary: Color,
     lxPlaylistIds: Set<Int> = emptySet(),
+    neteaseRecommendations: List<OnlinePlaylist> = emptyList(),
+    lxRecommendations: List<LxRecommendation> = emptyList(),
+    onOpenNeteasePlaylist: (OnlinePlaylist) -> Unit = {},
+    onOpenLxPlaylist: (LxPlaylistItem, String) -> Unit = { _, _ -> },
 ) {
     val palette = LocalCatClawPalette.current
     Column(Modifier.fillMaxSize()) {
@@ -187,6 +194,15 @@ internal fun LandscapePlaylistStage(
                 onOpenRecent = onOpenRecent,
                 modifier = Modifier.weight(0.6f).fillMaxHeight(),
             )
+            if (neteaseRecommendations.isNotEmpty() || lxRecommendations.isNotEmpty()) {
+                LandscapeRecommendationShelf(
+                    netease = neteaseRecommendations.take(2),
+                    lx = lxRecommendations.take(1),
+                    onOpenNetease = onOpenNeteasePlaylist,
+                    onOpenLx = onOpenLxPlaylist,
+                    modifier = Modifier.weight(0.62f).fillMaxHeight(),
+                )
+            }
             LandscapePlaylistShelf(
                 count = playlists.size,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -227,6 +243,101 @@ internal fun LandscapePlaylistStage(
                     )
                 }
             }
+        }
+    }
+}
+
+/** 横屏中栏：推荐歌单竖排货架，避免把横向轨道压到主内容上面。 */
+@Composable
+private fun LandscapeRecommendationShelf(
+    netease: List<OnlinePlaylist>,
+    lx: List<LxRecommendation>,
+    onOpenNetease: (OnlinePlaylist) -> Unit,
+    onOpenLx: (LxPlaylistItem, String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalCatClawPalette.current
+    Column(
+        modifier = modifier
+            .glassCard(palette = palette, corner = 24)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.playlist_section_recommend),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(palette.textPrimary),
+            modifier = Modifier.padding(start = 2.dp, bottom = 2.dp),
+        )
+        netease.forEach { rec ->
+            LandscapeRecCard(
+                title = rec.name,
+                cover = rec.coverUrl,
+                source = stringResource(R.string.disc_filter_netease),
+                palette = palette,
+                onClick = { onOpenNetease(rec) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        lx.forEach { rec ->
+            LandscapeRecCard(
+                title = rec.playlist.name,
+                cover = rec.playlist.coverUrl,
+                source = rec.sourceName,
+                palette = palette,
+                onClick = { onOpenLx(rec.playlist, rec.sourceId) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LandscapeRecCard(
+    title: String,
+    cover: String?,
+    source: String,
+    palette: CatClawPalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .height(48.dp)
+            .glassCard(palette = palette, corner = 14)
+            .clickable(onClick = onClick)
+            .padding(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        CoverTile(
+            coverArtPath = cover,
+            audioPath = null,
+            maxPx = 160,
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(palette.primary).copy(alpha = 0.12f)),
+        ) {
+            Text(title.take(1), fontSize = 15.sp, color = Color(palette.textPrimary))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(palette.textPrimary),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = source,
+                fontSize = 9.sp,
+                color = Color(palette.textSecondary),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

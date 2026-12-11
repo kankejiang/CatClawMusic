@@ -116,6 +116,9 @@ fun PlaylistScreen(
     onOpenLxMusic: () -> Unit = {},
     /** LX 推荐卡：直接打开对应歌单（需要壳层把 item 带进 LX 路由） */
     onOpenLxPlaylist: (com.catclaw.music.kt.lxmusic.LxPlaylistItem, String) -> Unit = { _, _ -> },
+    entranceDir: Int = 1,
+    entranceSession: Int = 0,
+    entranceStartedAt: Long = 0L,
     viewModel: PlaylistViewModel = hiltViewModel(),
     detailViewModel: com.catclaw.music.kt.ui.playlist.PlaylistDetailViewModel = hiltViewModel(),
 ) {
@@ -123,16 +126,19 @@ fun PlaylistScreen(
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val neteaseAccount by viewModel.neteaseAccount.collectAsStateWithLifecycle()
     val neteasePlaylists by viewModel.neteasePlaylists.collectAsStateWithLifecycle()
+    val neteaseRecommendations by viewModel.neteaseRecommendations.collectAsStateWithLifecycle()
     // 登录发生在网易云页；从那里返回时本页会重新 START，借这个时机刷新歌单列表
     LaunchedEffect(Unit) {
         viewModel.refreshNetease()
         viewModel.refreshLxLinks()
         viewModel.refreshLxRecommendations()
+        viewModel.refreshNeteaseRecommendations()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         viewModel.refreshNetease()
         viewModel.refreshLxLinks()
         viewModel.refreshLxRecommendations()
+        viewModel.refreshNeteaseRecommendations()
     }
     val shown by detailViewModel.displayItems.collectAsStateWithLifecycle()
     val itemSort by detailViewModel.itemSort.collectAsStateWithLifecycle()
@@ -179,6 +185,24 @@ fun PlaylistScreen(
     // - 歌单二级页（歌单详情）→ 只保留迷你播放器，隐藏底部导航栏
     // - 更深一层（歌手/专辑详情、歌曲详情）→ 两条都隐藏
     val tabActive = LocalTabActive.current
+    // 与发现页同一套入场：未显示时先摆到起点；切到歌单页后 560ms 横向滑入。
+    var entranceDone by remember { mutableStateOf(false) }
+    LaunchedEffect(tabActive) {
+        if (!tabActive) {
+            kotlinx.coroutines.delay(450)
+            entranceDone = false
+        } else {
+            kotlinx.coroutines.delay(2_000)
+            entranceDone = true
+        }
+    }
+    val playlistEntrance = DiscoverEntrance(
+        dir = if (entranceDir < 0) -1 else 1,
+        animate = tabActive && !entranceDone,
+        hidden = !tabActive && !entranceDone,
+        session = entranceSession,
+        startedAt = entranceStartedAt,
+    )
     DockVisibilityScope(
         visibility = DockVisibility.MiniOnly,
         active = tabActive && openId != null,
@@ -249,6 +273,12 @@ fun PlaylistScreen(
             },
         ),
         base = {
+            RevealIn(
+                entrance = playlistEntrance,
+                order = 0,
+                distance = 60.dp,
+                modifier = Modifier.fillMaxSize(),
+            ) {
             // 横屏 411dp 高的画布堆不下「大 Hero + 两张 130dp 入口卡 + 列表」，列表会被迷你条切掉。
             // 与发现页同一套「双栏舞台」：左边实图主卡、右边玻璃货架，首屏自足；竖屏完全走原来的 Column。
             if (landscape && open == null) {
@@ -287,6 +317,10 @@ fun PlaylistScreen(
                     primary = primary,
                     secondary = secondary,
                     lxPlaylistIds = lxPlaylistIds,
+                    neteaseRecommendations = neteaseRecommendations,
+                    lxRecommendations = lxRecommendations,
+                    onOpenNeteasePlaylist = onOpenNeteasePlaylist,
+                    onOpenLxPlaylist = onOpenLxPlaylist,
                 )
             } else if (openId != null) {
                 // 独立歌单详情页：一行调用，内部自己收集状态
@@ -304,6 +338,7 @@ fun PlaylistScreen(
                     recentCount = recent.size,
                     neteaseAccountName = neteaseAccount?.nickname,
                     neteasePlaylists = neteasePlaylists,
+                    neteaseRecommendations = neteaseRecommendations,
                     lxRecommendations = lxRecommendations,
                     lxSourceCount = lxSourceCount,
                     lxLoading = lxRecommendationsLoading,
@@ -341,6 +376,7 @@ fun PlaylistScreen(
                     onRefreshLx = { viewModel.refreshLxRecommendations(force = true) },
                 )
             } // else：竖屏 Column / 横屏详情层
+            }
             rowMenu?.let { target -> SongMenuFor(target = target, menu = detailMenu, onDismiss = { rowMenu = null }) }
         },
     )

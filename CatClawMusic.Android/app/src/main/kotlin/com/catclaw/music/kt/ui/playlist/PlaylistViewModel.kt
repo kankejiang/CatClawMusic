@@ -44,6 +44,7 @@ class PlaylistViewModel @Inject constructor(
     private val lxLinks: LxPlaylistLinkStore,
     private val lxRepository: LxMusicRepository,
     private val lxSettings: LxSettingsStore,
+    private val neteaseApi: NeteaseApiClient,
 ) : ViewModel() {
 
     /**
@@ -66,6 +67,14 @@ class PlaylistViewModel @Inject constructor(
      */
     val neteaseAccount: StateFlow<NeteaseApiClient.Account?> = accountRepo.account
     val neteasePlaylists: StateFlow<List<OnlinePlaylist>> = accountRepo.myPlaylists
+
+    /**
+     * 歌单首页「推荐」区用的**系统推荐歌单**（/personalized），不是账号里的我的歌单。
+     * 我的歌单只用于下面「全部歌单」列表和源卡计数。
+     */
+    private val _neteaseRecommendations = MutableStateFlow<List<OnlinePlaylist>>(emptyList())
+    val neteaseRecommendations: StateFlow<List<OnlinePlaylist>> = _neteaseRecommendations.asStateFlow()
+    private var neteaseRecommendationsLoadedAt = 0L
 
     val playlists = repo.playlists.stateIn(
         scope = viewModelScope,
@@ -97,6 +106,22 @@ class PlaylistViewModel @Inject constructor(
     init {
         refreshLxLinks()
         refreshLxRecommendations()
+        refreshNeteaseRecommendations()
+    }
+
+    /** 系统推荐歌单：匿名接口也能用；失败只让推荐区空着，不拿“我的歌单”顶替。 */
+    fun refreshNeteaseRecommendations(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - neteaseRecommendationsLoadedAt < 10 * 60_000L) return
+        viewModelScope.launch {
+            val items = runCatching {
+                withTimeoutOrNull(10_000L) { neteaseApi.recommendPlaylists() }
+            }.getOrNull().orEmpty()
+            if (items.isNotEmpty()) {
+                _neteaseRecommendations.value = items
+                neteaseRecommendationsLoadedAt = System.currentTimeMillis()
+            }
+        }
     }
 
     /**

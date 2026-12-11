@@ -99,6 +99,7 @@ internal fun PlaylistHomeV3(
     recentCount: Int,
     neteaseAccountName: String?,
     neteasePlaylists: List<OnlinePlaylist>,
+    neteaseRecommendations: List<OnlinePlaylist>,
     lxRecommendations: List<LxRecommendation>,
     lxSourceCount: Int,
     lxLoading: Boolean,
@@ -179,7 +180,7 @@ internal fun PlaylistHomeV3(
     )
 
     val neteaseRecommendations = buildList {
-        neteasePlaylists.take(3).forEach { p ->
+        neteaseRecommendations.take(3).forEach { p ->
             add(
                 HomeRec(
                     key = "rec-ne-${p.id}",

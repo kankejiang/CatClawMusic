@@ -373,4 +373,4 @@ internal fun PlaylistEntryScreen(
 internal const val COLLECTION_BLUE = 0xFF7FA6D8L
 internal const val COLLECTION_AMBER = 0xFFD8AA6AL
 /** 迷你条浮在底部（60 高 + 12 下边距 + 呼吸） */
-internal val PlaylistChromeReserve = 80.dp
+internal val PlaylistChromeReserve = 140.dp
