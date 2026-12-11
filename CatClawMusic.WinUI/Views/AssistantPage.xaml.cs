@@ -47,6 +47,11 @@ public sealed partial class AssistantPage : Page
         await ViewModel.RegenerateCommand.ExecuteAsync(null);
     }
 
+    private void OnRemoveAttachmentClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is ChatAttachmentRow row) ViewModel.RemoveAttachment(row);
+    }
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
         => await ViewModel.LoadAsync();
 

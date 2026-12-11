@@ -147,6 +147,7 @@ services.AddSingleton<SongDetailViewModel>();
 services.AddSingleton<TtsService>();
         services.AddSingleton<ITtsService>(sp => sp.GetRequiredService<TtsService>());
         services.AddSingleton<NetworkSyncScheduler>();
+        services.AddSingleton<IChatAttachmentReader, ChatAttachmentService>();
 services.AddSingleton<BatchViewModel>();
         services.AddSingleton<PlaylistViewModel>();
         services.AddSingleton<PlaylistDetailViewModel>();

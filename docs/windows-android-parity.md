@@ -37,7 +37,7 @@
 
 ## 仍缺（建议按此顺序补）
 
-1. **AI 对话补齐**：语音输入、图片/文件附件、Agent 计划面板（Android `ChatPlusHost.kt`、`AgentToolCards.kt`）；Markdown、TTS、复制/重新生成已完成。
+1. **AI 对话补齐**：语音输入、图片附件、Agent 计划面板（Android `ChatPlusHost.kt`、`AgentToolCards.kt`）；Markdown、TTS、复制/重新生成、文本附件已完成。
 2. **搜索在线/插件源第二批**：在线结果支持续页与歌单/艺人联动；插件源搜索结果（Android SearchScreen 的 sourceFilter）。
 2. **独立搜索页**：Android 搜索页支持图片/在线源结果；WinUI 只有本地库结果（无在线/插件源搜索）。
 3. **播放页细节对齐**：黑胶唱片、卡拉OK 字效已完成；歌词行渐变/背景动效仍可与 `PlayingParts.kt` 逐项比对。
@@ -71,7 +71,7 @@
 | NetworkSyncScreen | 网络同步分节 + 自动同步调度 | ◐（无独立页，功能已覆盖） |
 | ListeningStatsScreen | StatsPage | ✅ |
 | AboutScreen / OpenSourceLicensesScreen | 关于分节 | ✅ |
-| ChatScreen / ChatMarkdown / AgentToolCards | AssistantPage（Markdown/TTS/复制/重新生成/工具步骤折叠） | ◐（缺附件与计划面板） |
+| ChatScreen / ChatMarkdown / AgentToolCards | AssistantPage（Markdown/TTS/复制/重新生成/文本附件/工具步骤折叠） | ◐（缺图片附件与计划面板） |
 | VoiceInput / EdgeTTS / VoiceModelManager | TtsService（系统音色） | ◐（缺语音输入与模型管理） |
 | LxMusicScreen / LxScriptsScreen / LxSettingsScreen | 设置·歌词源插件（目录/安装/启停/卸载/市场） | ◐（市场模型替代 Lx 脚本编辑） |
 | NeteaseMusicScreen（首页/艺人/hub/login） | NeteasePage（登录/搜索/私人FM/歌单/导入） | ◐（缺首页推荐与艺人页） |

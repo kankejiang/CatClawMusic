@@ -66,6 +66,15 @@ public interface IAiChatClient
 public sealed record ConversationMessage(long Id, string Role, string Content, long Timestamp);
 
 /// <summary>
+/// 聊天附件选择/读取（实现放 WinUI：文件选择器 + 文本读盘；VM 只依赖抽象）。
+/// 取消或选到不支持的文件返回 null。
+/// </summary>
+public interface IChatAttachmentReader
+{
+    Task<ChatAttachment?> PickTextAttachmentAsync(CancellationToken ct = default);
+}
+
+/// <summary>
 /// 聊天历史持久化。语义对齐 Android <c>ChatDao</c>：
 /// 排序一律用自增 Id（同一毫秒内连写两条时 Timestamp 并列，只有 Id 能定序）；
 /// <see cref="GetRecentAsync"/> 返回**旧→新**，供 UI 反转成全屏聊天页的倒序列表。

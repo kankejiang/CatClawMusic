@@ -11,6 +11,9 @@ namespace CatClawMusic.WinUI.ViewModels;
 /// <summary>消息里的歌曲卡片（Android ChatScreen 的 SongCards）。</summary>
 public sealed record ChatSongRow(int Id, string Title, string Artist);
 
+/// <summary>待发送的文本附件（只保留文件名与内容，发送后清空）。</summary>
+public sealed record ChatAttachmentRow(string Name, string Text);
+
 /// <summary>
 /// 一条聊天气泡的 UI 投影。<see cref="Steps"/> 是工具调用折叠区，
 /// <see cref="Reasoning"/> 是推理增量，<see cref="Thinking"/> 是等待首 token 的占位。
@@ -60,6 +63,7 @@ public sealed partial class AssistantViewModel : ObservableObject
     private readonly INavigationService _navigation;
     private readonly IUiDispatcher _ui;
     private readonly ITtsService _tts;
+    private readonly IChatAttachmentReader _attachmentReader;
     private readonly IYukiWordSource _wordSource;
 
     private AppSettings _settings = new();
@@ -82,7 +86,8 @@ public sealed partial class AssistantViewModel : ObservableObject
         IYukiWordSource wordSource,
         INavigationService navigation,
         IUiDispatcher ui,
-        ITtsService tts)
+        ITtsService tts,
+        IChatAttachmentReader attachmentReader)
     {
         _aiClient = aiClient;
         _tools = tools;
@@ -96,6 +101,8 @@ public sealed partial class AssistantViewModel : ObservableObject
         _navigation = navigation;
         _ui = ui;
         _tts = tts;
+        _attachmentReader = attachmentReader;
+        PendingAttachments.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasPendingAttachments));
     }
 
     public string Input
@@ -120,6 +127,11 @@ public sealed partial class AssistantViewModel : ObservableObject
 
     /// <summary>新→旧（index 0 = 最新），与 ChatSession 顺序一致。</summary>
     public ObservableCollection<AiChatRow> Messages { get; } = new();
+
+    /// <summary>输入框下方待发送的附件；发送时拼进这一条消息。</summary>
+    public ObservableCollection<ChatAttachmentRow> PendingAttachments { get; } = new();
+
+    public bool HasPendingAttachments => PendingAttachments.Count > 0;
 
     public async Task LoadAsync()
     {
@@ -148,20 +160,62 @@ public sealed partial class AssistantViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task AttachAsync()
+    {
+        if (Busy) return;
+        if (PendingAttachments.Count >= ChatAttachmentRules.MaxCount)
+        {
+            Status = $"最多带 {ChatAttachmentRules.MaxCount} 个附件。";
+            return;
+        }
+
+        Status = "正在选择附件…";
+        try
+        {
+            ChatAttachment? attachment = await _attachmentReader.PickTextAttachmentAsync().ConfigureAwait(true);
+            if (attachment is null)
+            {
+                Status = "没有选中可用附件（只支持文本类文件，单个 ≤2 MB）。";
+                return;
+            }
+            PendingAttachments.Add(new ChatAttachmentRow(attachment.Name, attachment.Text));
+            Status = $"已添加附件：{attachment.Name}";
+        }
+        catch (Exception ex)
+        {
+            Status = "添加附件失败：" + ex.Message;
+        }
+    }
+
+    public void RemoveAttachment(ChatAttachmentRow? row)
+    {
+        if (row is not null) PendingAttachments.Remove(row);
+    }
+
+    [RelayCommand]
     private async Task SendAsync()
     {
         string text = Input.Trim();
-        if (Busy || text.Length == 0 || _session is null) return;
+        if (Busy || _session is null) return;
+        if (text.Length == 0 && PendingAttachments.Count == 0) return;
+
+        List<ChatAttachment> attachments = PendingAttachments
+            .Select(row => new ChatAttachment(row.Name, row.Text))
+            .ToList();
+        string payload = ChatAttachmentRules.BuildPrompt(text, attachments);
+        string memoryText = text.Length > 0 ? text : ChatAttachmentRules.AttachmentOnlyDefault;
+
         _cts?.Dispose();
         var cts = _cts = new CancellationTokenSource();
         Busy = true;
         Status = "Yuki 正在回复…";
         Input = "";
+        PendingAttachments.Clear();
         try
         {
-            await _session.SendAsync(text, cts.Token).ConfigureAwait(true);
+            await _session.SendAsync(payload, cts.Token).ConfigureAwait(true);
             Status = "回复完成。";
-            await RecordMemoryAsync(text, cts.Token).ConfigureAwait(true);
+            await RecordMemoryAsync(memoryText, cts.Token).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
         {

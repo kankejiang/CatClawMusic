@@ -158,24 +158,56 @@
                 <TextBlock Text="Yuki 正在回复…" FontSize="11"
                            Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
             </StackPanel>
+            <!-- 待发送附件（文本文件，发送时拼进这一条消息） -->
+            <ItemsControl ItemsSource="{x:Bind ViewModel.PendingAttachments, Mode=OneWay}"
+                          Visibility="{x:Bind ViewModel.HasPendingAttachments, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="6" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ChatAttachmentRow">
+                        <Border Background="#14FFFFFF" CornerRadius="14" Padding="10,4">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE8A5;" FontSize="11"
+                                          Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Text="{x:Bind Name}" FontSize="11" VerticalAlignment="Center"
+                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                <Button Width="20" Height="20" Padding="0" Background="Transparent"
+                                        BorderThickness="0" Click="OnRemoveAttachmentClick" Tag="{x:Bind}"
+                                        ToolTipService.ToolTip="移除附件">
+                                    <FontIcon Glyph="&#xE711;" FontSize="9"
+                                              Foreground="{StaticResource TextSecondaryBrush}" />
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="InputBox" MinHeight="46" MaxHeight="120"
+                <Button Width="42" Height="42" CornerRadius="21" Background="#1AFFFFFF" BorderThickness="0"
+                        Command="{x:Bind ViewModel.AttachCommand}" ToolTipService.ToolTip="添加文本附件（txt/md/log 等）">
+                    <FontIcon Glyph="&#xE8A5;" FontSize="15" Foreground="{StaticResource TextSecondaryBrush}" />
+                </Button>
+                <TextBox x:Name="InputBox" Grid.Column="1" MinHeight="46" MaxHeight="120"
                          PlaceholderText="问问 Yuki：播放谁、找什么、建什么歌单…"
                          Text="{x:Bind ViewModel.Input, Mode=TwoWay}"
                          CornerRadius="22" Background="#1AFFFFFF" BorderThickness="0"
                          Padding="16,10" FontSize="14" TextWrapping="Wrap"
                          AcceptsReturn="False" KeyDown="OnInputKeyDown" />
-                <Button Grid.Column="1" MinWidth="64" Height="42" CornerRadius="21"
+                <Button Grid.Column="2" MinWidth="64" Height="42" CornerRadius="21"
                         Padding="16,0" Background="{StaticResource AccentBrush}" BorderThickness="0"
                         Command="{x:Bind ViewModel.SendCommand}"
                         Visibility="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}">
                     <TextBlock Text="发送" FontSize="13" FontWeight="SemiBold" Foreground="#FF11141D" />
                 </Button>
-                <Button Grid.Column="1" MinWidth="64" Height="42" CornerRadius="21"
+                <Button Grid.Column="2" MinWidth="64" Height="42" CornerRadius="21"
                         Padding="16,0" Background="Transparent" BorderBrush="#29FFFFFF" BorderThickness="1"
                         Command="{x:Bind ViewModel.StopCommand}"
                         Visibility="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
