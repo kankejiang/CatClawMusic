@@ -37,22 +37,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.window.Dialog
 import com.catclaw.music.kt.core.model.ConnectionProfile
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.catclaw.music.kt.R
 import com.catclaw.music.kt.data.db.sync.SyncPairEntity
 import com.catclaw.music.kt.data.sync.SyncDeletePolicy
-import com.catclaw.music.kt.data.sync.RemoteFolder
 import com.catclaw.music.kt.data.sync.SyncDirection
 import com.catclaw.music.kt.ui.theme.GlassChip
 import com.catclaw.music.kt.ui.theme.GlassSwitch
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
-import com.catclaw.music.kt.ui.settings.FolderPickerDialog
+import com.catclaw.music.kt.ui.components.FileBrowserDialog
+import com.catclaw.music.kt.ui.components.FileBrowserEntry
+import com.catclaw.music.kt.ui.components.LocalFileBrowser
 import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
 import com.catclaw.music.kt.ui.theme.glassCard
 import com.catclaw.music.kt.ui.theme.inkOn
@@ -570,7 +567,12 @@ private fun SyncPairEditor(
     }
 
     if (showLocalPicker) {
-        FolderPickerDialog(
+        FileBrowserDialog(
+            title = stringResource(R.string.folder_picker_title),
+            initialPath = draft.localRootUri.takeIf { it.startsWith("/") } ?: LocalFileBrowser.root(),
+            rootPath = LocalFileBrowser.root(),
+            requireAllFilesAccess = true,
+            load = { path -> LocalFileBrowser.list(path) },
             onDismiss = { showLocalPicker = false },
             onPick = { path ->
                 onDraft(draft.copy(localRootUri = path))
@@ -581,116 +583,22 @@ private fun SyncPairEditor(
 
     if (showRemotePicker) {
         profiles.firstOrNull { it.id == draft.connectionId }?.let { profile ->
-            RemoteFolderPickerDialog(
-                profile = profile,
-                viewModel = viewModel,
+            FileBrowserDialog(
+                title = stringResource(R.string.network_sync_remote_picker_title),
                 initialPath = draft.remoteRootPath,
+                rootPath = "/",
+                requireAllFilesAccess = false,
+                load = { path ->
+                    viewModel.remoteFolders(profile, path).map { list ->
+                        list.map { FileBrowserEntry(name = it.name, path = it.path) }
+                    }
+                },
                 onDismiss = { showRemotePicker = false },
                 onPick = { path ->
                     onDraft(draft.copy(remoteRootPath = path))
                     showRemotePicker = false
                 },
             )
-        }
-    }
-}
-
-@Composable
-private fun RemoteFolderPickerDialog(
-    profile: ConnectionProfile,
-    viewModel: NetworkSyncViewModel,
-    initialPath: String,
-    onDismiss: () -> Unit,
-    onPick: (String) -> Unit,
-) {
-    val palette = LocalCatClawPalette.current
-    val primary = Color(palette.textPrimary)
-    val secondary = Color(palette.textSecondary)
-    var currentPath by remember {
-        mutableStateOf(initialPath.ifBlank { profile.basePath.ifBlank { "/" } })
-    }
-    var entries by remember { mutableStateOf<List<RemoteFolder>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(currentPath) {
-        loading = true
-        error = null
-        viewModel.remoteFolders(profile, currentPath)
-            .onSuccess { entries = it }
-            .onFailure { error = it.message ?: it.javaClass.simpleName }
-        loading = false
-    }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 560.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(palette.backgroundStops.last().argb).copy(alpha = 0.97f))
-                .glassCard(palette = palette, corner = 24)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                stringResource(R.string.network_sync_remote_picker_title),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = primary,
-            )
-            Text(currentPath.ifBlank { "/" }, fontSize = 11.sp, color = secondary, maxLines = 2)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(enabled = currentPath != "/") {
-                        currentPath = currentPath.trimEnd('/').substringBeforeLast('/').ifBlank { "/" }
-                    }
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text("↑", fontSize = 16.sp, color = if (currentPath != "/") primary else secondary.copy(alpha = 0.4f))
-                Text(stringResource(R.string.folder_picker_up), fontSize = 13.sp, color = if (currentPath != "/") primary else secondary.copy(alpha = 0.4f))
-            }
-            Box(modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 320.dp)) {
-                when {
-                    loading -> Text(stringResource(R.string.network_sync_remote_loading), fontSize = 12.sp, color = secondary)
-                    error != null -> Text(
-                        stringResource(R.string.network_sync_remote_failed) + ": " + error,
-                        fontSize = 11.sp,
-                        color = Color(0xFFFF9C9C),
-                    )
-                    entries.isEmpty() -> Text(stringResource(R.string.network_sync_remote_empty), fontSize = 12.sp, color = secondary)
-                    else -> LazyColumn {
-                        items(entries, key = { it.path }) { entry ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { currentPath = entry.path }
-                                    .padding(horizontal = 8.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_nav_folder),
-                                    contentDescription = null,
-                                    tint = secondary,
-                                    modifier = Modifier.size(17.dp),
-                                )
-                                Text(entry.name, fontSize = 13.sp, color = primary, modifier = Modifier.weight(1f))
-                                Text("›", fontSize = 15.sp, color = secondary.copy(alpha = 0.6f))
-                            }
-                        }
-                    }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PillButton(stringResource(R.string.Cancel), filled = false) { onDismiss() }
-                PillButton(stringResource(R.string.network_sync_remote_use), filled = true) { onPick(currentPath) }
-            }
         }
     }
 }

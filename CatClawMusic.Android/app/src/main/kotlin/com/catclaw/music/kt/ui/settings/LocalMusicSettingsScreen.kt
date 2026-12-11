@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.catclaw.music.kt.R
+import com.catclaw.music.kt.ui.components.FileBrowserDialog
+import com.catclaw.music.kt.ui.components.LocalFileBrowser
 import com.catclaw.music.kt.ui.theme.BackTile
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.glassCard
@@ -289,7 +291,12 @@ fun LocalMusicSettingsScreen(
     }
 
     if (showPicker) {
-        FolderPickerDialog(
+        FileBrowserDialog(
+            title = stringResource(R.string.folder_picker_title),
+            initialPath = LocalFileBrowser.root(),
+            rootPath = LocalFileBrowser.root(),
+            requireAllFilesAccess = true,
+            load = { path -> LocalFileBrowser.list(path) },
             onDismiss = { showPicker = false },
             onPick = { path ->
                 viewModel.addFolder(path)

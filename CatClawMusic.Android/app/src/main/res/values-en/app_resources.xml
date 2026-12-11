@@ -166,10 +166,6 @@
     <string name="network_sync_remote_hint">For example /Music</string>
     <string name="network_sync_browse_remote">Browse</string>
     <string name="network_sync_remote_picker_title">Choose NAS folder</string>
-    <string name="network_sync_remote_loading">Loading folders…</string>
-    <string name="network_sync_remote_empty">No subfolders</string>
-    <string name="network_sync_remote_failed">Failed to load</string>
-    <string name="network_sync_remote_use">Use this folder</string>
 
     <string name="network_sync_auto">Auto sync</string>
     <string name="network_sync_auto_desc">Auto sync follows a single authoritative source</string>

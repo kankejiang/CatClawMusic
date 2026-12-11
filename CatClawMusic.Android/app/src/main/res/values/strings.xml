@@ -476,6 +476,9 @@
     <string name="folder_picker_up">上一级</string>
     <string name="folder_picker_pick">选择此文件夹</string>
     <string name="folder_picker_cancel">取消</string>
+    <string name="folder_picker_load_failed">读取失败</string>
+    <string name="folder_picker_empty">没有子文件夹</string>
+
 
     <string name="local_scan_no_folder">还没有添加文件夹</string>
     <string name="local_scan_folder_duplicate">这个文件夹已经在清单里</string>

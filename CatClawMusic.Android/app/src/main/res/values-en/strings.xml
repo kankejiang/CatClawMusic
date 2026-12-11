@@ -476,6 +476,9 @@ Download it from GitHub.</string>
     <string name="folder_picker_up">Up</string>
     <string name="folder_picker_pick">Use this folder</string>
     <string name="folder_picker_cancel">Cancel</string>
+    <string name="folder_picker_load_failed">Failed to load</string>
+    <string name="folder_picker_empty">No subfolders</string>
+
 
     <string name="local_scan_no_folder">No folders added yet</string>
     <string name="local_scan_folder_duplicate">That folder is already in the list</string>
