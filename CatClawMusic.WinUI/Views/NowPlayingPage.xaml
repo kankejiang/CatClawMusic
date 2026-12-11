@@ -104,11 +104,10 @@
                     <Grid>
                         <Image x:Name="CoverBack" Stretch="UniformToFill" Opacity="1" />
                         <Image x:Name="CoverFront" Stretch="UniformToFill" Opacity="1" />
-                        <TextBlock x:Name="CoverPlaceholder" Text="♪" FontSize="72"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
-                                   Opacity="0.5"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Visibility="Collapsed" />
+                        <!-- 无封面：代码绘制的黑胶唱片（对齐 Android VinylCover），播放时旋转 -->
+                        <controls:VinylCover x:Name="CoverPlaceholder"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                                             Visibility="Collapsed" />
                     </Grid>
                 </Border>
             </Grid>

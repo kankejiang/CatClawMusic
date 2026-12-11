@@ -140,7 +140,7 @@ public sealed partial class NowPlayingPage : Page
 
         var source = _coverConverter.Convert(path, typeof(ImageSource), null, string.Empty) as ImageSource;
         string title = ViewModel.State.Title;
-        CoverPlaceholder.Text = string.IsNullOrEmpty(title) ? "♪" : title[..1];
+        CoverPlaceholder.Label = string.IsNullOrEmpty(title) ? "" : title[..1];
         CoverPlaceholder.Visibility = source is null ? Visibility.Visible : Visibility.Collapsed;
 
         var front = ElementCompositionPreview.GetElementVisual(CoverFront);
