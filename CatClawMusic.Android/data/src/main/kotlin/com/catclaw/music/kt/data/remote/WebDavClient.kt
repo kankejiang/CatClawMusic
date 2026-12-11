@@ -62,11 +62,13 @@ class WebDavClient(
 
     fun buildUrl(path: String, isDirectory: Boolean = false): String {
         val clean = path.trim()
+        // davPrefix 可能是 "/"（用户把 BasePath 填成根目录）；此时不能拼成 "//Music"。
+        val prefix = davPrefix.trimEnd('/')
         val withPrefix = when {
-            clean.isEmpty() || clean == "/" -> davPrefix
-            davPrefix.isEmpty() -> clean
-            clean == davPrefix || clean.startsWith("$davPrefix/") -> clean
-            else -> davPrefix + "/" + clean.trimStart('/')
+            clean.isEmpty() || clean == "/" -> prefix
+            prefix.isEmpty() -> clean
+            clean == prefix || clean.startsWith("$prefix/") -> clean
+            else -> prefix + "/" + clean.trimStart('/')
         }
         val suffix = if (isDirectory && !withPrefix.endsWith("/")) "/" else ""
         return "${profile.origin}${withPrefix}$suffix"
