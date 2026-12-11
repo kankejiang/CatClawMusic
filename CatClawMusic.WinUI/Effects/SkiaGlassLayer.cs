@@ -27,7 +27,7 @@ public sealed partial class SkiaGlassLayer : Grid
     /// <summary>启动时截的桌面（在窗口出现前），作为首帧占位素材。</summary>
     public static byte[]? CapturedBackground { get; set; }
 
-    private const int CaptureIntervalMs = 120;
+    private const int CaptureIntervalMs = 180;
     private const int FrameWidth = 420;
 
     private readonly SKXamlCanvas _canvas;
@@ -122,20 +122,21 @@ public sealed partial class SkiaGlassLayer : Grid
     {
         try
         {
-            int screenWidth = GetSystemMetrics(0);
-            int screenHeight = GetSystemMetrics(1);
             IntPtr hwnd = GetForegroundCaptureWindow();
-            if (hwnd == IntPtr.Zero || screenWidth <= 0 || screenHeight <= 0) return (null, null);
+            if (hwnd == IntPtr.Zero) return (null, null);
             if (!GetWindowRect(hwnd, out RECT windowRect)) return (null, null);
 
             int windowWidth = windowRect.Right - windowRect.Left;
             int windowHeight = windowRect.Bottom - windowRect.Top;
             if (windowWidth < 120 || windowHeight < 120) return (null, null);
 
-            using var screen = new System.Drawing.Bitmap(screenWidth, screenHeight);
+            // 只截窗口所在的那块屏幕，不复制整屏
+            using var screen = new System.Drawing.Bitmap(windowWidth, windowHeight);
             using (var graphics = System.Drawing.Graphics.FromImage(screen))
             {
-                graphics.CopyFromScreen(0, 0, 0, 0, new System.Drawing.Size(screenWidth, screenHeight));
+                graphics.CopyFromScreen(
+                    windowRect.Left, windowRect.Top, 0, 0,
+                    new System.Drawing.Size(windowWidth, windowHeight));
             }
 
             int frameWidth = FrameWidth;
@@ -148,7 +149,7 @@ public sealed partial class SkiaGlassLayer : Grid
                 graphics.DrawImage(
                     screen,
                     new System.Drawing.Rectangle(0, 0, frameWidth, frameHeight),
-                    new System.Drawing.Rectangle(windowRect.Left, windowRect.Top, windowWidth, windowHeight),
+                    new System.Drawing.Rectangle(0, 0, windowWidth, windowHeight),
                     System.Drawing.GraphicsUnit.Pixel);
             }
 
@@ -443,24 +444,41 @@ public sealed partial class SkiaGlassLayer : Grid
             canvas.DrawRoundRect(rect, radius, radius, basePaint);
         }
 
+        // 背景 cover 映射，用于把面板区域换算成图片上的小矩形（只画需要的那块，省 CPU）
+        float cover = Math.Max((float)pixelWidth / image.Width, (float)pixelHeight / image.Height);
+        float drawWidth = image.Width * cover;
+        float drawHeight = image.Height * cover;
+        float originX = (pixelWidth - drawWidth) * 0.5f;
+        float originY = (pixelHeight - drawHeight) * 0.5f;
+
         float cx = rect.MidX;
         float cy = rect.MidY;
-        float[] scales = { 1.016f, 1.034f, 1.052f };
-        SKColorFilter[] filters = ChannelFilters();
-        for (int i = 0; i < 3; i++)
+        bool bigPanel = rect.Width * rect.Height > 220000f;
+        // 大面板只做一次放大（折射明显但省 CPU）；小面板保留三通道色散
+        float[] scales = bigPanel ? new[] { 1.06f } : new[] { 1.016f, 1.034f, 1.052f };
+        SKColorFilter[]? filters = bigPanel ? null : ChannelFilters();
+        for (int i = 0; i < scales.Length; i++)
         {
-            canvas.Save();
-            canvas.Translate(cx, cy);
-            canvas.Scale(scales[i], scales[i]);
-            canvas.Translate(-cx, -cy);
+            float halfWidth = rect.Width * scales[i] * 0.5f;
+            float halfHeight = rect.Height * scales[i] * 0.5f;
+            var dest = new SKRect(cx - halfWidth, cy - halfHeight, cx + halfWidth, cy + halfHeight);
+            var src = new SKRect(
+                (dest.Left - originX) / drawWidth * image.Width,
+                (dest.Top - originY) / drawHeight * image.Height,
+                (dest.Right - originX) / drawWidth * image.Width,
+                (dest.Bottom - originY) / drawHeight * image.Height);
             using var paint = new SKPaint
             {
                 IsAntialias = true,
-                BlendMode = SKBlendMode.Plus,
-                ColorFilter = filters[i],
+                BlendMode = bigPanel ? SKBlendMode.SrcOver : SKBlendMode.Plus,
+                ColorFilter = filters?[i],
             };
-            DrawCover(canvas, image, pixelWidth, pixelHeight, paint);
-            canvas.Restore();
+            canvas.DrawImage(
+                image,
+                src,
+                dest,
+                new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear),
+                paint);
         }
 
         canvas.Restore();
