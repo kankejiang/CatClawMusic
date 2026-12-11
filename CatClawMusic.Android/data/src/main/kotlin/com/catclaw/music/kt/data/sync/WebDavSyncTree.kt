@@ -6,6 +6,8 @@ import com.catclaw.music.kt.data.remote.WebDavClient
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.net.URLDecoder
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -47,7 +49,7 @@ class WebDavSyncTree(
     override suspend fun list(): List<SyncFileInfo> = withContext(Dispatchers.IO) {
         ensureConnected()
         val normalizedRoot = normalize(rootPath)
-        client.listAll(normalizedRoot)
+        client.listAll(encodePath(normalizedRoot))
             .asSequence()
             .filter { !it.isDirectory }
             .map { file ->
@@ -64,7 +66,7 @@ class WebDavSyncTree(
 
     override suspend fun openRead(relativePath: String): InputStream = withContext(Dispatchers.IO) {
         ensureConnected()
-        val request = RemoteHttp.request(client.buildStreamUrl(fullPath(relativePath)))
+        val request = RemoteHttp.request(client.buildStreamUrl(encodedFullPath(relativePath)))
         val response = http.newCall(request).execute()
         if (!response.isSuccessful) {
             response.close()
@@ -93,7 +95,7 @@ class WebDavSyncTree(
                 input.use { sink.writeAll(it.source()) }
             }
         }
-        val request = RemoteHttp.request(client.buildStreamUrl(fullPath(relativePath)))
+        val request = RemoteHttp.request(client.buildStreamUrl(encodedFullPath(relativePath)))
             .newBuilder()
             .put(body)
             .build()
@@ -104,7 +106,7 @@ class WebDavSyncTree(
 
     override suspend fun delete(relativePath: String) = withContext(Dispatchers.IO) {
         ensureConnected()
-        val request = RemoteHttp.request(client.buildStreamUrl(fullPath(relativePath)))
+        val request = RemoteHttp.request(client.buildStreamUrl(encodedFullPath(relativePath)))
             .newBuilder()
             .delete()
             .build()
@@ -126,7 +128,7 @@ class WebDavSyncTree(
     }
 
     private fun mkcol(path: String) {
-        val request = RemoteHttp.request(client.buildStreamUrl(path))
+        val request = RemoteHttp.request(client.buildStreamUrl(encodePath(path)))
             .newBuilder()
             .method("MKCOL", null)
             .build()
@@ -138,17 +140,34 @@ class WebDavSyncTree(
         }
     }
 
-    private fun fullPath(relativePath: String): String =
-        normalize(rootPath).trimEnd('/') + "/" + relativePath.trimStart('/')
+    private fun encodedFullPath(relativePath: String): String =
+        encodePath(normalize(rootPath).trimEnd('/') + "/" + relativePath.trimStart('/'))
 
     private fun relativePath(root: String, remotePath: String): String {
-        val cleanRoot = normalize(root).trimEnd('/')
-        val cleanRemote = remotePath.trimEnd('/')
+        val cleanRoot = decodePath(normalize(root)).trimEnd('/')
+        val cleanRemote = decodePath(remotePath).trimEnd('/')
         return if (cleanRoot.isEmpty() || cleanRoot == "/") {
             cleanRemote.trimStart('/')
         } else {
             cleanRemote.removePrefix(cleanRoot).trimStart('/')
         }
+    }
+
+    /** WebDAV 响应里的 href 是百分号编码的；本地文件名要用解码后的路径。 */
+    private fun decodePath(path: String): String =
+        path.split('/').joinToString("/") { segment ->
+            runCatching {
+                URLDecoder.decode(segment.replace("+", "%2B"), "UTF-8")
+            }.getOrDefault(segment)
+        }
+
+    /** 操作远端时重新按段编码，避免空格/中文在 PUT/GET 时被截断。 */
+    private fun encodePath(path: String): String {
+        val leading = path.startsWith("/")
+        val body = path.split('/').filter { it.isNotEmpty() }.joinToString("/") { segment ->
+            URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
+        }
+        return if (leading) "/$body" else body
     }
 
     private fun normalize(path: String): String {
