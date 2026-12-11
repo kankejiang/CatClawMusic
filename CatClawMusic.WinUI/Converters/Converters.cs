@@ -115,14 +115,16 @@ public sealed class BoolToFavoriteGlyphConverter : IValueConverter
 /// <summary>收藏实心时用主文字色，空心时用次文字色，对齐 Android 的 favorite/ favorite_border。</summary>
 public sealed class BoolToFavoriteBrushConverter : IValueConverter
 {
-    private static readonly SolidColorBrush FavoriteBrush = new(Color.FromArgb(255, 242, 244, 248));
-    private static readonly SolidColorBrush NormalBrush = new(Color.FromArgb(255, 168, 174, 187));
-
     public object Convert(object? value, Type targetType, object? parameter, string language)
-        => value is true ? FavoriteBrush : NormalBrush;
+        => ThemeBrush(value is true ? "AppAccentStrongBrush" : "AppTextSecondaryBrush", Color.FromArgb(255, 0x4D, 0x58, 0x70));
 
     public object ConvertBack(object? value, Type targetType, object? parameter, string language)
         => throw new NotSupportedException();
+
+    private static Brush ThemeBrush(string key, Color fallback)
+        => Application.Current?.Resources.TryGetValue(key, out object? value) == true && value is Brush brush
+            ? brush
+            : new SolidColorBrush(fallback);
 }
 
 public sealed class PlayModeToGlyphConverter : IValueConverter
@@ -178,14 +180,16 @@ public sealed class BoolToVisibilityConverter : IValueConverter
 /// <summary>筛选/操作胶囊：选中用主色 18% 底，未选 6% 白底。</summary>
 public sealed class BoolToChipBrushConverter : IValueConverter
 {
-    private static readonly SolidColorBrush Selected = new(Color.FromArgb(0x2E, 0x8F, 0xA3, 0xCC));
-    private static readonly SolidColorBrush Normal = new(Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF));
-
     public object Convert(object? value, Type targetType, object? parameter, string language)
-        => value is true ? Selected : Normal;
+        => ThemeBrush(value is true ? "AppAccentWeakBrush" : "AppSurfaceSunkenBrush", Color.FromArgb(0x1F, 0x5B, 0x6C, 0xFF));
 
     public object ConvertBack(object? value, Type targetType, object? parameter, string language)
         => throw new NotSupportedException();
+
+    private static Brush ThemeBrush(string key, Color fallback)
+        => Application.Current?.Resources.TryGetValue(key, out object? value) == true && value is Brush brush
+            ? brush
+            : new SolidColorBrush(fallback);
 }
 
 public sealed class BoolToFontWeightConverter : IValueConverter
@@ -200,14 +204,16 @@ public sealed class BoolToFontWeightConverter : IValueConverter
 /// <summary>队列当前行标题走 Android highlightOnSelectedCard：深色主题下用主色，其余行用正文色。</summary>
 public sealed class BoolToQueueTitleBrushConverter : IValueConverter
 {
-    private static readonly SolidColorBrush CurrentBrush = new(Color.FromArgb(255, 0x8F, 0xA3, 0xCC));
-    private static readonly SolidColorBrush NormalBrush = new(Color.FromArgb(255, 0xF2, 0xF4, 0xF8));
-
     public object Convert(object? value, Type targetType, object? parameter, string language)
-        => value is true ? CurrentBrush : NormalBrush;
+        => ThemeBrush(value is true ? "AppAccentStrongBrush" : "AppTextPrimaryBrush", Color.FromArgb(255, 0x14, 0x1A, 0x26));
 
     public object ConvertBack(object? value, Type targetType, object? parameter, string language)
         => throw new NotSupportedException();
+
+    private static Brush ThemeBrush(string key, Color fallback)
+        => Application.Current?.Resources.TryGetValue(key, out object? value) == true && value is Brush brush
+            ? brush
+            : new SolidColorBrush(fallback);
 }
 
 public sealed class BoolToInverseConverter : IValueConverter
@@ -335,4 +341,32 @@ public sealed class DbToTextConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, string language)
         => throw new NotSupportedException();
 }
+/// <summary>取字符串首个可见字符（用于无封面时的首字占位）。</summary>
+public sealed class FirstCharConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, string language)
+    {
+        string text = value?.ToString() ?? "";
+        foreach (char c in text)
+        {
+            if (char.IsWhiteSpace(c)) continue;
+            return char.ToUpperInvariant(c).ToString();
+        }
+        return "?";
+    }
 
+    public object ConvertBack(object? value, Type targetType, object? parameter, string language)
+        => throw new NotSupportedException();
+}
+
+/// <summary>字符串为空时可见（用于显示无封面占位）。</summary>
+public sealed class StringEmptyToVisibilityConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, string language)
+        => string.IsNullOrWhiteSpace(value?.ToString())
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, string language)
+        => throw new NotSupportedException();
+}

@@ -41,7 +41,15 @@ public sealed class NavigationService : INavigationService
             AppRoute.Assistant => typeof(AssistantPage),
             _ => typeof(LibraryPage),
         };
-        _frame.Navigate(pageType, parameter, TransitionFor(route));
+        try
+        {
+            _frame.Navigate(pageType, parameter, TransitionFor(route));
+        }
+        catch (Exception ex)
+        {
+            App.Trace($"Navigate {pageType.Name} failed: {ex}");
+            throw;
+        }
     }
 
     /// <summary>

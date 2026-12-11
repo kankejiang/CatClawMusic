@@ -5,177 +5,337 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:effects="using:CatClawMusic.WinUI.Effects"
     mc:Ignorable="d">
 
-    <Grid x:Name="RootGrid" RequestedTheme="Dark" Background="Transparent">
+    <Grid x:Name="RootGrid" RequestedTheme="Light" Background="Transparent">
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="K" Modifiers="Control" Invoked="OnSearchAccelerator" />
+        </Grid.KeyboardAccelerators>
         <Grid.RowDefinitions>
-            <RowDefinition Height="48" />
+            <RowDefinition Height="46" />
             <RowDefinition Height="*" />
-            <RowDefinition x:Name="MiniPlayerRow" Height="84" />
+            <RowDefinition x:Name="PlayerRow" Height="84" />
         </Grid.RowDefinitions>
 
-        <!-- 全局液态玻璃背景：空闲=白珍珠流光，播放中=封面着色 -->
-        <effects:SkiaGlassLayer x:Name="GlassLayer" Grid.RowSpan="3" />
-        <!-- 磨砂霜罩：叠在实时背景上，白/暗随主题切换 -->
-        <Border x:Name="BackdropWash" Grid.RowSpan="3" Background="#66FFFFFF" IsHitTestVisible="False" />
+        <!-- ===================== 自绘标题栏 ===================== -->
+        <Grid x:Name="AppTitleBar" Grid.Row="0" Padding="16,0,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
 
-        <!-- 自绘标题栏：系统只负责拖动/双击/贴边，按钮仍是我们自己的 -->
-        <Grid x:Name="AppTitleBar" Grid.Row="0" Background="{StaticResource TitleBarBrush}">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0" Spacing="10">
-                <FontIcon Glyph="&#xE8D6;" FontSize="14" Foreground="{StaticResource AccentBrush}" />
-                <TextBlock Text="CatClaw Music" FontSize="13" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextPrimaryBrush}" />
-                <TextBlock Text="Windows · WinUI 3" FontSize="12" Opacity="0.45"
-                           Foreground="{StaticResource TextPrimaryBrush}" />
+            <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                <Border Width="20" Height="20" CornerRadius="6" Background="{StaticResource AppAccentBrush}" />
+                <TextBlock Text="CatClaw Music" Style="{StaticResource AppBrandTextStyle}" />
             </StackPanel>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0">
-                <Button Style="{StaticResource CaptionButton}" Click="OnMinimize" ToolTipService.ToolTip="最小化">
-                    <FontIcon Glyph="&#xE921;" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
+
+            <!-- 全局搜索（占位；后续接 SearchPage） -->
+            <Border Grid.Column="1" MaxWidth="560" Height="32" Margin="24,0"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{StaticResource AppSurfaceHoverBrush}"
+                    BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10"
+                    Tapped="OnSearchBoxTapped">
+                <Grid Padding="10,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Grid.Column="0" Glyph="&#xE721;" FontSize="13"
+                              Foreground="{StaticResource AppTextTertiaryBrush}" VerticalAlignment="Center" />
+                    <TextBox x:Name="GlobalSearchBox" Grid.Column="1" Margin="8,0,0,0"
+                             Style="{StaticResource AppSearchBoxStyle}"
+                             PlaceholderText="搜索…" KeyDown="OnGlobalSearchKeyDown" />
+                    <Border Grid.Column="2" Padding="5,1" CornerRadius="5"
+                            BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" VerticalAlignment="Center">
+                        <TextBlock Text="Ctrl K" FontSize="10" Foreground="{StaticResource AppTextTertiaryBrush}" />
+                    </Border>
+                </Grid>
+            </Border>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4"
+                        VerticalAlignment="Center" Margin="0,0,8,0">
+                <Button x:Name="ThemeToggleButton" AutomationProperties.Name="切换主题" Style="{StaticResource AppIconButtonStyle}"
+                        Click="OnToggleTheme" ToolTipService.ToolTip="切换明暗主题">
+                    <FontIcon Glyph="&#xE793;" FontSize="14" />
                 </Button>
-                <Button Style="{StaticResource CaptionButton}" Click="OnMaximize" ToolTipService.ToolTip="最大化">
-                    <FontIcon Glyph="&#xE922;" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
+                <Button Style="{StaticResource AppCaptionButtonStyle}" Click="OnMinimize" ToolTipService.ToolTip="最小化">
+                    <FontIcon Glyph="&#xE921;" FontSize="11" />
                 </Button>
-                <Button Style="{StaticResource CaptionButton}" Click="OnClose" ToolTipService.ToolTip="关闭">
-                    <FontIcon Glyph="&#xE8BB;" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
+                <Button Style="{StaticResource AppCaptionButtonStyle}" Click="OnMaximize" ToolTipService.ToolTip="最大化">
+                    <FontIcon Glyph="&#xE922;" FontSize="11" />
+                </Button>
+                <Button Style="{StaticResource AppCaptionButtonStyle}" Click="OnClose" ToolTipService.ToolTip="关闭">
+                    <FontIcon Glyph="&#xE8BB;" FontSize="11" />
                 </Button>
             </StackPanel>
         </Grid>
 
-        <Grid Grid.Row="1">
+        <!-- ===================== 主体：侧边栏 + 内容 ===================== -->
+        <Grid Grid.Row="1" Margin="10,0,10,0" ColumnSpacing="10">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="NavColumn" Width="92" />
+                <ColumnDefinition x:Name="SidebarColumn" Width="252" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- 92px 玻璃导航栏：对齐 Android 横屏四入口 + 设置 -->
-            <Border x:Name="NavRail" Grid.Column="0" Margin="10,6,6,10" CornerRadius="20"
-                    Background="{StaticResource GlassRailBrush}"
-                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
-                <Grid Margin="4,10,4,10">
+            <Border x:Name="Sidebar" Style="{StaticResource AppSidebarBorderStyle}">
+                <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <StackPanel Spacing="2">
-                        <Button Style="{StaticResource NavButton}" Command="{Binding OpenNowPlayingCommand}"
-                                ToolTipService.ToolTip="正在播放">
-                            <StackPanel Spacing="2" HorizontalAlignment="Center">
-                                <FontIcon Glyph="&#xE8D6;" FontSize="22" />
-                                <TextBlock Text="正在播放" FontSize="9.5" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource NavButton}" Command="{Binding OpenDiscoverCommand}"
-                                ToolTipService.ToolTip="发现">
-                            <StackPanel Spacing="2" HorizontalAlignment="Center">
-                                <FontIcon Glyph="&#xE721;" FontSize="22" />
-                                <TextBlock Text="发现" FontSize="9.5" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource NavButton}" Command="{Binding OpenPlaylistsCommand}"
-                                ToolTipService.ToolTip="歌单">
-                            <StackPanel Spacing="2" HorizontalAlignment="Center">
-                                <FontIcon Glyph="&#xE8FD;" FontSize="22" />
-                                <TextBlock Text="歌单" FontSize="9.5" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource NavButton}" Command="{Binding OpenLibraryCommand}"
-                                ToolTipService.ToolTip="音乐库">
-                            <StackPanel Spacing="2" HorizontalAlignment="Center">
-                                <FontIcon Glyph="&#xE8F5;" FontSize="22" />
-                                <TextBlock Text="音乐库" FontSize="9.5" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Padding="8,8,8,12">
+                            <TextBlock Text="播放" Style="{StaticResource AppNavLabelStyle}" />
+                            <ToggleButton x:Name="NavNowPlaying" AutomationProperties.Name="正在播放" Style="{StaticResource AppNavButtonStyle}"
+                                          Command="{Binding OpenNowPlayingCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <SymbolIcon Symbol="Play" Width="16" Height="16" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="正在播放" FontSize="12.5" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="NavQueue" AutomationProperties.Name="播放队列" Style="{StaticResource AppNavButtonStyle}"
+                                          Command="{Binding OpenQueueCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <SymbolIcon Symbol="List" Width="16" Height="16" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="播放队列" FontSize="12.5" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="NavFullLyrics" AutomationProperties.Name="全屏歌词" Style="{StaticResource AppNavButtonStyle}"
+                                          Command="{Binding OpenFullLyricsCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <SymbolIcon Symbol="MusicInfo" Width="16" Height="16" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="全屏歌词" FontSize="12.5" />
+                                </StackPanel>
+                            </ToggleButton>
 
-                    <Button Grid.Row="1" Style="{StaticResource NavButton}" Command="{Binding OpenSettingsCommand}"
-                            ToolTipService.ToolTip="设置">
-                        <StackPanel Spacing="2" HorizontalAlignment="Center">
-                            <FontIcon Glyph="&#xE713;" FontSize="22" />
-                            <TextBlock Text="设置" FontSize="9.5" HorizontalAlignment="Center" />
+                            <TextBlock Text="发现" Style="{StaticResource AppNavLabelStyle}" />
+                            <ToggleButton x:Name="NavDiscover" AutomationProperties.Name="发现" Style="{StaticResource AppNavButtonStyle}"
+                                          Command="{Binding OpenDiscoverCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <SymbolIcon Symbol="World" Width="16" Height="16" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="发现" FontSize="12.5" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="NavPlaylists" AutomationProperties.Name="歌单" Style="{StaticResource AppNavButtonStyle}"
+                                          Command="{Binding OpenPlaylistsCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <SymbolIcon Symbol="Page" Width="16" Height="16" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="歌单" FontSize="12.5" />
+                                </StackPanel>
+                            </ToggleButton>
+
+                            <TextBlock Text="音乐库" Style="{StaticResource AppNavLabelStyle}" />
+                            <ToggleButton x:Name="NavLibrary" AutomationProperties.Name="音乐库" Style="{StaticResource AppNavButtonStyle}"
+                                          Command="{Binding OpenLibraryCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <SymbolIcon Symbol="Library" Width="16" Height="16" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="音乐库" FontSize="12.5" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="NavStatistics" AutomationProperties.Name="聆听统计" Style="{StaticResource AppNavButtonStyle}"
+                                          Command="{Binding OpenStatisticsCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <SymbolIcon Symbol="FourBars" Width="16" Height="16" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="聆听统计" FontSize="12.5" />
+                                </StackPanel>
+                            </ToggleButton>
+
+                            <TextBlock Text="在线与远程" Style="{StaticResource AppNavLabelStyle}" />
+                            <ToggleButton x:Name="NavOnline" AutomationProperties.Name="在线音乐" Style="{StaticResource AppNavButtonStyle}"
+                                          Command="{Binding OpenOnlineCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <SymbolIcon Symbol="Globe" Width="16" Height="16" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="在线音乐" FontSize="12.5" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="NavDownloads" AutomationProperties.Name="下载管理" Style="{StaticResource AppNavButtonStyle}"
+                                          Command="{Binding OpenDownloadsCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <SymbolIcon Symbol="Download" Width="16" Height="16" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="下载管理" FontSize="12.5" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="NavRemote" AutomationProperties.Name="远程源" Style="{StaticResource AppNavButtonStyle}"
+                                          Command="{Binding OpenRemoteCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <SymbolIcon Symbol="Remote" Width="16" Height="16" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="远程源" FontSize="12.5" />
+                                </StackPanel>
+                            </ToggleButton>
+
+                            <TextBlock Text="工具" Style="{StaticResource AppNavLabelStyle}" />
+                            <ToggleButton x:Name="NavTools" AutomationProperties.Name="歌曲工具" Style="{StaticResource AppNavButtonStyle}"
+                                          Command="{Binding OpenSongToolsCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <SymbolIcon Symbol="Repair" Width="16" Height="16" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="歌曲工具" FontSize="12.5" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="NavBatch" AutomationProperties.Name="批量处理" Style="{StaticResource AppNavButtonStyle}"
+                                          Command="{Binding OpenBatchCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <SymbolIcon Symbol="Manage" Width="16" Height="16" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="批量处理" FontSize="12.5" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="NavAssistant" AutomationProperties.Name="AI 助手" Style="{StaticResource AppNavButtonStyle}"
+                                          Command="{Binding OpenAssistantCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <SymbolIcon Symbol="Emoji" Width="16" Height="16" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="AI 助手" FontSize="12.5" />
+                                </StackPanel>
+                            </ToggleButton>
                         </StackPanel>
-                    </Button>
+                    </ScrollViewer>
+
+                    <Border Grid.Row="1" Padding="8,8,8,10"
+                            BorderBrush="{StaticResource AppDividerBrush}" BorderThickness="0,1,0,0">
+                        <StackPanel>
+                        <ToggleButton x:Name="NavSettings" AutomationProperties.Name="设置" Style="{StaticResource AppNavButtonStyle}"
+                                      Command="{Binding OpenSettingsCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <SymbolIcon Symbol="Setting" Width="16" Height="16" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                <TextBlock Text="设置" FontSize="12.5" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <Grid Margin="10,10,10,4" ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="32" Height="32" CornerRadius="16" Background="{StaticResource AppAccentBrush}">
+                                <TextBlock Text="L" FontSize="13" FontWeight="SemiBold" Foreground="White"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                <TextBlock Text="本地账户" FontSize="12.5" FontWeight="SemiBold"
+                                           Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                <TextBlock Text="离线 · 数据在本机" FontSize="11"
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
+                            </StackPanel>
+                        </Grid>
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
 
-            <!-- 内容玻璃托板：浮在液态玻璃背板上，页面本身保持透明 -->
-            <Border x:Name="ContentSheet" Grid.Column="1" Margin="10,8,14,8" CornerRadius="26"
-                    Background="{StaticResource ContentSheetBrush}"
-                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+            <Border x:Name="ContentHost" Grid.Column="1" Style="{StaticResource AppContentCardStyle}">
                 <Frame x:Name="ContentFrame" Background="Transparent" />
             </Border>
         </Grid>
 
-        <!-- 底部整条播放器 -->
-        <Border x:Name="MiniPlayerBar" Grid.Row="2" Margin="12,0,12,12" CornerRadius="16"
-                Background="{StaticResource GlassPanelBrush}"
-                BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
-            <Grid Padding="14,0,18,0">
+        <!-- ===================== 全局播放条 ===================== -->
+        <Border x:Name="PlayerBar" Grid.Row="2" Style="{StaticResource AppPlayerBarStyle}" Margin="10,8,10,10">
+            <Grid Padding="14,0,14,0" ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="46" />
+                    <ColumnDefinition Width="260" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="300" />
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="220" />
                 </Grid.ColumnDefinitions>
 
-                <Border Grid.Column="0" Width="40" Height="40" CornerRadius="9" Background="#22FFFFFF"
-                        VerticalAlignment="Center">
-                    <Image Source="{Binding State.CoverPath, Converter={StaticResource PathToImage}}"
-                           Stretch="UniformToFill" />
-                </Border>
-
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0" Spacing="2"
-                            Tapped="OnOpenNowPlayingTapped">
-                    <TextBlock Text="{Binding State.Title}" FontSize="14"
-                               FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"
-                               TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding State.Artist}" FontSize="11"
-                               Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0"
-                            Spacing="2">
-                    <Button Style="{StaticResource IconButton}" Command="{Binding PreviousCommand}"
-                            ToolTipService.ToolTip="上一首">
-                        <FontIcon Glyph="&#xE892;" FontSize="15" />
-                    </Button>
-                    <Button Style="{StaticResource IconButton}" Width="44" Height="44"
-                            Background="#228FA3CC" CornerRadius="22"
-                            Command="{Binding TogglePlaybackCommand}" ToolTipService.ToolTip="播放/暂停">
-                        <FontIcon Glyph="{Binding State.IsPlaying, Converter={StaticResource BoolToPlayGlyph}}"
-                                  FontSize="18" Foreground="{StaticResource AccentBrush}" />
-                    </Button>
-                    <Button Style="{StaticResource IconButton}" Command="{Binding NextCommand}"
-                            ToolTipService.ToolTip="下一首">
-                        <FontIcon Glyph="&#xE893;" FontSize="15" />
-                    </Button>
-                </StackPanel>
-
-                <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="14,0" Spacing="4">
-                    <ProgressBar Height="3" Minimum="0"
-                                 Maximum="{Binding State.DurationSeconds}"
-                                 Value="{Binding State.PositionSeconds}"
-                                 Foreground="{StaticResource AccentBrush}" Background="#1FFFFFFF" />
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Text="{Binding State.PositionSeconds, Converter={StaticResource SecondsToText}}"
-                                   FontSize="10" Foreground="{StaticResource TextTertiaryBrush}" />
-                        <TextBlock Text="{Binding State.DurationSeconds, Converter={StaticResource SecondsToText}}"
-                                   FontSize="10" Foreground="{StaticResource TextTertiaryBrush}" />
+                <!-- 当前曲目 -->
+                <Grid Grid.Column="0" ColumnSpacing="10" Tapped="OnOpenNowPlayingTapped" Background="Transparent" ToolTipService.ToolTip="打开正在播放">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="PlayerCover" Width="44" Height="44" CornerRadius="9"
+                            Background="{StaticResource AppCoverFallbackBrush}" VerticalAlignment="Center"
+                            RenderTransformOrigin="0.5,0.5"
+                            PointerEntered="OnPlayerCoverPointerEntered"
+                            PointerExited="OnPlayerCoverPointerExited">
+                        <Border.RenderTransform>
+                            <ScaleTransform x:Name="PlayerCoverScale" ScaleX="1" ScaleY="1" />
+                        </Border.RenderTransform>
+                        <Grid>
+                            <Image Source="{Binding State.CoverPath, Converter={StaticResource PathToImage}}"
+                                   Stretch="UniformToFill" />
+                            <TextBlock Text="{Binding State.Title, Converter={StaticResource FirstChar}}"
+                                       FontSize="16" FontWeight="SemiBold"
+                                       Foreground="{StaticResource AppTextTertiaryBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding State.CoverPath, Converter={StaticResource StringEmptyToVisibility}}" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{Binding State.Title}" FontSize="12.5" FontWeight="SemiBold"
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding State.Artist}" FontSize="11"
+                                   Foreground="{StaticResource AppTextTertiaryBrush}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                </StackPanel>
+                </Grid>
 
-                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
-                    <Button Style="{StaticResource IconButton}" Command="{Binding CycleModeCommand}"
+                <!-- 传输与进度 -->
+                <Grid Grid.Column="1" RowSpacing="4" VerticalAlignment="Center">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                        <Button Style="{StaticResource AppIconButtonStyle}" Command="{Binding PreviousCommand}"
+                                ToolTipService.ToolTip="上一首">
+                            <FontIcon Glyph="&#xE892;" FontSize="14" />
+                        </Button>
+                        <Button x:Name="PlayerPlayButton" Width="38" Height="38" CornerRadius="19" BorderThickness="0"
+                                Background="{StaticResource AppAccentBrush}" Command="{Binding TogglePlaybackCommand}"
+                                RenderTransformOrigin="0.5,0.5"
+                                PointerEntered="OnPlayerPlayPointerEntered"
+                                PointerExited="OnPlayerPlayPointerExited"
+                                ToolTipService.ToolTip="播放/暂停">
+                            <Button.RenderTransform>
+                                <ScaleTransform x:Name="PlayerPlayScale" ScaleX="1" ScaleY="1" />
+                            </Button.RenderTransform>
+                            <FontIcon Glyph="{Binding State.IsPlaying, Converter={StaticResource BoolToPlayGlyph}}"
+                                      FontSize="15" Foreground="White" />
+                        </Button>
+                        <Button Style="{StaticResource AppIconButtonStyle}" Command="{Binding NextCommand}"
+                                ToolTipService.ToolTip="下一首">
+                            <FontIcon Glyph="&#xE893;" FontSize="14" />
+                        </Button>
+                    </StackPanel>
+                    <Grid Grid.Row="1" ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding State.PositionSeconds, Converter={StaticResource SecondsToText}}" />
+                        <Slider x:Name="PlayerSeek" Grid.Column="1" Height="18" MinHeight="0"
+                                VerticalAlignment="Center" Minimum="0"
+                                Maximum="{Binding State.DurationSeconds}"
+                                Value="{Binding State.PositionSeconds}"
+                                StepFrequency="1" IsThumbToolTipEnabled="False"
+                                PointerReleased="OnPlayerSeekPointerReleased"
+                                AutomationProperties.Name="播放进度" />
+                        <TextBlock Grid.Column="2" FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding State.DurationSeconds, Converter={StaticResource SecondsToText}}" />
+                    </Grid>
+                </Grid>
+
+                <!-- 右侧工具 -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2"
+                            HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Style="{StaticResource AppIconButtonStyle}" Command="{Binding OpenFullLyricsCommand}"
+                            ToolTipService.ToolTip="歌词">
+                        <SymbolIcon Symbol="MusicInfo" Width="14" Height="14" />
+                    </Button>
+                    <Button Style="{StaticResource AppIconButtonStyle}" Command="{Binding OpenQueueCommand}"
+                            ToolTipService.ToolTip="播放队列">
+                        <SymbolIcon Symbol="List" Width="14" Height="14" />
+                    </Button>
+                    <Button Style="{StaticResource AppIconButtonStyle}" Command="{Binding CycleModeCommand}"
                             ToolTipService.ToolTip="{Binding State.Mode, Converter={StaticResource PlayModeToText}}">
                         <FontIcon Glyph="{Binding State.Mode, Converter={StaticResource PlayModeToGlyph}}"
                                   FontSize="14" />
                     </Button>
-                    <Button Style="{StaticResource IconButton}" Command="{Binding OpenQueueCommand}"
-                            ToolTipService.ToolTip="播放队列">
-                        <FontIcon Glyph="&#xE8FD;" FontSize="14" />
-                    </Button>
+                    <FontIcon Glyph="&#xE767;" FontSize="14"
+                              Foreground="{StaticResource AppTextTertiaryBrush}" Margin="8,0,0,0" />
                 </StackPanel>
             </Grid>
         </Border>

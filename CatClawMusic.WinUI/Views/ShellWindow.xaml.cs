@@ -1,17 +1,18 @@
 using CatClawMusic.Core.Abstractions;
-using CatClawMusic.Core.Theme;
 using CatClawMusic.WinUI.Services;
 using CatClawMusic.WinUI.ViewModels;
 using Microsoft.UI;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.Graphics;
-using Windows.Graphics.Imaging;
-using Windows.Storage;
-using Windows.Storage.Streams;
+using Windows.System;
 using Windows.UI;
 using WinRT.Interop;
 
@@ -21,11 +22,12 @@ public sealed partial class ShellWindow : Window
 {
     public ShellViewModel ViewModel { get; }
 
-    private bool _immersive;
+    private bool _hideChrome;
+    private bool _darkPage;
+    private bool _manualDark;
+    private string? _pendingSearchQuery;
     private IntPtr _hwnd;
-    private Interop.TintedAcrylicBackdrop? _acrylic;
-    private bool _remoteSession;
-    private double? _coverHue;
+    private Interop.ThinAcrylicBackdrop? _backdrop;
 
     public ShellWindow()
     {
@@ -38,10 +40,20 @@ public sealed partial class ShellWindow : Window
         SetTitleBar(AppTitleBar);
 
         var appWindow = AppWindow;
-        // 屏幕可能比设计尺寸小：在显示器工作区内自适应，避免右侧被裁掉。
+        // 默认窗口比例 21:9（电影宽屏），并在显示器工作区内自适应，避免超出屏幕。
         var workArea = DisplayArea.GetFromWindowId(appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        int width = Math.Clamp(workArea.Width - 120, 960, 1500);
-        int height = Math.Clamp(workArea.Height - 120, 640, 940);
+        const double aspect = 21.0 / 9.0;
+        int maxWidth = Math.Max(960, workArea.Width - 120);
+        int maxHeight = Math.Max(412, workArea.Height - 120);
+        int width = Math.Min(maxWidth, 1680);
+        int height = (int)Math.Round(width / aspect);
+        if (height > maxHeight)
+        {
+            height = maxHeight;
+            width = (int)Math.Round(height * aspect);
+        }
+        width = Math.Clamp(width, 960, maxWidth);
+        height = Math.Clamp(height, 412, maxHeight);
         appWindow.Move(new PointInt32(
             workArea.X + (workArea.Width - width) / 2,
             workArea.Y + (workArea.Height - height) / 2));
@@ -57,60 +69,46 @@ public sealed partial class ShellWindow : Window
         _hwnd = hwnd;
         Interop.DwmEffects.RoundCorners(hwnd);
         Interop.DwmEffects.NoBorder(hwnd);
-        if (Environment.GetEnvironmentVariable("CATCLAW_ALLOW_CAPTURE") != "1")
-        {
-            Interop.DwmEffects.ExcludeFromCapture(hwnd);
-        }
-        Effects.SkiaGlassLayer.SetCaptureWindow(hwnd);
-        // 真·透视桌面。远程会话（RDP）里 DWM 的亚克力/云母材质会被降级成实色，
-        // 所以要分两条路：本地用桌面亚克力模糊；远程用纯 alpha 透明 + 中等白霜。
-        _remoteSession = Interop.DwmEffects.IsRemoteSession();
-        if (_remoteSession)
-        {
-            Interop.DwmEffects.SetSystemBackdrop(hwnd, Interop.SystemBackdropKind.None);
-            // 液态玻璃改为应用内 Skia 渲染，窗口不再需要整窗 alpha；保留不透明以获得清晰边缘。
-        }
-        else
-        {
-            try
-            {
-                _acrylic = new Interop.TintedAcrylicBackdrop();
-                SystemBackdrop = _acrylic;
-            }
-            catch
-            {
-                // 老系统不支持时退回 DWM 的 Mica，至少还有壁纸着色。
-                Interop.DwmEffects.SetSystemBackdrop(hwnd, Interop.SystemBackdropKind.Mica);
-            }
-        }
+        ApplyWindowBackdrop();
 
         RootGrid.Loaded += OnRootLoaded;
         ContentFrame.Navigated += OnContentFrameNavigated;
+        ContentFrame.ContentTransitions = new TransitionCollection
+        {
+            new NavigationThemeTransition(),
+        };
     }
 
     /// <summary>
-    /// 播放页/全屏歌词是大画面，隐藏底部迷你播放条和左侧导航，
-    /// 把整个窗口让给页面；这是 Android 横屏 PlayingScreen 的整屏形状。
+    /// 官方 SystemBackdrop 用法：窗口底板用桌面亚克力（可透视/模糊窗口后方内容），
+    /// 系统不支持时降级到 Mica；两者都不可用则退回纯色。
     /// </summary>
-    private void OnContentFrameNavigated(object sender, NavigationEventArgs e)
+    private void ApplyWindowBackdrop()
     {
-        bool immersive = e.SourcePageType == typeof(NowPlayingPage)
-            || e.SourcePageType == typeof(FullLyricsPage);
-        MiniPlayerBar.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
-        MiniPlayerRow.Height = immersive ? new GridLength(0) : new GridLength(84);
-        NavRail.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
-        NavColumn.Width = immersive ? new GridLength(0) : new GridLength(92);
-        _immersive = immersive;
-        ApplyShellTheme();
-
-        // 整屏页面自己带背景，玻璃托板让位；其余页面浮在液态玻璃背板上。
-        ContentSheet.Margin = immersive ? new Thickness(0) : new Thickness(10, 8, 14, 8);
-        ContentSheet.CornerRadius = immersive ? new CornerRadius(0) : new CornerRadius(26);
-        ContentSheet.BorderThickness = immersive ? new Thickness(0) : new Thickness(1);
-        // 非沉浸页：玻璃托板用主题玻璃画刷；沉浸页让位给页面自己的背景。
-        ContentSheet.Background = immersive
-            ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Colors.Transparent)
-            : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["ContentSheetBrush"];
+        try
+        {
+            if (DesktopAcrylicController.IsSupported())
+            {
+                _backdrop = new Interop.ThinAcrylicBackdrop();
+                SystemBackdrop = _backdrop;
+                App.Trace("Backdrop: ThinAcrylic");
+            }
+            else if (MicaController.IsSupported())
+            {
+                SystemBackdrop = new MicaBackdrop { Kind = MicaKind.Base };
+                App.Trace("Backdrop: Mica (acrylic unsupported)");
+            }
+            else
+            {
+                SystemBackdrop = null;
+                App.Trace("Backdrop: none (materials unsupported)");
+            }
+        }
+        catch (Exception ex)
+        {
+            SystemBackdrop = null;
+            App.Trace($"Backdrop: fallback to solid ({ex.Message})");
+        }
     }
 
     private void OnRootLoaded(object sender, RoutedEventArgs e)
@@ -120,170 +118,209 @@ public sealed partial class ShellWindow : Window
         if (App.GetService<INavigationService>() is NavigationService navigation)
             navigation.Attach(ContentFrame);
         ViewModel.Start();
-        UpdateGlassBackdrop();
-        ViewModel.PropertyChanged += OnShellViewModelPropertyChanged;
         ApplyShellTheme();
-    }
-
-    private void OnShellViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        // State 是整体替换，PropertyChanged 传空串表示所有属性都变了。
-        if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(ShellViewModel.State))
-        {
-            UpdateGlassBackdrop();
-        }
-    }
-
-    /// <summary>把「有没有歌 / 当前封面」喂给液态玻璃：无歌白珍珠，有歌按封面主色着色。</summary>
-    private void UpdateGlassBackdrop()
-    {
-        ShellUiState state = ViewModel.State;
-        _ = RefreshCoverTintAsync(state.HasSong, state.CoverPath);
-    }
-
-    private async Task RefreshCoverTintAsync(bool hasSong, string? coverPath)
-    {
-        double? hue = null;
-        if (hasSong)
-        {
-            if (!string.IsNullOrWhiteSpace(coverPath))
-            {
-                try { hue = await LoadCoverHueAsync(coverPath); }
-                catch { hue = 330.0; }
-            }
-            else
-            {
-                hue = 330.0;
-            }
-        }
-
-        _coverHue = hue;
-        ApplyShellTheme();
-    }
-
-    private static readonly Dictionary<string, double> HueCache = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>解码小封面并让 Core 的莫奈取色算主色相。</summary>
-    private static async Task<double> LoadCoverHueAsync(string path)
-    {
-        if (HueCache.TryGetValue(path, out double cached)) return cached;
-
-        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
-        using IRandomAccessStream stream = await file.OpenAsync(FileAccessMode.Read);
-        BitmapDecoder decoder = await BitmapDecoder.CreateAsync(stream);
-        using SoftwareBitmap bitmap = await decoder.GetSoftwareBitmapAsync(
-            BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
-
-        int count = bitmap.PixelWidth * bitmap.PixelHeight;
-        var buffer = new Windows.Storage.Streams.Buffer((uint)(count * 4));
-        bitmap.CopyToBuffer(buffer);
-        var reader = DataReader.FromBuffer(buffer);
-        byte[] bytes = new byte[buffer.Length];
-        reader.ReadBytes(bytes);
-
-        int step = Math.Max(1, (int)Math.Sqrt(count / 4096.0));
-        int samples = (count + step - 1) / step;
-        var pixels = new uint[samples];
-        int n = 0;
-        for (int i = 0; i < count; i += step)
-        {
-            int o = i * 4;
-            pixels[n++] = ((uint)bytes[o + 3] << 24) | ((uint)bytes[o + 2] << 16)
-                          | ((uint)bytes[o + 1] << 8) | bytes[o];
-        }
-
-        double hue = MonetPalette.DominantHue(pixels);
-        if (HueCache.Count > 32) HueCache.Clear();
-        HueCache[path] = hue;
-        return hue;
+        UpdateNavSelection(ContentFrame.Content?.GetType() ?? typeof(DiscoverPage));
     }
 
     /// <summary>
-    /// 双主题：空闲 = 浅色（白玻璃 + 深色文字），播放中 / 沉浸式播放页 = 深色（封面主色着色玻璃 + 白色文字）。
-    /// 直接改共享 Brush 实例，页面里的 {StaticResource} 会立刻跟着变。
+    /// 播放页/全屏歌词暂时保持整屏（页面仍是旧设计），隐藏侧边栏与播放条；
+    /// 其余页面使用新的桌面外壳（侧边栏 + 内容卡 + 全局播放条）。
     /// </summary>
-    private void ApplyGlassTint(double? hue)
+    private void OnContentFrameNavigated(object sender, NavigationEventArgs e)
     {
-        _coverHue = hue;
+        _hideChrome = e.SourcePageType == typeof(NowPlayingPage)
+            || e.SourcePageType == typeof(FullLyricsPage);
+        _darkPage = e.SourcePageType == typeof(FullLyricsPage);
+
+        Sidebar.Visibility = _hideChrome ? Visibility.Collapsed : Visibility.Visible;
+        SidebarColumn.Width = _hideChrome ? new GridLength(0) : new GridLength(252);
+        PlayerBar.Visibility = _hideChrome ? Visibility.Collapsed : Visibility.Visible;
+        PlayerRow.Height = _hideChrome ? new GridLength(0) : new GridLength(84);
+        ContentHost.Margin = _hideChrome ? new Thickness(0) : new Thickness(0);
+        ContentHost.CornerRadius = _hideChrome ? new CornerRadius(0) : new CornerRadius(16);
+        ContentHost.BorderThickness = _hideChrome ? new Thickness(0) : new Thickness(1);
+
+        UpdateNavSelection(e.SourcePageType);
+        ApplyShellTheme();
+
+        // 标题栏全局搜索：导航到发现页后自动打开搜索并填入关键词。
+        App.Trace($"Search pending: {_pendingSearchQuery ?? "(none)"} content={ContentFrame.Content?.GetType().Name ?? "null"}");
+        if (_pendingSearchQuery is { Length: > 0 } query && ContentFrame.Content is DiscoverPage discover)
+        {
+            discover.ViewModel.SetQuery(query);
+            if (!discover.ViewModel.SearchOpen) discover.ViewModel.ToggleSearchCommand.Execute(null);
+            discover.FocusSearch(query);
+            _pendingSearchQuery = null;
+            App.Trace($"Search applied: {query} open={discover.ViewModel.SearchOpen}");
+        }
+    }
+
+    private void OnPlayerPlayPointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        PlayerPlayScale.ScaleX = 1.06;
+        PlayerPlayScale.ScaleY = 1.06;
+    }
+
+    private void OnPlayerPlayPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        PlayerPlayScale.ScaleX = 1;
+        PlayerPlayScale.ScaleY = 1;
+    }
+
+    private void OnPlayerCoverPointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        PlayerCoverScale.ScaleX = 1.06;
+        PlayerCoverScale.ScaleY = 1.06;
+    }
+
+    private void OnPlayerCoverPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        PlayerCoverScale.ScaleX = 1;
+        PlayerCoverScale.ScaleY = 1;
+    }
+    private void OnPlayerSeekPointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        ViewModel.SeekTo(PlayerSeek.Value);
+    }
+
+    private void OnSearchAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        GlobalSearchBox.Focus(FocusState.Programmatic);
+    }
+
+    private void OnSearchBoxTapped(object sender, TappedRoutedEventArgs e)
+        => GlobalSearchBox.Focus(FocusState.Programmatic);
+
+    private void OnGlobalSearchKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Escape)
+        {
+            GlobalSearchBox.Text = "";
+            e.Handled = true;
+            return;
+        }
+        if (e.Key != VirtualKey.Enter) return;
+        string query = GlobalSearchBox.Text.Trim();
+        if (query.Length == 0) return;
+        e.Handled = true;
+        _pendingSearchQuery = query;
+        GlobalSearchBox.Text = "";
+        ViewModel.OpenDiscoverCommand.Execute(null);
+    }
+
+    private void UpdateNavSelection(Type pageType)
+    {
+        App.Trace($"Nav selection: {pageType.Name}");
+        ToggleButton[] navs =
+        [
+            NavNowPlaying, NavQueue, NavFullLyrics, NavDiscover, NavPlaylists,
+            NavLibrary, NavStatistics, NavOnline, NavDownloads, NavRemote,
+            NavTools, NavBatch, NavAssistant, NavSettings,
+        ];
+        foreach (ToggleButton nav in navs)
+        {
+            nav.IsChecked = false;
+        }
+
+        ToggleButton? selected = pageType switch
+        {
+            _ when pageType == typeof(NowPlayingPage) => NavNowPlaying,
+            _ when pageType == typeof(QueuePage) => NavQueue,
+            _ when pageType == typeof(FullLyricsPage) => NavFullLyrics,
+            _ when pageType == typeof(DiscoverPage) => NavDiscover,
+            _ when pageType == typeof(PlaylistPage) || pageType == typeof(PlaylistDetailPage) => NavPlaylists,
+            _ when pageType == typeof(LibraryHubPage) || pageType == typeof(LibraryPage)
+                || pageType == typeof(LibraryDetailPage) || pageType == typeof(SongDetailPage) => NavLibrary,
+            _ when pageType == typeof(StatsPage) => NavStatistics,
+            _ when pageType == typeof(NeteasePage) => NavOnline,
+            _ when pageType == typeof(DownloadsPage) => NavDownloads,
+            _ when pageType == typeof(RemotePage) => NavRemote,
+            _ when pageType == typeof(SongToolsPage) => NavTools,
+            _ when pageType == typeof(BatchPage) => NavBatch,
+            _ when pageType == typeof(AssistantPage) => NavAssistant,
+            _ when pageType == typeof(SettingsPage) || pageType == typeof(SettingsSectionPage) => NavSettings,
+            _ => null,
+        };
+        if (selected is not null) selected.IsChecked = true;
+
+        // 自定义模板的 Checked 视觉状态在程序化切换时不会稳定回滚，这里直接驱动背景，
+        // 保证任意时刻只有一个导航项高亮（主题切换时共享画刷颜色会自动跟随）。
+        Brush activeBrush = (Brush)Application.Current.Resources["AppAccentWeakBrush"];
+        Brush idleBrush = new SolidColorBrush(Colors.Transparent);
+        foreach (ToggleButton nav in navs)
+        {
+            nav.Background = nav == selected ? activeBrush : idleBrush;
+        }
+    }
+
+    private void OnToggleTheme(object sender, RoutedEventArgs e)
+    {
+        _manualDark = !_manualDark;
         ApplyShellTheme();
     }
 
+    /// <summary>
+    /// 浅色为默认；全屏歌词或手动切换时进入深色。同时更新新设计令牌与旧页面仍在使用的基础画刷。
+    /// </summary>
     private void ApplyShellTheme()
     {
-        double? hue = _coverHue;
-        bool dark = _immersive || hue.HasValue;
+        bool dark = _manualDark || _darkPage;
+        AppTitleBar.Background = dark
+            ? new SolidColorBrush(Color.FromArgb(0xE6, 0x0B, 0x0C, 0x10))
+            : new SolidColorBrush(Colors.Transparent);
         RootGrid.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
-        _acrylic?.ApplyTheme(light: !dark);
+        _backdrop?.ApplyTheme(dark);
         if (_hwnd != IntPtr.Zero) Interop.DwmEffects.UseDarkMode(_hwnd, dark);
-        // 实时背景上的霜罩颜色（浅色白霜 / 深色暗霜）
-        BackdropWash.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(dark
-            ? Color.FromArgb(0x99, 0x0D, 0x12, 0x1C)
-            : Color.FromArgb(0x59, 0xFF, 0xFF, 0xFF));
 
-        if (dark)
+        // 新设计令牌
+        SetBrush("AppTextPrimaryBrush", dark ? Color.FromArgb(0xFF, 0xF2, 0xF5, 0xFA) : Color.FromArgb(0xFF, 0x14, 0x1A, 0x26));
+        SetBrush("AppTextSecondaryBrush", dark ? Color.FromArgb(0xFF, 0xB3, 0xBC, 0xCD) : Color.FromArgb(0xFF, 0x4D, 0x58, 0x70));
+        SetBrush("AppTextTertiaryBrush", dark ? Color.FromArgb(0xFF, 0x7F, 0x8A, 0x9F) : Color.FromArgb(0xFF, 0x7C, 0x87, 0x9D));
+        SetBrush("AppAccentBrush", dark ? Color.FromArgb(0xFF, 0x7C, 0x8B, 0xFF) : Color.FromArgb(0xFF, 0x5B, 0x6C, 0xFF));
+        SetBrush("AppAccentStrongBrush", dark ? Color.FromArgb(0xFF, 0x6A, 0x7B, 0xFF) : Color.FromArgb(0xFF, 0x44, 0x53, 0xE0));
+        SetBrush("AppAccentWeakBrush", dark ? Color.FromArgb(0x2E, 0x7C, 0x8B, 0xFF) : Color.FromArgb(0x1F, 0x5B, 0x6C, 0xFF));
+        SetBrush("AppSurfaceBrush", dark ? Color.FromArgb(0xB8, 0x1A, 0x1F, 0x2A) : Color.FromArgb(0xE8, 0xFF, 0xFF, 0xFF));
+        SetBrush("AppSurfaceSolidBrush", dark ? Color.FromArgb(0xFF, 0x17, 0x1C, 0x26) : Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
+        SetBrush("AppSurfaceHoverBrush", dark ? Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xF5, 0xFF, 0xFF, 0xFF));
+        SetBrush("AppSurfaceSunkenBrush", dark ? Color.FromArgb(0x38, 0x00, 0x00, 0x00) : Color.FromArgb(0x0A, 0x00, 0x00, 0x00));
+        SetBrush("AppSidebarBrush", dark ? Color.FromArgb(0xB8, 0x1A, 0x1F, 0x2A) : Color.FromArgb(0xD9, 0xFF, 0xFF, 0xFF));
+        SetBrush("AppPlayerBarBrush", dark ? Color.FromArgb(0xC8, 0x1A, 0x1F, 0x2A) : Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
+        SetBrush("AppBorderBrush", dark ? Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x1A, 0x00, 0x00, 0x00));
+        SetBrush("AppBorderStrongBrush", dark ? Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x2E, 0x00, 0x00, 0x00));
+        SetBrush("AppDividerBrush", dark ? Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x12, 0x00, 0x00, 0x00));
+        SetBrush("AppHoverOverlayBrush", dark ? Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x0F, 0x00, 0x00, 0x00));
+        SetBrush("AppCoverFallbackBrush", dark ? Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x1A, 0x00, 0x00, 0x00));
+        SetBrush("AppLyricsCardBrush", dark ? Color.FromArgb(0x8C, 0x1A, 0x1F, 0x2A) : Color.FromArgb(0x8C, 0xFF, 0xFF, 0xFF));
+        SetGradient("AppNowPlayingBackgroundBrush", new[]
         {
-            SetBrush("TextPrimaryBrush", Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
-            SetBrush("TextSecondaryBrush", Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF));
-            SetBrush("TextTertiaryBrush", Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF));
-            SetBrush("AccentBrush", Color.FromArgb(0xFF, 0x8F, 0xA3, 0xCC));
-            SetBrush("LineBrush", Color.FromArgb(0x2B, 0xFF, 0xFF, 0xFF));
-            SetGradient("ContentSheetBrush", hue is double h
-                ? new[] { Tint(h, 0.42, 0.135, 0.42), Tint(h, 0.36, 0.085, 0.36) }
-                : new[] { Color.FromArgb(0x80, 0x12, 0x18, 0x26), Color.FromArgb(0x6E, 0x0E, 0x14, 0x20) });
-            SetBrush("GlassRailBrush", hue is double rh
-                ? Tint(rh, 0.46, 0.16, 0.20)
-                : Color.FromArgb(0x3D, 0x10, 0x15, 0x1F));
-            SetBrush("GlassPanelBrush", hue is double ph
-                ? Tint(ph, 0.42, 0.14, 0.26)
-                : Color.FromArgb(0x4D, 0x10, 0x15, 0x1F));
-            SetGradient("TitleBarBrush", new[]
-            {
-                Color.FromArgb(0x4D, 0x0B, 0x0F, 0x16),
-                Color.FromArgb(0x0D, 0x0B, 0x0F, 0x16),
-            });
-        }
-        else
-        {
-            SetBrush("TextPrimaryBrush", Color.FromArgb(0xFF, 0x1B, 0x22, 0x30));
-            SetBrush("TextSecondaryBrush", Color.FromArgb(0xFF, 0x3E, 0x4A, 0x5C));
-            SetBrush("TextTertiaryBrush", Color.FromArgb(0xFF, 0x6B, 0x76, 0x88));
-            SetBrush("AccentBrush", Color.FromArgb(0xFF, 0x45, 0x68, 0x8F));
-            SetBrush("LineBrush", Color.FromArgb(0x26, 0x00, 0x00, 0x00));
-            SetGradient("ContentSheetBrush", new[]
-            {
-                Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF),
-                Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF),
-            });
-            SetBrush("GlassRailBrush", Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF));
-            SetBrush("GlassPanelBrush", Color.FromArgb(0x59, 0xFF, 0xFF, 0xFF));
-            SetGradient("TitleBarBrush", new[]
-            {
-                Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF),
-                Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF),
-            });
-        }
-    }
+            dark ? Color.FromArgb(0x8C, 0x12, 0x16, 0x1F) : Color.FromArgb(0x8C, 0xFF, 0xFF, 0xFF),
+            dark ? Color.FromArgb(0x73, 0x16, 0x1A, 0x26) : Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF),
+            dark ? Color.FromArgb(0x66, 0x1A, 0x1F, 0x2C) : Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF),
+        });
+        SetBrush("AppDialogBrush", dark ? Color.FromArgb(0xF2, 0x1A, 0x1F, 0x2A) : Color.FromArgb(0xF7, 0xFF, 0xFF, 0xFF));
+
+}
 
     private static void SetBrush(string key, Color color)
     {
-        if (Application.Current.Resources[key] is SolidColorBrush brush) brush.Color = color;
+        if (Application.Current.Resources.TryGetValue(key, out object? value) && value is SolidColorBrush brush)
+        {
+            brush.Color = color;
+        }
     }
 
     private static void SetGradient(string key, Color[] colors)
     {
-        if (Application.Current.Resources[key] is not LinearGradientBrush brush) return;
-        for (int i = 0; i < colors.Length && i < brush.GradientStops.Count; i++)
+        if (Application.Current.Resources.TryGetValue(key, out object? value)
+            && value is LinearGradientBrush brush)
         {
-            brush.GradientStops[i].Color = colors[i];
+            for (int i = 0; i < colors.Length && i < brush.GradientStops.Count; i++)
+            {
+                brush.GradientStops[i].Color = colors[i];
+            }
         }
     }
-
-    private static Color Tint(double hue, double sat, double light, double alpha)
-    {
-        (byte r, byte g, byte b) = MonetPalette.HslRgb(hue, light, sat);
-        return Color.FromArgb((byte)Math.Round(Math.Clamp(alpha, 0, 1) * 255), r, g, b);
-    }
-
 
     private void OnMinimize(object sender, RoutedEventArgs e)
     {

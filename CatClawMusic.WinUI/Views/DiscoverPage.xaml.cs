@@ -2,6 +2,7 @@ using CatClawMusic.Core.Abstractions;
 using CatClawMusic.WinUI.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace CatClawMusic.WinUI.Views;
@@ -25,6 +26,12 @@ public sealed partial class DiscoverPage : Page
         UpdateSearchEmpty();
     }
 
+    /// <summary>供 Shell 标题栏全局搜索调用：填入关键词并聚焦搜索框。</summary>
+    public void FocusSearch(string query)
+    {
+        SearchBox.Text = query;
+        SearchBox.Focus(FocusState.Programmatic);
+    }
     private void OnSearchLoaded(object sender, RoutedEventArgs e)
         => SearchBox.Focus(FocusState.Programmatic);
 
@@ -47,6 +54,12 @@ public sealed partial class DiscoverPage : Page
         SearchEmpty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    private void OnSearchKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != Windows.System.VirtualKey.Escape) return;
+        e.Handled = true;
+        OnCloseSearch(sender, e);
+    }
     private void OnCloseSearch(object sender, RoutedEventArgs e)
     {
         ViewModel.RememberSearch(ViewModel.Query);

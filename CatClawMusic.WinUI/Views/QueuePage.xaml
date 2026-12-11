@@ -9,172 +9,193 @@
     mc:Ignorable="d">
 
     <Page.Resources>
+        <Style x:Key="QueueRowContainer" TargetType="ListViewItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+
         <DataTemplate x:Key="QueueRowTemplate" x:DataType="vm:QueueRow">
-            <Grid Padding="8,6" ColumnSpacing="4">
+            <Grid Padding="10,7" ColumnSpacing="10">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="28" />
+                    <ColumnDefinition Width="22" />
                     <ColumnDefinition Width="42" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="120" />
+                    <ColumnDefinition Width="150" />
                     <ColumnDefinition Width="52" />
-                    <ColumnDefinition Width="32" />
-                    <ColumnDefinition Width="60" />
+                    <ColumnDefinition Width="28" />
+                    <ColumnDefinition Width="58" />
                 </Grid.ColumnDefinitions>
+
                 <FontIcon Grid.Column="0" Glyph="&#xE768;" FontSize="11"
-                          Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"
+                          Foreground="{StaticResource AppAccentStrongBrush}" VerticalAlignment="Center"
                           Visibility="{x:Bind IsCurrent, Converter={StaticResource BoolToVisibility}}" />
-                <Border Grid.Column="1" Width="34" Height="34" CornerRadius="8" Background="#22FFFFFF"
-                        VerticalAlignment="Center">
-                    <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}"
-                           Stretch="UniformToFill" />
+
+                <Border Grid.Column="1" Width="36" Height="36" CornerRadius="8"
+                        Background="{StaticResource AppSurfaceSunkenBrush}" VerticalAlignment="Center">
+                    <Grid>
+                        <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}"
+                               Stretch="UniformToFill" />
+                        <TextBlock Text="{x:Bind Title, Converter={StaticResource FirstChar}}" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{StaticResource AppTextTertiaryBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="{x:Bind CoverPath, Converter={StaticResource StringEmptyToVisibility}}" />
+                    </Grid>
                 </Border>
-                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="10,0" Spacing="2">
-                    <TextBlock Text="{x:Bind Title}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}"
-                               TextTrimming="CharacterEllipsis" />
+
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="{x:Bind Title}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{StaticResource AppTextPrimaryBrush}"
+                               TextTrimming="CharacterEllipsis" MaxLines="1" />
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Border Padding="5,1" CornerRadius="4" Background="#33D7B46A"
+                        <Border Padding="5,1" CornerRadius="4" Background="{StaticResource AppAccentWeakBrush}"
                                 VerticalAlignment="Center"
                                 Visibility="{x:Bind IsCurrent, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock Text="正在播放" FontSize="9.5" Foreground="{StaticResource AccentBrush}" />
+                            <TextBlock Text="正在播放" FontSize="9.5" FontWeight="SemiBold"
+                                       Foreground="{StaticResource AppAccentStrongBrush}" />
                         </Border>
                         <TextBlock Text="{x:Bind Artist}" FontSize="11"
-                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                   TextTrimming="CharacterEllipsis" />
+                                   Foreground="{StaticResource AppTextTertiaryBrush}"
+                                   TextTrimming="CharacterEllipsis" MaxLines="1" />
                     </StackPanel>
                 </StackPanel>
+
                 <TextBlock Grid.Column="3" Text="{x:Bind Album}" FontSize="11.5"
-                           Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center"
+                           Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
+
                 <TextBlock Grid.Column="4" Text="{x:Bind DurationSeconds, Converter={StaticResource SecondsToText}}"
-                           FontSize="11.5" Foreground="{StaticResource TextTertiaryBrush}"
+                           FontSize="11.5" Foreground="{StaticResource AppTextTertiaryBrush}"
                            VerticalAlignment="Center" HorizontalAlignment="Right" />
-                <Button Grid.Column="5" Style="{StaticResource IconButton}" Width="28" Height="28"
+
+                <Button Grid.Column="5" Style="{StaticResource AppIconButtonStyle}" Width="26" Height="26"
                         Tag="{x:Bind Id}" Click="OnRemoveClick"
                         Visibility="{x:Bind CanRemove, Converter={StaticResource BoolToVisibility}}"
                         ToolTipService.ToolTip="从队列移除">
-                    <FontIcon Glyph="&#xE711;" FontSize="11" />
+                    <SymbolIcon Symbol="Remove" Width="12" Height="12"
+                                Foreground="{StaticResource AppTextSecondaryBrush}" />
                 </Button>
-                <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="1"
+
+                <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="2"
                             VerticalAlignment="Center"
                             Visibility="{x:Bind CanReorder, Converter={StaticResource BoolToVisibility}}">
-                    <Button Style="{StaticResource IconButton}" Width="28" Height="34"
+                    <Button Style="{StaticResource AppIconButtonStyle}" Width="26" Height="30"
                             Tag="{x:Bind}" Click="OnMoveUpClick"
                             ToolTipService.ToolTip="上移一位" AutomationProperties.Name="队列上移">
-                        <FontIcon Glyph="&#xE70E;" FontSize="11" />
+                        <FontIcon Glyph="&#xE70E;" FontSize="11"
+                                  Foreground="{StaticResource AppTextSecondaryBrush}" />
                     </Button>
-                    <Button Style="{StaticResource IconButton}" Width="28" Height="34"
+                    <Button Style="{StaticResource AppIconButtonStyle}" Width="26" Height="30"
                             Tag="{x:Bind}" Click="OnMoveDownClick"
                             ToolTipService.ToolTip="下移一位" AutomationProperties.Name="队列下移">
-                        <FontIcon Glyph="&#xE70D;" FontSize="11" />
+                        <FontIcon Glyph="&#xE70D;" FontSize="11"
+                                  Foreground="{StaticResource AppTextSecondaryBrush}" />
                     </Button>
                 </StackPanel>
             </Grid>
         </DataTemplate>
     </Page.Resources>
 
-    <Grid Padding="28,16,28,20">
+    <Grid Padding="24,14,24,18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Grid Margin="0,0,0,8">
+        <!-- 标题 + 操作 -->
+        <Grid Grid.Row="0" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <StackPanel Spacing="4">
-                <TextBlock Text="播放队列" FontSize="24" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextPrimaryBrush}" />
+                <TextBlock Text="播放队列" Style="{StaticResource AppPageTitleStyle}" />
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Text="共" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" />
+                    <TextBlock Text="共" FontSize="12.5" Foreground="{StaticResource AppTextTertiaryBrush}" />
                     <TextBlock Text="{x:Bind ViewModel.State.Count, Mode=OneWay, Converter={StaticResource IntToText}}"
-                               FontSize="12" Foreground="{StaticResource AccentBrush}" />
-                    <TextBlock Text="首 · 点行起播 · 上下按钮调整顺序 · 移除不会删除本地文件" FontSize="12"
-                               Foreground="{StaticResource TextTertiaryBrush}" />
+                               FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                    <TextBlock Text="首 · 点行起播 · 上移/下移调整顺序 · 移除不会删除本地文件"
+                               FontSize="12.5" Foreground="{StaticResource AppTextTertiaryBrush}" />
                 </StackPanel>
             </StackPanel>
-            <Button x:Name="ClearQueueButton" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource PillButton}"
-                    Click="OnClearQueueClick" AutomationProperties.Name="清空队列">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon Glyph="&#xE74D;" FontSize="12" />
-                    <TextBlock Text="清空队列" />
-                </StackPanel>
-            </Button>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button x:Name="QueueModeButton" Style="{StaticResource AppSecondaryButtonStyle}"
+                        Click="OnCycleModeClick" AutomationProperties.Name="切换播放模式">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <FontIcon FontSize="13"
+                                  Glyph="{x:Bind ViewModel.State.Mode, Mode=OneWay, Converter={StaticResource PlayModeToGlyph}}"
+                                  Foreground="{StaticResource AppTextSecondaryBrush}" />
+                        <TextBlock FontSize="12.5"
+                                   Text="{x:Bind ViewModel.State.Mode, Mode=OneWay, Converter={StaticResource PlayModeToText}}" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="ClearQueueButton" Style="{StaticResource AppGhostButtonStyle}"
+                        Click="OnClearQueueClick" AutomationProperties.Name="清空队列">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <SymbolIcon Symbol="Delete" Width="13" Height="13"
+                                    Foreground="{StaticResource AppDangerBrush}" />
+                        <TextBlock Text="清空队列" FontSize="12.5" Foreground="{StaticResource AppDangerBrush}" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Grid>
 
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="18" Margin="0,4,0,10">
-            <Button x:Name="QueueTab" Style="{StaticResource PillButton}" Click="OnQueueTabClick"
-                    AutomationProperties.Name="当前播放">
+        <!-- 当前播放 / 历史播放 -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="0,0,0,10">
+            <Button x:Name="QueueTab" Style="{StaticResource AppGhostButtonStyle}" Click="OnQueueTabClick"
+                    AutomationProperties.Name="当前播放" Padding="12,6">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Text="当前播放" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Text="当前播放" FontSize="12.5" FontWeight="SemiBold" />
                     <TextBlock Text="{x:Bind ViewModel.State.Count, Mode=OneWay, Converter={StaticResource IntToText}}"
-                               FontSize="11" VerticalAlignment="Bottom" Opacity="0.7" />
+                               FontSize="10.5" VerticalAlignment="Bottom" Opacity="0.72" />
                 </StackPanel>
             </Button>
-            <Button x:Name="HistoryTab" Style="{StaticResource PillButton}" Click="OnHistoryTabClick"
-                    Background="Transparent" AutomationProperties.Name="历史播放">
+            <Button x:Name="HistoryTab" Style="{StaticResource AppGhostButtonStyle}" Click="OnHistoryTabClick"
+                    AutomationProperties.Name="历史播放" Padding="12,6">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Text="历史播放" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Text="历史播放" FontSize="12.5" FontWeight="SemiBold" />
                     <TextBlock Text="{x:Bind ViewModel.State.HistoryCount, Mode=OneWay, Converter={StaticResource IntToText}}"
-                               FontSize="11" VerticalAlignment="Bottom" Opacity="0.7" />
+                               FontSize="10.5" VerticalAlignment="Bottom" Opacity="0.72" />
                 </StackPanel>
             </Button>
         </StackPanel>
 
-        <Grid Grid.Row="2">
-            <ListView x:Name="QueueList" SelectionMode="None" IsItemClickEnabled="True"
-                      ItemClick="OnQueueClick" ItemTemplate="{StaticResource QueueRowTemplate}"
-                      ItemsSource="{x:Bind ViewModel.State.Rows, Mode=OneWay}">
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="Padding" Value="0" />
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="CornerRadius" Value="8" />
-                    </Style>
-                </ListView.ItemContainerStyle>
-            </ListView>
+        <!-- 列表卡片 -->
+        <Border Grid.Row="2" Background="{StaticResource AppSurfaceSolidBrush}"
+                BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="4">
+            <Grid>
+                <ListView x:Name="QueueList" SelectionMode="None" IsItemClickEnabled="True"
+                          ItemClick="OnQueueClick" ItemTemplate="{StaticResource QueueRowTemplate}"
+                          ItemContainerStyle="{StaticResource QueueRowContainer}"
+                          ItemsSource="{x:Bind ViewModel.State.Rows, Mode=OneWay}" />
 
-            <ListView x:Name="HistoryList" Visibility="Collapsed" SelectionMode="None" IsItemClickEnabled="True"
-                      ItemClick="OnHistoryClick" ItemTemplate="{StaticResource QueueRowTemplate}"
-                      ItemsSource="{x:Bind ViewModel.State.HistoryRows, Mode=OneWay}">
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="Padding" Value="0" />
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="CornerRadius" Value="8" />
-                    </Style>
-                </ListView.ItemContainerStyle>
-            </ListView>
+                <ListView x:Name="HistoryList" Visibility="Collapsed" SelectionMode="None"
+                          IsItemClickEnabled="True" ItemClick="OnHistoryClick"
+                          ItemTemplate="{StaticResource QueueRowTemplate}"
+                          ItemContainerStyle="{StaticResource QueueRowContainer}"
+                          ItemsSource="{x:Bind ViewModel.State.HistoryRows, Mode=OneWay}" />
 
-            <StackPanel x:Name="QueueEmpty" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
-                <FontIcon Glyph="&#xE8FD;" FontSize="32" Foreground="{StaticResource TextTertiaryBrush}" />
-                <TextBlock Text="队列是空的" FontSize="15" Foreground="{StaticResource TextSecondaryBrush}"
-                           HorizontalAlignment="Center" />
-                <TextBlock Text="在音乐库里点一首歌就会填进来" FontSize="12"
-                           Foreground="{StaticResource TextTertiaryBrush}" HorizontalAlignment="Center" />
-            </StackPanel>
+                <StackPanel x:Name="QueueEmpty" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                    <SymbolIcon Symbol="List" Width="30" Height="30"
+                                Foreground="{StaticResource AppTextTertiaryBrush}" HorizontalAlignment="Center" />
+                    <TextBlock Text="队列是空的" FontSize="14" Foreground="{StaticResource AppTextSecondaryBrush}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="在音乐库里点一首歌就会填进来" FontSize="11.5"
+                               Foreground="{StaticResource AppTextTertiaryBrush}" HorizontalAlignment="Center" />
+                </StackPanel>
 
-            <StackPanel x:Name="HistoryEmpty" Visibility="Collapsed"
-                        HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
-                <FontIcon Glyph="&#xE81C;" FontSize="32" Foreground="{StaticResource TextTertiaryBrush}" />
-                <TextBlock Text="还没有播放记录" FontSize="15" Foreground="{StaticResource TextSecondaryBrush}"
-                           HorizontalAlignment="Center" />
-                <TextBlock Text="听过的歌会按最近播放出现在这里" FontSize="12"
-                           Foreground="{StaticResource TextTertiaryBrush}" HorizontalAlignment="Center" />
-            </StackPanel>
-        </Grid>
-
-        <Button x:Name="QueueModeButton" Grid.Row="3" Height="52" Margin="0,8,0,0"
-                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                Background="{StaticResource GlassPanelBrush}" CornerRadius="18"
-                BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
-                Click="OnCycleModeClick" AutomationProperties.Name="切换播放模式">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <FontIcon FontSize="18"
-                          Glyph="{x:Bind ViewModel.State.Mode, Mode=OneWay, Converter={StaticResource PlayModeToGlyph}}" />
-                <TextBlock VerticalAlignment="Center" FontSize="13"
-                           Text="{x:Bind ViewModel.State.Mode, Mode=OneWay, Converter={StaticResource PlayModeToText}}" />
-            </StackPanel>
-        </Button>
+                <StackPanel x:Name="HistoryEmpty" Visibility="Collapsed"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                    <SymbolIcon Symbol="Clock" Width="30" Height="30"
+                                Foreground="{StaticResource AppTextTertiaryBrush}" HorizontalAlignment="Center" />
+                    <TextBlock Text="还没有播放记录" FontSize="14" Foreground="{StaticResource AppTextSecondaryBrush}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="听过的歌会按最近播放出现在这里" FontSize="11.5"
+                               Foreground="{StaticResource AppTextTertiaryBrush}" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </Page>

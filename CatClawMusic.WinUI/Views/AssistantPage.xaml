@@ -24,15 +24,15 @@
                 <ColumnDefinition Width="34" />
             </Grid.ColumnDefinitions>
             <Button Width="34" Height="34" Padding="0" CornerRadius="10"
-                    Background="#14FFFFFF" BorderThickness="0"
+                    Background="{StaticResource AppSurfaceSunkenBrush}" BorderThickness="0"
                     Command="{x:Bind ViewModel.GoBackCommand}" ToolTipService.ToolTip="返回">
                 <FontIcon Glyph="&#xE72B;" FontSize="14" />
             </Button>
             <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                 <TextBlock Text="Yuki" FontSize="20" FontWeight="Bold"
-                           Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                           Foreground="{StaticResource AppTextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Text="和你一起找歌、控播放、建歌单" FontSize="12"
-                           Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                           Foreground="{StaticResource AppTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
             </StackPanel>
             <Border Grid.Column="2" Width="34" Height="34" CornerRadius="17">
                 <Image Source="ms-appx:///Assets/avatar_yuki.png" Stretch="UniformToFill" />
@@ -46,7 +46,7 @@
                           Background="Transparent">
                 <StackPanel>
                     <Button Content="加载更早的消息" FontSize="11" Padding="10,4" Margin="0,0,0,8"
-                            HorizontalAlignment="Center" Background="#14FFFFFF" BorderThickness="0"
+                            HorizontalAlignment="Center" Background="{StaticResource AppSurfaceSunkenBrush}" BorderThickness="0"
                             CornerRadius="12" Command="{x:Bind ViewModel.LoadMoreCommand}"
                             Visibility="{x:Bind ViewModel.HasMoreHistory, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                     <ItemsControl ItemsSource="{x:Bind ViewModel.Messages}">
@@ -59,8 +59,8 @@
                                         <Border Width="30" Height="30" CornerRadius="15" VerticalAlignment="Top">
                                             <Image Source="ms-appx:///Assets/avatar_yuki.png" Stretch="UniformToFill" />
                                         </Border>
-                                        <Border MaxWidth="320" Padding="12,9"
-                                                Background="#1AFFFFFF" BorderBrush="#29FFFFFF" BorderThickness="1"
+                                        <Border MaxWidth="460" Padding="12,9"
+                                                Background="{StaticResource AppSurfaceSunkenBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1"
                                                 CornerRadius="6,18,18,18">
                                             <StackPanel Spacing="6">
                                                 <!-- 工具调用折叠区 -->
@@ -70,7 +70,7 @@
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate x:DataType="x:String">
                                                                 <TextBlock Text="{x:Bind}" FontSize="10.5" Opacity="0.7"
-                                                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                                                             </DataTemplate>
                                                         </ItemsControl.ItemTemplate>
                                                     </ItemsControl>
@@ -79,30 +79,30 @@
                                                             Visibility="{x:Bind Thinking, Converter={StaticResource BoolToVisibility}}">
                                                     <ProgressRing Width="12" Height="12" IsActive="True" />
                                                     <TextBlock Text="正在思考…" FontSize="11"
-                                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                                               Foreground="{StaticResource AppTextSecondaryBrush}" />
                                                 </StackPanel>
                                                 <controls:MarkdownBlock Text="{x:Bind Text}"
-                                                                        Foreground="{StaticResource TextPrimaryBrush}" />
+                                                                        Foreground="{StaticResource AppTextPrimaryBrush}" />
                                                 <StackPanel Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right">
                                                     <Button Padding="6,2" Background="Transparent" BorderThickness="0"
                                                             Click="OnSpeakClick" ToolTipService.ToolTip="朗读这条回复">
                                                         <FontIcon Glyph="&#xE767;" FontSize="13"
-                                                                  Foreground="{StaticResource TextSecondaryBrush}" />
+                                                                  Foreground="{StaticResource AppTextSecondaryBrush}" />
                                                     </Button>
                                                     <Button Padding="6,2" Background="Transparent" BorderThickness="0"
                                                             Click="OnCopyMessageClick" ToolTipService.ToolTip="复制这条回复">
                                                         <FontIcon Glyph="&#xE8C8;" FontSize="13"
-                                                                  Foreground="{StaticResource TextSecondaryBrush}" />
+                                                                  Foreground="{StaticResource AppTextSecondaryBrush}" />
                                                     </Button>
                                                     <Button Padding="6,2" Background="Transparent" BorderThickness="0"
                                                             Click="OnRegenerateClick" ToolTipService.ToolTip="重新生成">
                                                         <FontIcon Glyph="&#xE72C;" FontSize="13"
-                                                                  Foreground="{StaticResource TextSecondaryBrush}" />
+                                                                  Foreground="{StaticResource AppTextSecondaryBrush}" />
                                                     </Button>
                                                 </StackPanel>
                                                 <TextBlock Text="{x:Bind Reasoning}" FontSize="10.5" Opacity="0.6"
                                                            FontStyle="Italic" TextWrapping="Wrap" MaxLines="6"
-                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           Foreground="{StaticResource AppTextSecondaryBrush}"
                                                            Visibility="{x:Bind HasReasoning, Converter={StaticResource BoolToVisibility}}" />
                                                 <!-- 歌曲卡片 -->
                                                 <ItemsControl ItemsSource="{x:Bind Songs}"
@@ -111,14 +111,14 @@
                                                         <DataTemplate x:DataType="vm:ChatSongRow">
                                                             <Button Padding="8,6" Margin="0,2" HorizontalAlignment="Stretch"
                                                                     HorizontalContentAlignment="Left" CornerRadius="10"
-                                                                    Background="#14FFFFFF" BorderThickness="0"
+                                                                    Background="{StaticResource AppSurfaceSunkenBrush}" BorderThickness="0"
                                                                     Tag="{x:Bind Id}" Click="OnChatSongClick"
                                                                     ToolTipService.ToolTip="播放这首歌">
                                                                 <StackPanel Spacing="1">
                                                                     <TextBlock Text="{x:Bind Title}" FontSize="12.5"
                                                                                TextTrimming="CharacterEllipsis" />
                                                                     <TextBlock Text="{x:Bind Artist}" FontSize="10"
-                                                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                                                               Foreground="{StaticResource AppTextSecondaryBrush}"
                                                                                TextTrimming="CharacterEllipsis" />
                                                                 </StackPanel>
                                                             </Button>
@@ -134,12 +134,12 @@
                                     </StackPanel>
 
                                     <!-- 用户：主色气泡 -->
-                                    <Border HorizontalAlignment="Right" MaxWidth="300" Padding="12,9"
-                                            Background="{StaticResource AccentBrush}"
+                                    <Border HorizontalAlignment="Right" MaxWidth="420" Padding="12,9"
+                                            Background="{StaticResource AppAccentStrongBrush}"
                                             CornerRadius="18,6,18,18"
                                             Visibility="{x:Bind IsUser, Converter={StaticResource BoolToVisibility}}">
                                         <TextBlock Text="{x:Bind Text}" FontSize="14" LineHeight="21"
-                                                   Foreground="#FF11141D" TextWrapping="Wrap"
+                                                   Foreground="White" TextWrapping="Wrap"
                                                    IsTextSelectionEnabled="True" />
                                     </Border>
                                 </Grid>
@@ -154,9 +154,9 @@
         <StackPanel Grid.Row="2" Padding="12,8,12,8" Spacing="6">
             <StackPanel Orientation="Horizontal" Spacing="8"
                         Visibility="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                <ProgressRing Width="14" Height="14" IsActive="True" Foreground="{StaticResource TextSecondaryBrush}" />
+                <ProgressRing Width="14" Height="14" IsActive="True" Foreground="{StaticResource AppTextSecondaryBrush}" />
                 <TextBlock Text="Yuki 正在回复…" FontSize="11"
-                           Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                           Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
             </StackPanel>
             <!-- 待发送附件（文本文件，发送时拼进这一条消息） -->
             <ItemsControl ItemsSource="{x:Bind ViewModel.PendingAttachments, Mode=OneWay}"
@@ -168,17 +168,17 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:ChatAttachmentRow">
-                        <Border Background="#14FFFFFF" CornerRadius="14" Padding="10,4">
+                        <Border Background="{StaticResource AppSurfaceSunkenBrush}" CornerRadius="14" Padding="10,4">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE8A5;" FontSize="11"
-                                          Foreground="{StaticResource TextSecondaryBrush}" />
+                                          Foreground="{StaticResource AppTextSecondaryBrush}" />
                                 <TextBlock Text="{x:Bind Name}" FontSize="11" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                                 <Button Width="20" Height="20" Padding="0" Background="Transparent"
                                         BorderThickness="0" Click="OnRemoveAttachmentClick" Tag="{x:Bind}"
                                         ToolTipService.ToolTip="移除附件">
                                     <FontIcon Glyph="&#xE711;" FontSize="9"
-                                              Foreground="{StaticResource TextSecondaryBrush}" />
+                                              Foreground="{StaticResource AppTextSecondaryBrush}" />
                                 </Button>
                             </StackPanel>
                         </Border>
@@ -191,32 +191,32 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Button Width="42" Height="42" CornerRadius="21" Background="#1AFFFFFF" BorderThickness="0"
+                <Button Width="42" Height="42" CornerRadius="21" Background="{StaticResource AppSurfaceSunkenBrush}" BorderThickness="1" BorderBrush="{StaticResource AppBorderBrush}"
                         Command="{x:Bind ViewModel.AttachCommand}" ToolTipService.ToolTip="添加文本附件（txt/md/log 等）">
-                    <FontIcon Glyph="&#xE8A5;" FontSize="15" Foreground="{StaticResource TextSecondaryBrush}" />
+                    <FontIcon Glyph="&#xE8A5;" FontSize="15" Foreground="{StaticResource AppTextSecondaryBrush}" />
                 </Button>
                 <TextBox x:Name="InputBox" Grid.Column="1" MinHeight="46" MaxHeight="120"
                          PlaceholderText="问问 Yuki：播放谁、找什么、建什么歌单…"
                          Text="{x:Bind ViewModel.Input, Mode=TwoWay}"
-                         CornerRadius="22" Background="#1AFFFFFF" BorderThickness="0"
+                         CornerRadius="12" Background="{StaticResource AppSurfaceSunkenBrush}" BorderThickness="0"
                          Padding="16,10" FontSize="14" TextWrapping="Wrap"
                          AcceptsReturn="False" KeyDown="OnInputKeyDown" />
                 <Button Grid.Column="2" MinWidth="64" Height="42" CornerRadius="21"
-                        Padding="16,0" Background="{StaticResource AccentBrush}" BorderThickness="0"
+                        Padding="16,0" Background="{StaticResource AppAccentStrongBrush}" BorderThickness="0"
                         Command="{x:Bind ViewModel.SendCommand}"
                         Visibility="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}">
-                    <TextBlock Text="发送" FontSize="13" FontWeight="SemiBold" Foreground="#FF11141D" />
+                    <TextBlock Text="发送" FontSize="13" FontWeight="SemiBold" Foreground="White" />
                 </Button>
                 <Button Grid.Column="2" MinWidth="64" Height="42" CornerRadius="21"
-                        Padding="16,0" Background="Transparent" BorderBrush="#29FFFFFF" BorderThickness="1"
+                        Padding="16,0" Background="Transparent" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1"
                         Command="{x:Bind ViewModel.StopCommand}"
                         Visibility="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock Text="停止" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextSecondaryBrush}" />
+                               Foreground="{StaticResource AppTextSecondaryBrush}" />
                 </Button>
             </Grid>
             <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" FontSize="10.5"
-                       Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                       Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
         </StackPanel>
     </Grid>
 </Page>

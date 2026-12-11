@@ -10,85 +10,34 @@
 
     <Page.Resources>
         <Style x:Key="GlassIconButton" TargetType="Button">
-            <Setter Property="Width" Value="38" />
-            <Setter Property="Height" Value="38" />
-            <Setter Property="Background" Value="#12FFFFFF" />
-            <Setter Property="BorderBrush" Value="#1FFFFFFF" />
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Background" Value="{StaticResource AppSurfaceSunkenBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="19" />
+            <Setter Property="CornerRadius" Value="17" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-        </Style>
-        <Style x:Key="RailTabButton" TargetType="ToggleButton">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="9" />
-            <Setter Property="Padding" Value="9,4" />
-            <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextPrimaryBrush}" />
         </Style>
 
-        <DataTemplate x:Key="HeroTemplate" x:DataType="vm:SongRow">
-            <Border CornerRadius="24" Background="#228FA3CC">
-                <Grid>
-                    <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}"
-                           Stretch="UniformToFill" />
-                    <Rectangle>
-                        <Rectangle.Fill>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Color="#2E000000" Offset="0" />
-                                <GradientStop Color="#00000000" Offset="0.34" />
-                                <GradientStop Color="#59000000" Offset="0.62" />
-                                <GradientStop Color="#E6000000" Offset="1" />
-                            </LinearGradientBrush>
-                        </Rectangle.Fill>
-                    </Rectangle>
-
-                    <Border Margin="14" Padding="10,5" CornerRadius="999" VerticalAlignment="Top"
-                            Background="#28FFFFFF" BorderBrush="#42FFFFFF" BorderThickness="1"
-                            HorizontalAlignment="Left">
-                        <TextBlock Text="按你的口味挑的" FontSize="10"
-                                   Foreground="{StaticResource TextPrimaryBrush}" />
-                    </Border>
-
-                    <StackPanel VerticalAlignment="Bottom" Margin="16">
-                        <TextBlock Text="每日推荐" FontSize="9.5" Opacity="0.66"
-                                   Foreground="{StaticResource TextPrimaryBrush}" />
-                        <TextBlock Text="{x:Bind Title}" FontSize="19" FontWeight="Bold"
-                                   Foreground="{StaticResource TextPrimaryBrush}" Margin="0,5,0,0"
-                                   TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{x:Bind Artist}" FontSize="11.5" Opacity="0.72"
-                                   Foreground="{StaticResource TextPrimaryBrush}" Margin="0,4,0,0"
-                                   TextTrimming="CharacterEllipsis" MaxLines="1" />
-                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
-                            <Button Style="{StaticResource PillButton}" Background="#F2FFFFFF"
-                                    Foreground="#11141D" Click="OnHeroPlay">
-                                <TextBlock Text="播放全部" FontSize="11.5" FontWeight="SemiBold" />
-                            </Button>
-                            <Button Style="{StaticResource PillButton}" Background="#26FFFFFF"
-                                    BorderBrush="#42FFFFFF" BorderThickness="1" Click="OnRefresh">
-                                <TextBlock Text="换一批" FontSize="11.5" />
-                            </Button>
-                        </StackPanel>
-                    </StackPanel>
-                </Grid>
-            </Border>
-        </DataTemplate>
-
-        <DataTemplate x:Key="RecommendSongTemplate" x:DataType="vm:SongRow">
+<DataTemplate x:Key="RecommendSongTemplate" x:DataType="vm:SongRow">
             <Button Width="96" Padding="0" Background="Transparent" BorderThickness="0"
                     Click="OnSongClick">
                 <StackPanel Width="96" Spacing="0">
-                    <Border Width="96" Height="96" CornerRadius="14" Background="#228FA3CC">
-                        <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}"
-                               Stretch="UniformToFill" />
-                    </Border>
+                    <Border Width="96" Height="96" CornerRadius="14" Background="{StaticResource AppSurfaceSunkenBrush}">
+                        <Grid>
+                                <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}" Stretch="UniformToFill" />
+                                <TextBlock Text="{x:Bind Title, Converter={StaticResource FirstChar}}" FontSize="40" FontWeight="SemiBold"
+                                           Foreground="{StaticResource AppTextTertiaryBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{x:Bind CoverPath, Converter={StaticResource StringEmptyToVisibility}}" />
+                            </Grid>
+                        </Border>
                     <TextBlock Text="{x:Bind Title}" FontSize="11.5" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}" Margin="0,6,0,0"
+                               Foreground="{StaticResource AppTextPrimaryBrush}" Margin="0,6,0,0"
                                TextTrimming="CharacterEllipsis" MaxLines="1" />
                     <TextBlock Text="{x:Bind Artist}" FontSize="10"
-                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0"
+                               Foreground="{StaticResource AppTextSecondaryBrush}" Margin="0,2,0,0"
                                TextTrimming="CharacterEllipsis" MaxLines="1" />
                 </StackPanel>
             </Button>
@@ -98,15 +47,20 @@
             <Button Width="96" Padding="0" Background="Transparent" BorderThickness="0"
                     Click="OnAlbumClick">
                 <StackPanel Width="96" Spacing="0">
-                    <Border Width="96" Height="96" CornerRadius="14" Background="#228FA3CC">
-                        <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}"
-                               Stretch="UniformToFill" />
-                    </Border>
+                    <Border Width="96" Height="96" CornerRadius="14" Background="{StaticResource AppSurfaceSunkenBrush}">
+                        <Grid>
+                                <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}" Stretch="UniformToFill" />
+                                <TextBlock Text="{x:Bind Title, Converter={StaticResource FirstChar}}" FontSize="40" FontWeight="SemiBold"
+                                           Foreground="{StaticResource AppTextTertiaryBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{x:Bind CoverPath, Converter={StaticResource StringEmptyToVisibility}}" />
+                            </Grid>
+                        </Border>
                     <TextBlock Text="{x:Bind Title}" FontSize="11.5" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}" Margin="0,6,0,0"
+                               Foreground="{StaticResource AppTextPrimaryBrush}" Margin="0,6,0,0"
                                TextTrimming="CharacterEllipsis" MaxLines="1" />
                     <TextBlock Text="{x:Bind SongCount, Converter={StaticResource IntToText}}"
-                               FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                               FontSize="10" Foreground="{StaticResource AppTextSecondaryBrush}" Margin="0,2,0,0" />
                 </StackPanel>
             </Button>
         </DataTemplate>
@@ -115,15 +69,20 @@
             <Button Width="96" Padding="0" Background="Transparent" BorderThickness="0"
                     Click="OnArtistClick">
                 <StackPanel Width="96" Spacing="0">
-                    <Border Width="96" Height="96" CornerRadius="48" Background="#228FA3CC">
-                        <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}"
-                               Stretch="UniformToFill" />
-                    </Border>
+                    <Border Width="96" Height="96" CornerRadius="48" Background="{StaticResource AppSurfaceSunkenBrush}">
+                        <Grid>
+                                <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}" Stretch="UniformToFill" />
+                                <TextBlock Text="{x:Bind Name, Converter={StaticResource FirstChar}}" FontSize="40" FontWeight="SemiBold"
+                                           Foreground="{StaticResource AppTextTertiaryBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{x:Bind CoverPath, Converter={StaticResource StringEmptyToVisibility}}" />
+                            </Grid>
+                        </Border>
                     <TextBlock Text="{x:Bind Name}" FontSize="11.5" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}" Margin="0,6,0,0"
+                               Foreground="{StaticResource AppTextPrimaryBrush}" Margin="0,6,0,0"
                                TextTrimming="CharacterEllipsis" MaxLines="1" />
                     <TextBlock Text="{x:Bind SongCount, Converter={StaticResource IntToText}}"
-                               FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                               FontSize="10" Foreground="{StaticResource AppTextSecondaryBrush}" Margin="0,2,0,0" />
                 </StackPanel>
             </Button>
         </DataTemplate>
@@ -135,19 +94,135 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Border Width="38" Height="38" CornerRadius="10" Background="#228FA3CC">
+                <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource AppSurfaceSunkenBrush}">
                     <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}"
                            Stretch="UniformToFill" />
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{x:Bind Title}" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                               Foreground="{StaticResource AppTextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{x:Bind Artist}" FontSize="11"
-                               Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                               Foreground="{StaticResource AppTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <FontIcon Grid.Column="2" Glyph="&#xE768;" FontSize="12" Opacity="0.5"
-                          Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                          Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
             </Grid>
+        </DataTemplate>
+        <!-- ===== 新设计：发现页卡片模板（Windows 桌面风格） ===== -->
+        <DataTemplate x:Key="DiscoverHeroTemplate" x:DataType="vm:SongRow">
+            <Border CornerRadius="18" Padding="26,0,20,0" MinHeight="190">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#335B6CFF" Offset="0" />
+                        <GradientStop Color="#1412B8A6" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Grid ColumnSpacing="22">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Spacing="9">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <SymbolIcon Symbol="Favorite" Width="13" Height="13" Foreground="{StaticResource AppAccentStrongBrush}" />
+                            <TextBlock Text="每日推荐 · 按你的口味挑的" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource AppAccentStrongBrush}" CharacterSpacing="40" />
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind Title}" FontSize="26" FontWeight="SemiBold"
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                        <TextBlock Text="{x:Bind Artist}" FontSize="12.5"
+                                   Foreground="{StaticResource AppTextSecondaryBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                            <Button Style="{StaticResource AppPrimaryButtonStyle}" Click="OnHeroPlay">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <SymbolIcon Symbol="Play" Width="13" Height="13" />
+                                    <TextBlock Text="播放全部" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnRefresh">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <SymbolIcon Symbol="Refresh" Width="13" Height="13" />
+                                    <TextBlock Text="换一批" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                    <Border Grid.Column="1" Width="158" Height="158" CornerRadius="14"
+                            Background="{StaticResource AppSurfaceSunkenBrush}" VerticalAlignment="Center">
+                        <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}" Stretch="UniformToFill" />
+                    </Border>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="DiscoverSongCard" x:DataType="vm:SongRow">
+            <Button Background="Transparent" BorderThickness="0" Padding="0"
+                    HorizontalContentAlignment="Left" Click="OnSongClick">
+                <StackPanel Width="150" Spacing="8">
+                    <Border Width="150" Height="150" CornerRadius="12"
+                            Background="{StaticResource AppSurfaceSunkenBrush}">
+                        <Grid>
+                                <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}" Stretch="UniformToFill" />
+                                <TextBlock Text="{x:Bind Title, Converter={StaticResource FirstChar}}" FontSize="40" FontWeight="SemiBold"
+                                           Foreground="{StaticResource AppTextTertiaryBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{x:Bind CoverPath, Converter={StaticResource StringEmptyToVisibility}}" />
+                            </Grid>
+                        </Border>
+                    <TextBlock Text="{x:Bind Title}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{StaticResource AppTextPrimaryBrush}"
+                               TextTrimming="CharacterEllipsis" MaxLines="1" />
+                    <TextBlock Text="{x:Bind Artist}" FontSize="11"
+                               Foreground="{StaticResource AppTextTertiaryBrush}"
+                               TextTrimming="CharacterEllipsis" MaxLines="1" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+
+        <DataTemplate x:Key="DiscoverAlbumCard" x:DataType="vm:AlbumRow">
+            <Button Background="Transparent" BorderThickness="0" Padding="0"
+                    HorizontalContentAlignment="Left" Click="OnAlbumClick">
+                <StackPanel Width="150" Spacing="8">
+                    <Border Width="150" Height="150" CornerRadius="12"
+                            Background="{StaticResource AppSurfaceSunkenBrush}">
+                        <Grid>
+                                <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}" Stretch="UniformToFill" />
+                                <TextBlock Text="{x:Bind Title, Converter={StaticResource FirstChar}}" FontSize="40" FontWeight="SemiBold"
+                                           Foreground="{StaticResource AppTextTertiaryBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{x:Bind CoverPath, Converter={StaticResource StringEmptyToVisibility}}" />
+                            </Grid>
+                        </Border>
+                    <TextBlock Text="{x:Bind Title}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{StaticResource AppTextPrimaryBrush}"
+                               TextTrimming="CharacterEllipsis" MaxLines="1" />
+                    <TextBlock Text="{x:Bind SongCount, Converter={StaticResource IntToText}}" FontSize="11"
+                               Foreground="{StaticResource AppTextTertiaryBrush}" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+
+        <DataTemplate x:Key="DiscoverArtistCard" x:DataType="vm:ArtistRow">
+            <Button Background="Transparent" BorderThickness="0" Padding="0"
+                    HorizontalContentAlignment="Left" Click="OnArtistClick">
+                <StackPanel Width="150" Spacing="8">
+                    <Border Width="150" Height="150" CornerRadius="75"
+                            Background="{StaticResource AppSurfaceSunkenBrush}">
+                        <Grid>
+                                <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}" Stretch="UniformToFill" />
+                                <TextBlock Text="{x:Bind Name, Converter={StaticResource FirstChar}}" FontSize="40" FontWeight="SemiBold"
+                                           Foreground="{StaticResource AppTextTertiaryBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{x:Bind CoverPath, Converter={StaticResource StringEmptyToVisibility}}" />
+                            </Grid>
+                        </Border>
+                    <TextBlock Text="{x:Bind Name}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{StaticResource AppTextPrimaryBrush}"
+                               TextTrimming="CharacterEllipsis" MaxLines="1" />
+                    <TextBlock Text="{x:Bind SongCount, Converter={StaticResource IntToText}}" FontSize="11"
+                               Foreground="{StaticResource AppTextTertiaryBrush}" />
+                </StackPanel>
+            </Button>
         </DataTemplate>
     </Page.Resources>
 
@@ -157,27 +232,32 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- 横屏 44dp 窄头：发现 + 问候 + 搜索，对齐 LandscapeDiscover -->
-        <Grid Grid.Row="0" Padding="18,6,18,6">
+        <!-- 页面标题 + 命令栏 -->
+        <Grid Grid.Row="0" Padding="24,14,24,10">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="发现" FontSize="21" FontWeight="Bold"
-                       Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
-            <Rectangle Grid.Column="1" Width="1" Height="15" Fill="#38FFFFFF"
-                       Margin="12,0" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.Greeting}" FontSize="12"
-                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"
-                       TextTrimming="CharacterEllipsis" MaxLines="1" />
-            <Button Grid.Column="3" Style="{StaticResource GlassIconButton}"
-                    Command="{x:Bind ViewModel.ToggleSearchCommand}" ToolTipService.ToolTip="搜索">
-                <FontIcon Glyph="&#xE721;" FontSize="16" />
-            </Button>
+            <StackPanel>
+                <TextBlock Text="发现" Style="{StaticResource AppPageTitleStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.Greeting}" Style="{StaticResource AppPageSubtitleStyle}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Style="{StaticResource AppSecondaryButtonStyle}"
+                        Command="{x:Bind ViewModel.ToggleSearchCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <SymbolIcon Symbol="Find" Width="14" Height="14" />
+                        <TextBlock Text="搜索" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource AppPrimaryButtonStyle}" Click="OnRefresh">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <SymbolIcon Symbol="Refresh" Width="14" Height="14" />
+                        <TextBlock Text="换一批" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Grid>
-
         <!-- 搜索模式：独立搜索框 + 歌手 / 专辑 / 歌曲结果（对齐 Android SearchScreen） -->
         <Grid Grid.Row="1" Visibility="{x:Bind ViewModel.SearchOpen, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
             <Grid.RowDefinitions>
@@ -198,8 +278,10 @@
                 </Button>
                 <TextBox x:Name="SearchBox" Grid.Column="1" Height="38" FontSize="12.5"
                          PlaceholderText="搜索歌名 / 歌手 / 专辑"
-                         Background="#14FFFFFF" BorderThickness="0" CornerRadius="19"
+                         AutomationProperties.Name="搜索歌曲、歌手、专辑"
+                         Background="{StaticResource AppSurfaceSunkenBrush}" BorderThickness="1" BorderBrush="{StaticResource AppBorderBrush}" CornerRadius="10"
                          Padding="16,0" TextChanged="OnSearchTextChanged"
+                         KeyDown="OnSearchKeyDown"
                          Loaded="OnSearchLoaded" />
             </Grid>
 
@@ -208,10 +290,10 @@
                         Visibility="{x:Bind ViewModel.ShowSearchHistory, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                 <Grid Margin="2,0,2,8">
                     <TextBlock Text="最近搜索" FontSize="11" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                               Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
                     <Button HorizontalAlignment="Right" Content="清空" FontSize="11"
                             Padding="8,2" Background="Transparent" BorderThickness="0"
-                            Foreground="{StaticResource TextSecondaryBrush}"
+                            Foreground="{StaticResource AppTextSecondaryBrush}"
                             Command="{x:Bind ViewModel.ClearSearchHistoryCommand}" />
                 </Grid>
                 <ListView ItemsSource="{x:Bind ViewModel.SearchHistory}"
@@ -231,7 +313,7 @@
             <StackPanel Grid.Row="1" Margin="18,0,18,4"
                         Visibility="{x:Bind ViewModel.HasSearchArtists, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                 <TextBlock Text="艺人" FontSize="11" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextSecondaryBrush}" Margin="2,0,0,4" />
+                           Foreground="{StaticResource AppTextSecondaryBrush}" Margin="2,0,0,4" />
                 <ListView ItemsSource="{x:Bind ViewModel.SearchArtists}" Height="128"
                           ItemTemplate="{StaticResource RecommendArtistTemplate}"
                           SelectionMode="None" Background="Transparent" BorderThickness="0"
@@ -245,7 +327,7 @@
             <StackPanel Grid.Row="2" Margin="18,0,18,4"
                         Visibility="{x:Bind ViewModel.HasSearchAlbums, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                 <TextBlock Text="专辑" FontSize="11" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextSecondaryBrush}" Margin="2,0,0,4" />
+                           Foreground="{StaticResource AppTextSecondaryBrush}" Margin="2,0,0,4" />
                 <ListView ItemsSource="{x:Bind ViewModel.SearchAlbums}" Height="128"
                           ItemTemplate="{StaticResource RecommendAlbumTemplate}"
                           SelectionMode="None" Background="Transparent" BorderThickness="0"
@@ -260,10 +342,10 @@
                         Visibility="{x:Bind ViewModel.ShowSearchOnline, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                 <Grid Margin="2,0,2,4">
                     <TextBlock Text="在线音乐" FontSize="11" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                               Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
                     <TextBlock HorizontalAlignment="Right" FontSize="10.5"
                                Text="{x:Bind ViewModel.SearchOnlineStatus, Mode=OneWay}"
-                               Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center"
+                               Foreground="{StaticResource AppTextTertiaryBrush}" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" MaxWidth="280" />
                 </Grid>
                 <ListView ItemsSource="{x:Bind ViewModel.SearchOnline}" MaxHeight="176"
@@ -271,7 +353,7 @@
                           IsItemClickEnabled="True" ItemClick="OnOnlineResultClick">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:OnlineSearchRow">
-                            <Border Background="#10FFFFFF" CornerRadius="12" Padding="12,8" Margin="0,2">
+                            <Border Background="{StaticResource AppSurfaceSunkenBrush}" CornerRadius="12" Padding="12,8" Margin="0,2">
                                 <Grid ColumnSpacing="10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -280,11 +362,11 @@
                                     <StackPanel Spacing="1">
                                         <TextBlock Text="{x:Bind Title}" FontSize="12.5" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{x:Bind Subtitle}" FontSize="10.5"
-                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   Foreground="{StaticResource AppTextSecondaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <TextBlock Grid.Column="1" Text="{x:Bind DurationText}" FontSize="10.5"
-                                               Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                                               Foreground="{StaticResource AppTextTertiaryBrush}" VerticalAlignment="Center" />
                                 </Grid>
                             </Border>
                         </DataTemplate>
@@ -292,7 +374,7 @@
                 </ListView>
 
                 <TextBlock Text="在线歌单" FontSize="11" FontWeight="SemiBold" Margin="2,8,0,4"
-                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Foreground="{StaticResource AppTextSecondaryBrush}"
                            Visibility="{x:Bind ViewModel.HasSearchOnlinePlaylists, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                 <ListView ItemsSource="{x:Bind ViewModel.SearchOnlinePlaylists}" MaxHeight="150"
                           SelectionMode="None" Background="Transparent" BorderThickness="0"
@@ -300,11 +382,11 @@
                           Visibility="{x:Bind ViewModel.HasSearchOnlinePlaylists, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:OnlineSearchPlaylistRow">
-                            <Border Background="#10FFFFFF" CornerRadius="12" Padding="12,8" Margin="0,2">
+                            <Border Background="{StaticResource AppSurfaceSunkenBrush}" CornerRadius="12" Padding="12,8" Margin="0,2">
                                 <StackPanel Spacing="1">
                                     <TextBlock Text="{x:Bind Name}" FontSize="12.5" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{x:Bind Subtitle}" FontSize="10.5"
-                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               Foreground="{StaticResource AppTextSecondaryBrush}"
                                                TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </Border>
@@ -313,213 +395,151 @@
                 </ListView>
             </StackPanel>
 
-            <ListView Grid.Row="4" x:Name="SearchList" Margin="12,0,12,12"
-                      Background="Transparent" BorderThickness="0"
-                      ItemTemplate="{StaticResource SearchSongTemplate}"
-                      SelectionMode="None" IsItemClickEnabled="True"
-                      ItemClick="OnSearchResultClick" />
-            <TextBlock Grid.Row="4" x:Name="SearchEmpty" Text="没有找到匹配的歌曲"
-                       FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
-                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                       Visibility="Collapsed" />
-        </Grid>
-
-        <!-- 横屏舞台：左主卡 0.66 + 右侧入口/推荐，整屏自足 -->
-        <Grid Grid.Row="1" Margin="18,2,18,12" ColumnSpacing="14"
-              Visibility="{x:Bind ViewModel.BrowseVisible, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="0.66*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <ContentControl Grid.Column="0" Content="{x:Bind ViewModel.Hero, Mode=OneWay}"
-                            ContentTemplate="{StaticResource HeroTemplate}"
-                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                            Visibility="{x:Bind ViewModel.HasHero, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
-            <TextBlock Grid.Column="0" Text="曲库还是空的，先去扫描音乐"
-                       FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
-                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                       Visibility="{x:Bind ViewModel.HasHero, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
-
-            <Grid Grid.Column="1">
+            <Grid Grid.Row="4" Margin="12,0,12,12">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="64" />
-                    <RowDefinition Height="10" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
+                <TextBlock Text="歌曲" Style="{StaticResource AppNavLabelStyle}" Margin="4,0,0,4" />
+                <ListView Grid.Row="1" x:Name="SearchList"
+                          Background="Transparent" BorderThickness="0"
+                          ItemTemplate="{StaticResource SearchSongTemplate}"
+                          SelectionMode="None" IsItemClickEnabled="True"
+                          ItemClick="OnSearchResultClick" />
+                <TextBlock Grid.Row="1" x:Name="SearchEmpty" Text="没有找到匹配的歌曲"
+                           FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Visibility="Collapsed" />
+            </Grid>
+        </Grid>
 
-                <Grid ColumnSpacing="10">
+        <!-- 桌面发现页：Hero + 快捷入口 + 推荐网格 -->
+        <ScrollViewer Grid.Row="2" Padding="24,0,24,24" VerticalScrollBarVisibility="Auto"
+                      Visibility="{x:Bind ViewModel.BrowseVisible, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel Spacing="24">
+                <ContentControl Content="{x:Bind ViewModel.Hero, Mode=OneWay}"
+                                ContentTemplate="{StaticResource DiscoverHeroTemplate}"
+                                HorizontalContentAlignment="Stretch"
+                                Visibility="{x:Bind ViewModel.HasHero, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                <Border CornerRadius="16" Padding="20" Background="{StaticResource AppSurfaceSunkenBrush}"
+                        Visibility="{x:Bind ViewModel.HasHero, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}">
+                    <TextBlock Text="曲库还是空的：先在设置 → 本地音乐里添加目录并扫描。"
+                               FontSize="12.5" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                </Border>
+
+                <!-- 快捷入口 -->
+                <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Button Grid.Column="0" CornerRadius="18" BorderThickness="1"
-                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                            BorderBrush="#2AFFFFFF" Padding="10,7" Click="OnOpenAssistant">
-                        <Button.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Color="#578FA3CC" Offset="0" />
-                                <GradientStop Color="#0D8FA3CC" Offset="1" />
-                            </LinearGradientBrush>
-                        </Button.Background>
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Border Grid.Row="0" Width="24" Height="24" CornerRadius="8" Background="#28FFFFFF"
-                                    HorizontalAlignment="Left" VerticalAlignment="Top">
-                                <FontIcon Glyph="&#xE8D6;" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
-                            </Border>
-                            <TextBlock Grid.Row="1" Text="问问 Yuki" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextPrimaryBrush}" Margin="0,2,0,0"
-                                       HorizontalAlignment="Left" />
-                        </Grid>
+                    <Button Grid.Column="0" Style="{StaticResource AppSecondaryButtonStyle}"
+                            HorizontalContentAlignment="Left" Padding="14,10" Click="OnOpenAssistant">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <SymbolIcon Symbol="Emoji" Width="18" Height="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="问问 Yuki" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                <TextBlock Text="按心情挑歌" FontSize="11" Foreground="{StaticResource AppTextTertiaryBrush}" />
+                            </StackPanel>
+                        </StackPanel>
                     </Button>
-                    <Button Grid.Column="1" CornerRadius="18" BorderThickness="1"
-                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                            BorderBrush="#2AFFFFFF" Padding="10,7" Command="{x:Bind ViewModel.ShuffleCommand}">
-                        <Button.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Color="#577ED8C3" Offset="0" />
-                                <GradientStop Color="#0D7ED8C3" Offset="1" />
-                            </LinearGradientBrush>
-                        </Button.Background>
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Border Grid.Row="0" Width="24" Height="24" CornerRadius="8" Background="#28FFFFFF"
-                                    HorizontalAlignment="Left" VerticalAlignment="Top">
-                                <FontIcon Glyph="&#xE8FD;" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
-                            </Border>
-                            <TextBlock Grid.Row="1" Text="随便听听" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextPrimaryBrush}" Margin="0,2,0,0"
-                                       HorizontalAlignment="Left" />
-                        </Grid>
+                    <Button Grid.Column="1" Style="{StaticResource AppSecondaryButtonStyle}"
+                            HorizontalContentAlignment="Left" Padding="14,10"
+                            Command="{x:Bind ViewModel.ShuffleCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <SymbolIcon Symbol="Shuffle" Width="18" Height="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="随便听听" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                <TextBlock Text="随机播放全部" FontSize="11" Foreground="{StaticResource AppTextTertiaryBrush}" />
+                            </StackPanel>
+                        </StackPanel>
                     </Button>
-                    <Button Grid.Column="2" CornerRadius="18" BorderThickness="1"
-                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                            BorderBrush="#2AFFFFFF" Padding="10,7" Command="{x:Bind ViewModel.OpenStatsCommand}">
-                        <Button.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Color="#57B48CFF" Offset="0" />
-                                <GradientStop Color="#0DB48CFF" Offset="1" />
-                            </LinearGradientBrush>
-                        </Button.Background>
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Border Grid.Row="0" Width="24" Height="24" CornerRadius="8" Background="#28FFFFFF"
-                                    HorizontalAlignment="Left" VerticalAlignment="Top">
-                                <FontIcon Glyph="&#xE9D2;" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
-                            </Border>
-                            <TextBlock Grid.Row="1" Text="最多播放" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextPrimaryBrush}" Margin="0,2,0,0"
-                                       HorizontalAlignment="Left" />
-                        </Grid>
+                    <Button Grid.Column="2" Style="{StaticResource AppSecondaryButtonStyle}"
+                            HorizontalContentAlignment="Left" Padding="14,10"
+                            Command="{x:Bind ViewModel.OpenStatsCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <SymbolIcon Symbol="FourBars" Width="18" Height="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="最多播放" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                <TextBlock Text="最近 30 天" FontSize="11" Foreground="{StaticResource AppTextTertiaryBrush}" />
+                            </StackPanel>
+                        </StackPanel>
                     </Button>
-                    <Button Grid.Column="3" CornerRadius="18" BorderThickness="1"
-                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                            BorderBrush="#2AFFFFFF" Padding="10,7" Command="{x:Bind ViewModel.OpenFavoritesCommand}">
-                        <Button.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Color="#57E9B36B" Offset="0" />
-                                <GradientStop Color="#0DE9B36B" Offset="1" />
-                            </LinearGradientBrush>
-                        </Button.Background>
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Border Grid.Row="0" Width="24" Height="24" CornerRadius="8" Background="#28FFFFFF"
-                                    HorizontalAlignment="Left" VerticalAlignment="Top">
-                                <FontIcon Glyph="&#xE734;" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" />
-                            </Border>
-                            <TextBlock Grid.Row="1" Text="我的收藏" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextPrimaryBrush}" Margin="0,2,0,0"
-                                       HorizontalAlignment="Left" />
-                        </Grid>
+                    <Button Grid.Column="3" Style="{StaticResource AppSecondaryButtonStyle}"
+                            HorizontalContentAlignment="Left" Padding="14,10"
+                            Command="{x:Bind ViewModel.OpenFavoritesCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <SymbolIcon Symbol="Favorite" Width="18" Height="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="我的收藏" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                <TextBlock Text="喜欢的歌曲" FontSize="11" Foreground="{StaticResource AppTextTertiaryBrush}" />
+                            </StackPanel>
+                        </StackPanel>
                     </Button>
                 </Grid>
 
-                <!-- 推荐货架：歌曲 / 专辑 / 艺人 三段 + 查看全部 -->
-                <Border Grid.Row="2" Background="#0BFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
-                        CornerRadius="24" Padding="12,4">
-                    <Grid RowSpacing="4">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <Grid ColumnSpacing="3">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <ToggleButton Grid.Column="0" Style="{StaticResource RailTabButton}"
-                                          Content="歌曲" IsChecked="{x:Bind ViewModel.SongsTabActive, Mode=OneWay}"
-                                          Command="{x:Bind ViewModel.ShowSongsTabCommand}" />
-                            <ToggleButton Grid.Column="1" Style="{StaticResource RailTabButton}"
-                                          Content="专辑" IsChecked="{x:Bind ViewModel.AlbumsTabActive, Mode=OneWay}"
-                                          Command="{x:Bind ViewModel.ShowAlbumsTabCommand}" />
-                            <ToggleButton Grid.Column="2" Style="{StaticResource RailTabButton}"
-                                          Content="艺人" IsChecked="{x:Bind ViewModel.ArtistsTabActive, Mode=OneWay}"
-                                          Command="{x:Bind ViewModel.ShowArtistsTabCommand}" />
-                            <Button Grid.Column="4" Padding="8,4" Background="Transparent" BorderThickness="0"
-                                    Click="OnOpenCurrentRail">
-                                <TextBlock Text="查看全部 ›" FontSize="11"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
-                            </Button>
-                        </Grid>
-
-                        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Hidden"
-                                      HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled"
-                                      Visibility="{x:Bind ViewModel.ShowSongs, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                            <ItemsControl ItemsSource="{x:Bind ViewModel.Recommendations, Mode=OneWay}"
-                                          ItemTemplate="{StaticResource RecommendSongTemplate}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" Spacing="12" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                        </ScrollViewer>
-                        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Hidden"
-                                      HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled"
-                                      Visibility="{x:Bind ViewModel.ShowAlbums, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                            <ItemsControl ItemsSource="{x:Bind ViewModel.Albums, Mode=OneWay}"
-                                          ItemTemplate="{StaticResource RecommendAlbumTemplate}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" Spacing="12" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                        </ScrollViewer>
-                        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Hidden"
-                                      HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled"
-                                      Visibility="{x:Bind ViewModel.ShowArtists, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                            <ItemsControl ItemsSource="{x:Bind ViewModel.Artists, Mode=OneWay}"
-                                          ItemTemplate="{StaticResource RecommendArtistTemplate}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" Spacing="12" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                        </ScrollViewer>
+                <!-- 为你推荐 -->
+                <StackPanel Spacing="12">
+                    <Grid>
+                        <TextBlock Text="为你推荐" Style="{StaticResource AppSectionTitleStyle}" />
+                        <Button HorizontalAlignment="Right" Style="{StaticResource AppGhostButtonStyle}" Height="28"
+                                Command="{x:Bind ViewModel.OpenSongsCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <TextBlock Text="查看全部" FontSize="11.5" />
+                                <SymbolIcon Symbol="Forward" Width="11" Height="11" />
+                            </StackPanel>
+                        </Button>
                     </Grid>
-                </Border>
-            </Grid>
-        </Grid>
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Recommendations, Mode=OneWay}"
+                                   ItemTemplate="{StaticResource DiscoverSongCard}">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout MinItemWidth="150" MinItemHeight="200" ItemsStretch="Fill" />
+                        </ItemsRepeater.Layout>
+                    </ItemsRepeater>
+                </StackPanel>
+
+                <!-- 专辑推荐 -->
+                <StackPanel Spacing="12">
+                    <Grid>
+                        <TextBlock Text="专辑推荐" Style="{StaticResource AppSectionTitleStyle}" />
+                        <Button HorizontalAlignment="Right" Style="{StaticResource AppGhostButtonStyle}" Height="28"
+                                Command="{x:Bind ViewModel.OpenAlbumsCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <TextBlock Text="查看全部" FontSize="11.5" />
+                                <SymbolIcon Symbol="Forward" Width="11" Height="11" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Albums, Mode=OneWay}"
+                                   ItemTemplate="{StaticResource DiscoverAlbumCard}">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout MinItemWidth="150" MinItemHeight="200" ItemsStretch="Fill" />
+                        </ItemsRepeater.Layout>
+                    </ItemsRepeater>
+                </StackPanel>
+
+                <!-- 艺人 -->
+                <StackPanel Spacing="12">
+                    <Grid>
+                        <TextBlock Text="常听艺人" Style="{StaticResource AppSectionTitleStyle}" />
+                        <Button HorizontalAlignment="Right" Style="{StaticResource AppGhostButtonStyle}" Height="28"
+                                Command="{x:Bind ViewModel.OpenArtistsCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <TextBlock Text="查看全部" FontSize="11.5" />
+                                <SymbolIcon Symbol="Forward" Width="11" Height="11" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Artists, Mode=OneWay}"
+                                   ItemTemplate="{StaticResource DiscoverArtistCard}">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout MinItemWidth="150" MinItemHeight="200" ItemsStretch="Fill" />
+                        </ItemsRepeater.Layout>
+                    </ItemsRepeater>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </Page>

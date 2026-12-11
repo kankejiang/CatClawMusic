@@ -52,7 +52,7 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         State = Build(_playback.Snapshot);
         // 有歌时直接进「正在播放」；没歌时进「发现」，第一时间看到液态玻璃主框架。
-        _navigation.Navigate(State.HasSong ? AppRoute.NowPlaying : AppRoute.Discover);
+        _navigation.Navigate(State.IsPlaying ? AppRoute.NowPlaying : AppRoute.Discover);
     }
 
     private void OnPlaybackChanged(object? sender, PlaybackSnapshot snapshot)
@@ -82,7 +82,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private void OpenDiscover() => _navigation.Navigate(AppRoute.Discover);
 
     [RelayCommand]
-    private void OpenLibrary() => _navigation.Navigate(AppRoute.Library);
+    private void OpenLibrary() => _navigation.Navigate(AppRoute.LibraryList, LibraryTab.Songs);
 
     [RelayCommand]
     private void OpenPlaylists() => _navigation.Navigate(AppRoute.Playlists);
@@ -104,6 +104,23 @@ public sealed partial class ShellViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenOnline() => _navigation.Navigate(AppRoute.Online);
+
+    [RelayCommand]
+    private void OpenFullLyrics() => _navigation.Navigate(AppRoute.FullLyrics);
+
+    [RelayCommand]
+    private void OpenDownloads() => _navigation.Navigate(AppRoute.Downloads);
+
+    [RelayCommand]
+    private void OpenBatch() => _navigation.Navigate(AppRoute.Batch);
+
+    [RelayCommand]
+    private void OpenSongTools() => _navigation.Navigate(AppRoute.SongTools);
+
+    [RelayCommand]
+    private void OpenAssistant() => _navigation.Navigate(AppRoute.Assistant);
+
+    public void SeekTo(double seconds) => _playback.SeekTo(seconds);
 
     [RelayCommand]
     private void TogglePlayback() => _playback.TogglePlayPause();

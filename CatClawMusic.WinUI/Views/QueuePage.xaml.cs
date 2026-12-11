@@ -70,9 +70,10 @@ public sealed partial class QueuePage : Page
 
     private void SetTabAppearance()
     {
-        var accent = (Brush)Application.Current.Resources["AccentBrush"];
-        QueueTab.Background = _historyTab ? new SolidColorBrush(Colors.Transparent) : accent;
-        HistoryTab.Background = _historyTab ? accent : new SolidColorBrush(Colors.Transparent);
+        var active = (Brush)Application.Current.Resources["AppAccentWeakBrush"];
+        var idle = new SolidColorBrush(Colors.Transparent);
+        QueueTab.Background = _historyTab ? idle : active;
+        HistoryTab.Background = _historyTab ? active : idle;
         QueueTab.Opacity = _historyTab ? 0.72 : 1.0;
         HistoryTab.Opacity = _historyTab ? 1.0 : 0.72;
     }

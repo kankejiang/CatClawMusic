@@ -561,6 +561,12 @@ public sealed partial class NowPlayingViewModel : ObservableObject
         }
     }
 
+    public bool OpenSongDetail()
+    {
+        if (_state.SongId <= 0) return false;
+        _navigation.Navigate(AppRoute.SongDetail, _state.SongId);
+        return true;
+    }
     public bool OpenArtist()
     {
         if (_state.ArtistId <= 0) return false;

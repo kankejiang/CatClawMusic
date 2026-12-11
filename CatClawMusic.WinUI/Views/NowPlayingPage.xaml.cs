@@ -623,11 +623,11 @@ public sealed partial class NowPlayingPage : Page
         QueueSheetModeButton.Visibility = !history && Queue.State.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         QueueSheetTabText.Foreground = history
-            ? (Brush)Resources["TextSecondaryBrush"]
-            : (Brush)Resources["TextPrimaryBrush"];
+            ? (Brush)Application.Current.Resources["AppTextSecondaryBrush"]
+            : (Brush)Application.Current.Resources["AppTextPrimaryBrush"];
         QueueSheetHistoryText.Foreground = history
-            ? (Brush)Resources["TextPrimaryBrush"]
-            : (Brush)Resources["TextSecondaryBrush"];
+            ? (Brush)Application.Current.Resources["AppTextPrimaryBrush"]
+            : (Brush)Application.Current.Resources["AppTextSecondaryBrush"];
         QueueSheetTabText.FontSize = history ? 17 : 22;
         QueueSheetTabText.FontWeight = history ? Microsoft.UI.Text.FontWeights.Medium : Microsoft.UI.Text.FontWeights.Bold;
         QueueSheetTabText.Opacity = history ? 0.72 : 1.0;
@@ -789,11 +789,11 @@ public sealed partial class NowPlayingPage : Page
     private void HighlightSleepPreset(int minutes)
     {
         var buttons = new[] { SleepPreset15, SleepPreset30, SleepPreset45, SleepPreset60, SleepPreset90 };
-        var accent = (Brush)Resources["AccentBrush"];
+        var accent = (Brush)Application.Current.Resources["AppAccentStrongBrush"];
         var ink = new SolidColorBrush(Color.FromArgb(0xFF, 0x11, 0x14, 0x1D));
         var normal = new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
         var border = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
-        var secondary = (Brush)Resources["TextSecondaryBrush"];
+        var secondary = (Brush)Application.Current.Resources["AppTextSecondaryBrush"];
         foreach (var button in buttons)
         {
             if (button is null) continue;
@@ -827,8 +827,8 @@ public sealed partial class NowPlayingPage : Page
         var sleep = ViewModel.State.SleepTimer;
         bool running = sleep.Running;
         SleepTimerButton.Foreground = running
-            ? (Brush)Resources["AccentBrush"]
-            : (Brush)Resources["TextPrimaryBrush"];
+            ? (Brush)Application.Current.Resources["AppAccentStrongBrush"]
+            : (Brush)Application.Current.Resources["AppTextPrimaryBrush"];
         ToolTipService.SetToolTip(SleepTimerButton,
             running
                 ? sleep.WaitingForSongEnd
@@ -895,11 +895,9 @@ public sealed partial class NowPlayingPage : Page
 
         MoreFavoriteText.Text = state.IsFavorite ? "取消收藏" : "收藏";
         MoreFavoriteIcon.Glyph = state.IsFavorite ? "\uEB52" : "\uEB51";
-        var quickNormal = new SolidColorBrush(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF));
-        var quickInk = new SolidColorBrush(Color.FromArgb(0xFF, 0xF2, 0xF4, 0xF8));
-        var inkOnAccent = new SolidColorBrush(Color.FromArgb(0xFF, 0x11, 0x14, 0x1D));
-        MoreQuickFavorite.Background = state.IsFavorite ? (Brush)Resources["AccentBrush"] : quickNormal;
-        MoreQuickFavorite.Foreground = state.IsFavorite ? inkOnAccent : quickInk;
+        MoreQuickFavorite.Background = state.IsFavorite
+            ? (Brush)Application.Current.Resources["AppAccentWeakBrush"]
+            : (Brush)Application.Current.Resources["AppSurfaceSunkenBrush"];
 
         MoreAddPlaylistButton.Visibility = online || state.SongId <= 0 ? Visibility.Collapsed : Visibility.Visible;
         bool hasArtist = state.ArtistId > 0;
@@ -927,6 +925,11 @@ public sealed partial class NowPlayingPage : Page
         SyncMoreMenu();
     }
 
+    private void OnOpenSongDetailFromMenu(object sender, RoutedEventArgs e)
+    {
+        CloseMoreMenu();
+        ViewModel.OpenSongDetail();
+    }
     private void OnOpenArtistFromMenu(object sender, RoutedEventArgs e)
     {
         CloseMoreMenu();
@@ -1177,14 +1180,14 @@ public sealed partial class NowPlayingPage : Page
         {
             Text = label,
             FontSize = 12,
-            Foreground = (Brush)Application.Current.Resources["TextSecondaryBrush"],
+            Foreground = (Brush)Application.Current.Resources["AppTextSecondaryBrush"],
         };
         var text = new TextBlock
         {
             Text = value,
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = (Brush)Application.Current.Resources["TextPrimaryBrush"],
+            Foreground = (Brush)Application.Current.Resources["AppTextPrimaryBrush"],
         };
         Grid.SetColumn(text, 1);
         row.Children.Add(key);

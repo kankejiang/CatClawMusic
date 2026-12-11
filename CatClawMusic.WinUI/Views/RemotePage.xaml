@@ -8,26 +8,21 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer Padding="28,16,28,20">
+    <ScrollViewer Padding="24,14,24,20">
         <StackPanel Spacing="16" MaxWidth="1180" HorizontalAlignment="Left">
 
             <Grid ColumnSpacing="10">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Button Style="{StaticResource IconButton}" Command="{x:Bind ViewModel.GoBackCommand}"
-                        ToolTipService.ToolTip="返回" VerticalAlignment="Top">
-                    <FontIcon Glyph="&#xE72B;" FontSize="14" />
-                </Button>
-                <StackPanel Grid.Column="1" Spacing="3">
-                    <TextBlock Text="远程音源" FontSize="24" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}" />
+                <StackPanel Spacing="3">
+                    <TextBlock Text="远程音源" Style="{StaticResource AppPageTitleStyle}"
+                               Foreground="{StaticResource AppTextPrimaryBrush}" />
                     <TextBlock Text="WebDAV、Navidrome/Subsonic 与 SMB：先测试连接，再把曲目导入本地曲库"
-                               FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" />
+                               Style="{StaticResource AppPageSubtitleStyle}" />
                 </StackPanel>
-                <Button Grid.Column="2" Style="{StaticResource PillButton}" Click="OnNewClick"
+                <Button Grid.Column="1" Style="{StaticResource AppPrimaryButtonStyle}" Click="OnNewClick"
                         VerticalAlignment="Top">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE710;" FontSize="11" />
@@ -36,20 +31,20 @@
                 </Button>
             </Grid>
 
-            <Border Background="{StaticResource GlassPanelBrush}" CornerRadius="14"
-                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="16,12">
+            <Border Background="{StaticResource AppSurfaceSolidBrush}" CornerRadius="12"
+                    BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="16,12">
                 <StackPanel Spacing="8">
                     <ProgressBar Height="3" Minimum="0" Maximum="1"
                                  Value="{x:Bind ViewModel.State.Progress, Mode=OneWay}"
                                  Visibility="{x:Bind ViewModel.State.Importing, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
-                                 Foreground="{StaticResource AccentBrush}" Background="#1FFFFFFF" />
+                                 Foreground="{StaticResource AppAccentStrongBrush}" Background="{StaticResource AppBorderBrush}" />
                     <TextBlock Text="{x:Bind ViewModel.State.Message, Mode=OneWay}" FontSize="11.5"
-                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                               Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
                     <TextBlock Text="{x:Bind ViewModel.State.Error, Mode=OneWay}" FontSize="11.5"
-                               Foreground="#FF8A8A" TextWrapping="Wrap"
+                               Foreground="{StaticResource AppDangerBrush}" TextWrapping="Wrap"
                                Visibility="{x:Bind ViewModel.State.Error, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
                     <TextBlock Text="还没有远程连接。右侧填好地址后点「保存连接」，再测试或导入。"
-                               FontSize="11.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap"
+                               FontSize="11.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap"
                                Visibility="{x:Bind ViewModel.State.HasConnections, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
                 </StackPanel>
             </Border>
@@ -62,12 +57,12 @@
 
                 <StackPanel Spacing="10">
                     <TextBlock Text="已保存的连接" FontSize="14" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}" />
+                               Foreground="{StaticResource AppTextPrimaryBrush}" />
                     <ListView ItemsSource="{x:Bind ViewModel.State.Connections, Mode=OneWay}"
                               SelectionMode="None" IsItemClickEnabled="False" MaxHeight="620">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:RemoteConnectionRow">
-                                <Border Background="#0BFFFFFF" CornerRadius="12" Padding="12,10" Margin="0,3">
+                                <Border Background="{StaticResource AppSurfaceSunkenBrush}" CornerRadius="12" Padding="12,10" Margin="0,3">
                                     <StackPanel Spacing="7">
                                         <Grid ColumnSpacing="8">
                                             <Grid.ColumnDefinitions>
@@ -75,40 +70,40 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Text="{x:Bind Name}" FontSize="13" FontWeight="SemiBold"
-                                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                                       Foreground="{StaticResource AppTextPrimaryBrush}"
                                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                            <Border Grid.Column="1" Background="#1A8FA3CC" CornerRadius="8" Padding="7,3">
+                                            <Border Grid.Column="1" Background="{StaticResource AppAccentWeakBrush}" CornerRadius="8" Padding="7,3">
                                                 <TextBlock Text="{x:Bind ProtocolText}" FontSize="10"
-                                                           Foreground="{StaticResource AccentBrush}" />
+                                                           Foreground="{StaticResource AppAccentStrongBrush}" />
                                             </Border>
                                         </Grid>
                                         <TextBlock Text="{x:Bind Endpoint}" FontSize="10.5"
-                                                   Foreground="{StaticResource TextTertiaryBrush}"
+                                                   Foreground="{StaticResource AppTextTertiaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{x:Bind StatusText}" FontSize="10.5"
-                                                   Foreground="{StaticResource TextTertiaryBrush}" />
+                                                   Foreground="{StaticResource AppTextTertiaryBrush}" />
                                         <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <Button Style="{StaticResource IconButton}" Width="30" Height="30"
+                                            <Button Style="{StaticResource AppIconButtonStyle}" Width="28" Height="28"
                                                     Tag="{x:Bind Id}" Click="OnTestRowClick" ToolTipService.ToolTip="测试连接">
                                                 <FontIcon Glyph="&#xE9D9;" FontSize="12" />
                                             </Button>
-                                            <Button Style="{StaticResource IconButton}" Width="30" Height="30"
+                                            <Button Style="{StaticResource AppIconButtonStyle}" Width="28" Height="28"
                                                     Tag="{x:Bind Id}" Click="OnImportRowClick" ToolTipService.ToolTip="导入曲库">
                                                 <FontIcon Glyph="&#xE896;" FontSize="12" />
                                             </Button>
-                                            <Button Style="{StaticResource IconButton}" Width="30" Height="30"
+                                            <Button Style="{StaticResource AppIconButtonStyle}" Width="28" Height="28"
                                                     Tag="{x:Bind Id}" Click="OnBackfillRowClick" ToolTipService.ToolTip="补全时长/歌手">
                                                 <FontIcon Glyph="&#xE8F4;" FontSize="12" />
                                             </Button>
-                                            <Button Style="{StaticResource IconButton}" Width="30" Height="30"
+                                            <Button Style="{StaticResource AppIconButtonStyle}" Width="28" Height="28"
                                                     Tag="{x:Bind Id}" Click="OnEditRowClick" ToolTipService.ToolTip="编辑">
                                                 <FontIcon Glyph="&#xE70F;" FontSize="12" />
                                             </Button>
-                                            <Button Style="{StaticResource IconButton}" Width="30" Height="30"
+                                            <Button Style="{StaticResource AppIconButtonStyle}" Width="28" Height="28"
                                                     Tag="{x:Bind Id}" Click="OnToggleRowClick" ToolTipService.ToolTip="启用/停用">
                                                 <FontIcon Glyph="&#xE768;" FontSize="12" />
                                             </Button>
-                                            <Button Style="{StaticResource IconButton}" Width="30" Height="30"
+                                            <Button Style="{StaticResource AppIconButtonStyle}" Width="28" Height="28"
                                                     Tag="{x:Bind Id}" Click="OnDeleteRowClick" ToolTipService.ToolTip="删除连接">
                                                 <FontIcon Glyph="&#xE74D;" FontSize="12" />
                                             </Button>
@@ -120,13 +115,13 @@
                     </ListView>
                 </StackPanel>
 
-                <Border Grid.Column="1" Background="{StaticResource GlassPanelBrush}" CornerRadius="16"
-                        BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="20,16">
+                <Border Grid.Column="1" Background="{StaticResource AppSurfaceSolidBrush}" CornerRadius="12"
+                        BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="20,16">
                     <StackPanel Spacing="12">
                         <TextBlock x:Name="FormTitle" Text="新建远程连接" FontSize="15" FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" />
                         <TextBlock Text="支持标准 WebDAV、Navidrome/OpenSubsonic 与 Windows SMB。保存不会自动导入，导入后歌曲会出现在音乐库。"
-                                   FontSize="11.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                   FontSize="11.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
 
                         <Grid ColumnSpacing="10">
                             <Grid.ColumnDefinitions>
@@ -165,29 +160,29 @@
                                       Toggled="OnHttpsChanged" />
 
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Style="{StaticResource PillButton}" Click="OnSaveClick">
+                            <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnSaveClick">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE74E;" FontSize="11" />
                                     <TextBlock Text="保存连接" />
                                 </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource PillButton}" Click="OnTestFormClick">
+                            <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnTestFormClick">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE9D9;" FontSize="11" />
                                     <TextBlock Text="测试当前表单" />
                                 </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource PillButton}" Click="OnNewClick">
+                            <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnNewClick">
                                 <TextBlock Text="清空" />
                             </Button>
                         </StackPanel>
 
                         <TextBlock Text="WebDAV 默认端口 80（HTTPS 443）；Navidrome 默认 4535；SMB 固定 445。路径留空或 / 表示服务器根。"
-                                   FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                   FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                         <TextBlock Text="SMB 的路径第一段是共享名，例如 /music/专辑；用户名留空则尝试匿名共享。"
-                                   FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                   FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                         <TextBlock Text="密码只保存在本机 SQLite；WebDAV 播放 URL 会携带 Basic Auth，注意不要分享带密码链接。"
-                                   FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                   FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
             </Grid>

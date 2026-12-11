@@ -14,7 +14,7 @@
                    FontWeight="{x:Bind FontWeight, Mode=OneWay}"
                    TextAlignment="{x:Bind TextAlignment, Mode=OneWay}"
                    HorizontalAlignment="Center"
-                   Foreground="{StaticResource TextPrimaryBrush}"
+                   Foreground="{StaticResource AppTextPrimaryBrush}"
                    Opacity="0.42"
                    TextWrapping="{x:Bind TextWrapping, Mode=OneWay}"
                    TextTrimming="{x:Bind TextTrimming, Mode=OneWay}"
@@ -25,7 +25,7 @@
                    FontWeight="{x:Bind FontWeight, Mode=OneWay}"
                    TextAlignment="{x:Bind TextAlignment, Mode=OneWay}"
                    HorizontalAlignment="Center"
-                   Foreground="{StaticResource TextPrimaryBrush}"
+                   Foreground="{StaticResource AppTextPrimaryBrush}"
                    TextWrapping="{x:Bind TextWrapping, Mode=OneWay}"
                    TextTrimming="{x:Bind TextTrimming, Mode=OneWay}"
                    IsHitTestVisible="False" />

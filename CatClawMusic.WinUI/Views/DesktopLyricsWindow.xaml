@@ -7,7 +7,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid x:Name="Root" Background="#4D0B0D18">
+    <Grid x:Name="Root" Background="#5C0B0D18">
         <Grid.RowDefinitions>
             <RowDefinition Height="24" />
             <RowDefinition Height="*" />
@@ -21,7 +21,7 @@
               PointerReleased="OnDragBarPointerReleased"
               PointerCanceled="OnDragBarPointerCanceled"
               PointerCaptureLost="OnDragBarPointerCanceled">
-            <TextBlock Text="{x:Bind ViewModel.State.SongTitle, Mode=OneWay}" FontSize="10.5"
+            <TextBlock x:Name="TitleText" Text="{x:Bind ViewModel.State.SongTitle, Mode=OneWay}" FontSize="10.5"
                        Opacity="0.55" Foreground="White" VerticalAlignment="Center" Margin="14,0,0,0"
                        TextTrimming="CharacterEllipsis" />
             <TextBlock x:Name="LockHint" Text="🔒 已锁定 · 在设置里解锁" FontSize="10"
@@ -30,7 +30,7 @@
             <Button Width="28" Height="22" Padding="0" Background="Transparent" BorderThickness="0"
                     HorizontalAlignment="Right" Click="OnCloseClick"
                     ToolTipService.ToolTip="关闭桌面歌词">
-                <FontIcon Glyph="&#xE8BB;" FontSize="10" Foreground="White" />
+                <FontIcon x:Name="CloseIcon" Glyph="&#xE8BB;" FontSize="10" Foreground="White" />
             </Button>
         </Grid>
 
@@ -47,15 +47,16 @@
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="14">
             <Button Width="34" Height="30" Padding="0" Background="Transparent" BorderThickness="0"
                     Command="{x:Bind ViewModel.PreviousCommand}" ToolTipService.ToolTip="上一首">
-                <FontIcon Glyph="&#xE892;" FontSize="14" Foreground="White" />
+                <FontIcon x:Name="PrevIcon" Glyph="&#xE892;" FontSize="14" Foreground="White" />
             </Button>
-            <Button Width="38" Height="30" Padding="0" Background="Transparent" BorderThickness="0"
+            <Button x:Name="PlayButton" Width="38" Height="30" Padding="0" Background="#33FFFFFF" BorderThickness="0"
+                    CornerRadius="15"
                     Command="{x:Bind ViewModel.TogglePlayPauseCommand}" ToolTipService.ToolTip="播放/暂停">
-                <FontIcon Glyph="{x:Bind ViewModel.State.PlayGlyph, Mode=OneWay}" FontSize="16" Foreground="White" />
+                <FontIcon x:Name="PlayIcon" Glyph="{x:Bind ViewModel.State.PlayGlyph, Mode=OneWay}" FontSize="16" Foreground="White" />
             </Button>
             <Button Width="34" Height="30" Padding="0" Background="Transparent" BorderThickness="0"
                     Command="{x:Bind ViewModel.NextCommand}" ToolTipService.ToolTip="下一首">
-                <FontIcon Glyph="&#xE893;" FontSize="14" Foreground="White" />
+                <FontIcon x:Name="NextIcon" Glyph="&#xE893;" FontSize="14" Foreground="White" />
             </Button>
         </StackPanel>
     </Grid>

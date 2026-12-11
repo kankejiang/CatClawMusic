@@ -8,6 +8,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+                <ResourceDictionary Source="Styles/FluentDesign.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <SolidColorBrush x:Key="AppBackgroundBrush" Color="#11141D" />
@@ -19,18 +20,6 @@
             <!-- 液态玻璃体系：全部用半透明色，压在全局流光背板上。
                  （没用 AcrylicBrush：背板本身已经是柔和渐变，模糊收益低，半透明色更"透"）
                  空闲白珍珠/播放封面着色由 AmbientBackdrop 决定，这里只负责压暗保证白字可读。 -->
-            <SolidColorBrush x:Key="GlassPanelBrush" Color="#4D10151F" />
-            <SolidColorBrush x:Key="GlassRailBrush" Color="#3D10151F" />
-            <!-- 标题栏玻璃（随主题在 ShellWindow 里改色） -->
-            <LinearGradientBrush x:Key="TitleBarBrush" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#4D0B0F16" Offset="0" />
-                <GradientStop Color="#0D0B0F16" Offset="1" />
-            </LinearGradientBrush>            <!-- 内容区玻璃托板 -->
-            <LinearGradientBrush x:Key="ContentSheetBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#80121826" Offset="0" />
-                <GradientStop Color="#6E0E1420" Offset="1" />
-            </LinearGradientBrush>
-
             <local:PathToImageSourceConverter x:Key="PathToImage" />
             <local:SecondsToTextConverter x:Key="SecondsToText" />
             <local:BoolToPlayGlyphConverter x:Key="BoolToPlayGlyph" />
@@ -55,44 +44,9 @@
             <local:RatioToPercentConverter x:Key="RatioToPercent" />
             <local:StringConcatConverter x:Key="StringConcat" />
             <local:DbToTextConverter x:Key="DbToText" />
+        <local:FirstCharConverter x:Key="FirstChar" />
+        <local:StringEmptyToVisibilityConverter x:Key="StringEmptyToVisibility" />
 
-            <Style x:Key="CaptionButton" TargetType="Button">
-                <Setter Property="Width" Value="46" />
-                <Setter Property="Height" Value="32" />
-                <Setter Property="Background" Value="Transparent" />
-                <Setter Property="BorderThickness" Value="0" />
-                <Setter Property="Padding" Value="0" />
-                <Setter Property="CornerRadius" Value="6" />
-            </Style>
-
-            <Style x:Key="IconButton" TargetType="Button">
-                <Setter Property="Width" Value="38" />
-                <Setter Property="Height" Value="38" />
-                <Setter Property="Background" Value="Transparent" />
-                <Setter Property="BorderThickness" Value="0" />
-                <Setter Property="Padding" Value="0" />
-                <Setter Property="CornerRadius" Value="19" />
-                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-            </Style>
-
-            <Style x:Key="PillButton" TargetType="Button">
-                <Setter Property="Background" Value="#1FFFFFFF" />
-                <Setter Property="BorderThickness" Value="0" />
-                <Setter Property="CornerRadius" Value="16" />
-                <Setter Property="Padding" Value="14,7" />
-                <Setter Property="FontSize" Value="12" />
-                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-            </Style>
-
-            <Style x:Key="NavButton" TargetType="Button">
-                <Setter Property="Width" Value="74" />
-                <Setter Property="Height" Value="60" />
-                <Setter Property="Background" Value="Transparent" />
-                <Setter Property="BorderThickness" Value="0" />
-                <Setter Property="Padding" Value="0" />
-                <Setter Property="CornerRadius" Value="14" />
-                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

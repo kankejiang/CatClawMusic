@@ -20,15 +20,16 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Button Width="34" Height="34" Padding="0" CornerRadius="10" VerticalAlignment="Top"
-                    Background="#14FFFFFF" BorderThickness="0"
+                    AutomationProperties.Name="返回"
+                    Background="{StaticResource AppSurfaceSunkenBrush}" BorderThickness="0"
                     Command="{x:Bind ViewModel.GoBackCommand}" ToolTipService.ToolTip="返回">
                 <FontIcon Glyph="&#xE72B;" FontSize="14" />
             </Button>
             <StackPanel Grid.Column="1" Spacing="3">
                 <TextBlock Text="{x:Bind ViewModel.Title, Mode=OneWay}" FontSize="22" FontWeight="Bold"
-                           Foreground="{StaticResource TextPrimaryBrush}" />
+                           Foreground="{StaticResource AppTextPrimaryBrush}" />
                 <TextBlock Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" FontSize="12.5"
-                           Foreground="{StaticResource TextSecondaryBrush}" Opacity="0.8" TextWrapping="Wrap" />
+                           Foreground="{StaticResource AppTextSecondaryBrush}" Opacity="0.8" TextWrapping="Wrap" />
             </StackPanel>
         </Grid>
 
@@ -37,11 +38,11 @@
 
                 <!-- 外观 -->
                 <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.IsAppearance, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="12">
                             <TextBlock Text="调色板" FontSize="12" CharacterSpacing="80"
-                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" />
                             <Grid ColumnSpacing="10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -67,23 +68,23 @@
                                 </StackPanel>
                             </Grid>
                             <TextBlock Text="Android 深蓝调色板：primary #8FA3CC、 accent #7ED8C3、 背景 #11141D→#171C2A→#1E2536。桌面版默认深色；浅色由系统主题接管。"
-                                       FontSize="12" LineHeight="19" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="12" LineHeight="19" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="8">
                             <TextBlock Text="发现页背景" FontSize="15" FontWeight="SemiBold" />
                             <TextBlock Text="自定义图 / 雾面动态 / 莫奈取色沿用 Android 发现页规则；桌面端先使用深蓝渐变与雾面玻璃。"
-                                       FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
 
                 <!-- 桌面歌词 -->
                 <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.IsDesktopLyric, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -92,7 +93,7 @@
                             <StackPanel Spacing="4">
                                 <TextBlock Text="显示桌面歌词" FontSize="15" FontWeight="SemiBold" />
                                 <TextBlock Text="悬浮窗跟随当前播放歌曲；关闭后不创建窗口。" FontSize="12"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                             </StackPanel>
                             <ToggleSwitch Grid.Column="1" VerticalAlignment="Center"
                                           IsOn="{x:Bind ViewModel.DesktopLyricEnabled, Mode=OneWay}"
@@ -101,8 +102,8 @@
                     </Border>
 
                     <!-- 外观 -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="12">
                             <TextBlock Text="外观" FontSize="15" FontWeight="SemiBold" />
 
@@ -113,12 +114,12 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="字号" FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 <Slider Grid.Column="1" Minimum="14" Maximum="32" StepFrequency="1"
                                         Value="{x:Bind ViewModel.DesktopLyricFontSize, Mode=TwoWay}" />
                                 <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.DesktopLyricFontSizeText, Mode=OneWay}"
                                            FontSize="11.5" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                             </Grid>
 
                             <Grid ColumnSpacing="10">
@@ -128,7 +129,7 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="正文色" FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 <ComboBox Grid.Column="1" Height="34" HorizontalAlignment="Stretch"
                                           PlaceholderText="色板"
                                           ItemsSource="{x:Bind ViewModel.DesktopLyricColorSwatches, Mode=OneWay}"
@@ -144,7 +145,7 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="高亮色" FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 <ComboBox Grid.Column="1" Height="34" HorizontalAlignment="Stretch"
                                           PlaceholderText="色板"
                                           ItemsSource="{x:Bind ViewModel.DesktopLyricColorSwatches, Mode=OneWay}"
@@ -160,18 +161,18 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="黑底透明度" FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 <Slider Grid.Column="1" Minimum="0" Maximum="1" StepFrequency="0.05"
                                         Value="{x:Bind ViewModel.DesktopLyricBackgroundOpacity, Mode=TwoWay}" />
                                 <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.DesktopLyricBackgroundOpacityText, Mode=OneWay}"
                                            FontSize="11.5" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                             </Grid>
 
                             <Grid ColumnSpacing="16">
                                 <StackPanel Orientation="Horizontal" Spacing="14">
                                     <TextBlock Text="行数" FontSize="12" VerticalAlignment="Center"
-                                               Foreground="{StaticResource TextTertiaryBrush}" />
+                                               Foreground="{StaticResource AppTextTertiaryBrush}" />
                                     <RadioButton Content="单行" GroupName="DesktopLyricLineMode" Tag="single"
                                                  Checked="OnDesktopLyricLineModeChecked"
                                                  IsChecked="{x:Bind ViewModel.DesktopLyricSingleLine, Mode=OneWay}" />
@@ -190,7 +191,7 @@
                                     <StackPanel Spacing="2">
                                         <TextBlock Text="锁定（点击穿透）" FontSize="13" />
                                         <TextBlock Text="锁定后鼠标可点穿到桌面，悬浮窗不可拖动" FontSize="10"
-                                                   Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                                   Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
                                     <ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
                                                   IsOn="{x:Bind ViewModel.DesktopLyricLocked, Mode=TwoWay}" />
@@ -199,7 +200,7 @@
                                     <StackPanel Spacing="2">
                                         <TextBlock Text="置顶显示" FontSize="13" />
                                         <TextBlock Text="始终浮在其它窗口之上" FontSize="10"
-                                                   Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                                   Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
                                     <ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
                                                   IsOn="{x:Bind ViewModel.DesktopLyricTopmost, Mode=TwoWay}" />
@@ -209,8 +210,8 @@
                     </Border>
 
                     <!-- 位置与持久化 -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <TextBlock Text="位置" FontSize="15" FontWeight="SemiBold" />
                             <Grid ColumnSpacing="10">
@@ -220,50 +221,50 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="纵向位置" FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 <Slider Grid.Column="1" Minimum="0.1" Maximum="0.95" StepFrequency="0.01"
                                         Value="{x:Bind ViewModel.DesktopLyricPosYRatio, Mode=TwoWay}" />
                                 <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.DesktopLyricPosYText, Mode=OneWay}"
                                            FontSize="11.5" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                             </Grid>
                             <TextBlock Text="也可以直接拖动悬浮窗顶部条移动位置，松手即保存。"
-                                       FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Style="{StaticResource PillButton}"
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}"
                                         Command="{x:Bind ViewModel.SaveDesktopLyricCommand}"
                                         IsEnabled="{x:Bind ViewModel.IsDesktopLyricIdle, Mode=OneWay}">
                                     <TextBlock Text="保存设置" />
                                 </Button>
-                                <Button Style="{StaticResource PillButton}" Click="OnResetDesktopLyricClick"
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnResetDesktopLyricClick"
                                         IsEnabled="{x:Bind ViewModel.IsDesktopLyricIdle, Mode=OneWay}">
                                     <TextBlock Text="恢复默认" />
                                 </Button>
                             </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.DesktopLyricStatus, Mode=OneWay}" FontSize="12"
-                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
 
                 <!-- 通用：音量 / EQ / 缓存 / 存储 -->
                 <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.IsGeneral, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <TextBlock Text="播放音量" FontSize="15" FontWeight="SemiBold" />
                             <Slider Minimum="0" Maximum="1" StepFrequency="0.01"
                                     Value="{x:Bind ViewModel.Settings.State.Volume, Mode=OneWay}"
                                     ValueChanged="OnVolumeChanged" PointerReleased="OnVolumeReleased" />
                             <TextBlock Text="WASAPI 共享/低延迟输出；设备与缓冲信息在正在播放页底部。" FontSize="11.5"
-                                       Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                             <Grid ColumnSpacing="10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="应用语言" FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 <ComboBox x:Name="LanguageCombo" Grid.Column="1" MinWidth="200" Height="34"
                                           ItemsSource="{x:Bind ViewModel.Settings.State.LanguageOptions, Mode=OneWay}"
                                           DisplayMemberPath="Label" SelectedValuePath="Tag"
@@ -273,8 +274,8 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <Grid>
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -291,11 +292,11 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="预设" FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 <ComboBox x:Name="EqPresetCombo" Grid.Column="1" MinWidth="150"
                                           ItemsSource="{x:Bind ViewModel.Settings.State.PresetOptions, Mode=OneWay}"
                                           DisplayMemberPath="Name" SelectionChanged="OnEqualizerPresetChanged" />
-                                <Button Grid.Column="2" Style="{StaticResource PillButton}" Content="重置"
+                                <Button Grid.Column="2" Style="{StaticResource AppSecondaryButtonStyle}" Content="重置"
                                         Click="OnEqualizerResetClick" />
                             </Grid>
                             <Grid ColumnSpacing="12">
@@ -311,43 +312,43 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
-                                <TextBlock Text="60Hz" FontSize="11.5" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Text="60Hz" FontSize="11.5" VerticalAlignment="Center" Foreground="{StaticResource AppTextSecondaryBrush}" />
                                 <Slider Grid.Column="1" Tag="0" Minimum="-12" Maximum="12" StepFrequency="0.5"
                                         Value="{x:Bind ViewModel.Settings.State.EqGain0, Mode=OneWay}"
                                         ValueChanged="OnEqualizerGainChanged" PointerReleased="OnEqualizerGainReleased" />
                                 <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.Settings.State.EqGain0, Mode=OneWay, Converter={StaticResource DbToText}}"
-                                           FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextTertiaryBrush}" />
+                                           FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource AppTextTertiaryBrush}" />
 
-                                <TextBlock Grid.Row="1" Text="250Hz" FontSize="11.5" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="1" Text="250Hz" FontSize="11.5" VerticalAlignment="Center" Foreground="{StaticResource AppTextSecondaryBrush}" />
                                 <Slider Grid.Row="1" Grid.Column="1" Tag="1" Minimum="-12" Maximum="12" StepFrequency="0.5"
                                         Value="{x:Bind ViewModel.Settings.State.EqGain1, Mode=OneWay}"
                                         ValueChanged="OnEqualizerGainChanged" PointerReleased="OnEqualizerGainReleased" />
                                 <TextBlock Grid.Row="1" Grid.Column="2" Text="{x:Bind ViewModel.Settings.State.EqGain1, Mode=OneWay, Converter={StaticResource DbToText}}"
-                                           FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextTertiaryBrush}" />
+                                           FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource AppTextTertiaryBrush}" />
 
-                                <TextBlock Grid.Row="2" Text="1kHz" FontSize="11.5" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="2" Text="1kHz" FontSize="11.5" VerticalAlignment="Center" Foreground="{StaticResource AppTextSecondaryBrush}" />
                                 <Slider Grid.Row="2" Grid.Column="1" Tag="2" Minimum="-12" Maximum="12" StepFrequency="0.5"
                                         Value="{x:Bind ViewModel.Settings.State.EqGain2, Mode=OneWay}"
                                         ValueChanged="OnEqualizerGainChanged" PointerReleased="OnEqualizerGainReleased" />
                                 <TextBlock Grid.Row="2" Grid.Column="2" Text="{x:Bind ViewModel.Settings.State.EqGain2, Mode=OneWay, Converter={StaticResource DbToText}}"
-                                           FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextTertiaryBrush}" />
+                                           FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource AppTextTertiaryBrush}" />
 
-                                <TextBlock Grid.Row="3" Text="4kHz" FontSize="11.5" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="3" Text="4kHz" FontSize="11.5" VerticalAlignment="Center" Foreground="{StaticResource AppTextSecondaryBrush}" />
                                 <Slider Grid.Row="3" Grid.Column="1" Tag="3" Minimum="-12" Maximum="12" StepFrequency="0.5"
                                         Value="{x:Bind ViewModel.Settings.State.EqGain3, Mode=OneWay}"
                                         ValueChanged="OnEqualizerGainChanged" PointerReleased="OnEqualizerGainReleased" />
                                 <TextBlock Grid.Row="3" Grid.Column="2" Text="{x:Bind ViewModel.Settings.State.EqGain3, Mode=OneWay, Converter={StaticResource DbToText}}"
-                                           FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextTertiaryBrush}" />
+                                           FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource AppTextTertiaryBrush}" />
 
-                                <TextBlock Grid.Row="4" Text="12kHz" FontSize="11.5" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="4" Text="12kHz" FontSize="11.5" VerticalAlignment="Center" Foreground="{StaticResource AppTextSecondaryBrush}" />
                                 <Slider Grid.Row="4" Grid.Column="1" Tag="4" Minimum="-12" Maximum="12" StepFrequency="0.5"
                                         Value="{x:Bind ViewModel.Settings.State.EqGain4, Mode=OneWay}"
                                         ValueChanged="OnEqualizerGainChanged" PointerReleased="OnEqualizerGainReleased" />
                                 <TextBlock Grid.Row="4" Grid.Column="2" Text="{x:Bind ViewModel.Settings.State.EqGain4, Mode=OneWay, Converter={StaticResource DbToText}}"
-                                           FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextTertiaryBrush}" />
+                                           FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource AppTextTertiaryBrush}" />
                             </Grid>
 
-                            <Border Height="1" Background="#1AFFFFFF" Margin="0,4" />
+                            <Border Height="1" Background="{StaticResource AppSurfaceSunkenBrush}" Margin="0,4" />
                             <TextBlock Text="音效 · 低音增强 / 响度 / 环绕 / 淡入淡出" FontSize="13" FontWeight="SemiBold" />
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions>
@@ -359,25 +360,25 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
-                                <TextBlock Text="低音增强" FontSize="11.5" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Text="低音增强" FontSize="11.5" VerticalAlignment="Center" Foreground="{StaticResource AppTextSecondaryBrush}" />
                                 <Slider Grid.Column="1" Minimum="0" Maximum="100" StepFrequency="1"
                                         Value="{x:Bind ViewModel.Settings.State.BassBoost, Mode=OneWay}"
                                         ValueChanged="OnBassBoostChanged" PointerReleased="OnSoundEffectsReleased" />
                                 <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.Settings.State.BassBoost, Mode=OneWay, Converter={StaticResource IntToText}}"
-                                           FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextTertiaryBrush}" />
+                                           FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource AppTextTertiaryBrush}" />
 
-                                <TextBlock Grid.Row="1" Text="响度补偿" FontSize="11.5" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Grid.Row="1" Text="响度补偿" FontSize="11.5" VerticalAlignment="Center" Foreground="{StaticResource AppTextSecondaryBrush}" />
                                 <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="100" StepFrequency="1"
                                         Value="{x:Bind ViewModel.Settings.State.Loudness, Mode=OneWay}"
                                         ValueChanged="OnLoudnessChanged" PointerReleased="OnSoundEffectsReleased" />
                                 <TextBlock Grid.Row="1" Grid.Column="2" Text="{x:Bind ViewModel.Settings.State.Loudness, Mode=OneWay, Converter={StaticResource IntToText}}"
-                                           FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource TextTertiaryBrush}" />
+                                           FontSize="10.5" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource AppTextTertiaryBrush}" />
                             </Grid>
                             <Grid>
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <TextBlock Text="虚拟环绕" FontSize="13" />
                                     <TextBlock Text="中侧展开 + Haas 延迟（近似原生 Virtualizer）" FontSize="10.5"
-                                               Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                                               Foreground="{StaticResource AppTextTertiaryBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <ToggleSwitch HorizontalAlignment="Right"
                                               IsOn="{x:Bind ViewModel.Settings.State.SpatialEnabled, Mode=OneWay}"
@@ -387,12 +388,12 @@
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <TextBlock Text="淡入淡出" FontSize="13" />
                                     <TextBlock Text="尾段淡出 + 新曲淡入" FontSize="10.5"
-                                               Foreground="{StaticResource TextTertiaryBrush}" VerticalAlignment="Center" />
+                                               Foreground="{StaticResource AppTextTertiaryBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                                     <TextBlock Text="{x:Bind ViewModel.Settings.State.CrossfadeSeconds, Mode=OneWay, Converter={StaticResource IntToText}}"
-                                               FontSize="13" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
-                                    <TextBlock Text="秒" FontSize="11" VerticalAlignment="Center" Foreground="{StaticResource TextTertiaryBrush}" />
+                                               FontSize="13" VerticalAlignment="Center" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="秒" FontSize="11" VerticalAlignment="Center" Foreground="{StaticResource AppTextTertiaryBrush}" />
                                     <ToggleSwitch IsOn="{x:Bind ViewModel.Settings.State.CrossfadeEnabled, Mode=OneWay}"
                                                   Toggled="OnCrossfadeToggled" />
                                 </StackPanel>
@@ -403,27 +404,27 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="8">
                             <TextBlock Text="存储与统计" FontSize="15" FontWeight="SemiBold" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="本地歌曲" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" />
+                                <TextBlock Text="本地歌曲" FontSize="12" Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 <TextBlock Text="{x:Bind ViewModel.Settings.State.LibraryCount, Mode=OneWay, Converter={StaticResource IntToText}}"
-                                           FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
-                                <TextBlock Text="首" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" />
+                                           FontSize="12" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                <TextBlock Text="首" FontSize="12" Foreground="{StaticResource AppTextTertiaryBrush}" />
                             </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.Settings.State.DatabasePath, Mode=OneWay}" FontSize="10.5"
-                                       Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                             <TextBlock Text="{x:Bind ViewModel.Settings.State.RemoteCacheText, Mode=OneWay}" FontSize="12"
-                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" />
                             <TextBlock Text="{x:Bind ViewModel.Settings.State.RemoteCacheDetail, Mode=OneWay}" FontSize="10.5"
-                                       Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.ClearAudioCacheCommand}">
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.ClearAudioCacheCommand}">
                                     <TextBlock Text="清理音频缓存" />
                                 </Button>
-                                <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.ClearAllCacheCommand}">
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.ClearAllCacheCommand}">
                                     <TextBlock Text="清理全部远程缓存" />
                                 </Button>
                             </StackPanel>
@@ -436,14 +437,14 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="远程缓存上限" FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 <Slider Grid.Column="1" Minimum="100" Maximum="15000" StepFrequency="100"
                                         Value="{x:Bind ViewModel.CacheLimitMb, Mode=OneWay}"
                                         ValueChanged="OnCacheLimitChanged"
                                         PointerReleased="OnCacheLimitReleased" />
                                 <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.CacheLimitText, Mode=OneWay}"
                                            FontSize="12" VerticalAlignment="Center" MinWidth="64"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                             </Grid>
 
                             <TextBlock Text="{x:Bind ViewModel.Settings.State.Error, Mode=OneWay}" FontSize="11.5"
@@ -453,16 +454,16 @@
 
                     <!-- 危险操作：重置全部设置（对齐 Android SettingsGeneralPage DangerZone） -->
                     <Border Background="#14FF8A80" BorderBrush="#3DFF8A80" BorderThickness="1"
-                            CornerRadius="22" Padding="16">
+                            CornerRadius="12" Padding="16">
                         <StackPanel Spacing="8">
                             <TextBlock Text="危险操作" FontSize="15" FontWeight="SemiBold" Foreground="#FFFF8A80" />
                             <TextBlock Text="重置会清空扫描目录、音效、桌面歌词、歌词规则、AI 配置与所有开关；曲库数据库与音频文件不受影响。"
-                                       FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
-                            <Button Style="{StaticResource PillButton}" Click="OnResetAllSettingsClick">
+                                       FontSize="11" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
+                            <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnResetAllSettingsClick">
                                 <TextBlock Text="重置全部设置" Foreground="#FFFF8A80" />
                             </Button>
                             <TextBlock Text="{x:Bind ViewModel.ResetSettingsStatus, Mode=OneWay}" FontSize="11"
-                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap"
                                        Visibility="{x:Bind ViewModel.ResetSettingsStatus, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
                         </StackPanel>
                     </Border>
@@ -470,8 +471,8 @@
 
                 <!-- 本地音乐 -->
                 <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.IsLocalMusic, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="12">
                             <TextBlock Text="音乐目录" FontSize="15" FontWeight="SemiBold" />
                             <ListView x:Name="FolderList" MaxHeight="230" SelectionMode="None"
@@ -484,9 +485,9 @@
                                                 <ColumnDefinition Width="36" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Text="{Binding}" FontSize="12"
-                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       Foreground="{StaticResource AppTextSecondaryBrush}"
                                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                            <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="30" Height="30"
+                                            <Button Grid.Column="1" Style="{StaticResource AppIconButtonStyle}" Width="30" Height="30"
                                                     Tag="{Binding}" Click="OnRemoveFolderClick" ToolTipService.ToolTip="移除目录">
                                                 <FontIcon Glyph="&#xE711;" FontSize="12" />
                                             </Button>
@@ -494,16 +495,16 @@
                                     </DataTemplate>
                                 </ListView.ItemTemplate>
                             </ListView>
-                            <TextBlock Text="还没有添加目录" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
+                            <TextBlock Text="还没有添加目录" FontSize="12" Foreground="{StaticResource AppTextTertiaryBrush}"
                                        Visibility="{x:Bind ViewModel.Settings.State.HasFolders, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.Settings.AddFolderCommand}">
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.Settings.AddFolderCommand}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <FontIcon Glyph="&#xE710;" FontSize="11" />
                                         <TextBlock Text="添加目录" />
                                     </StackPanel>
                                 </Button>
-                                <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.Settings.RescanCommand}">
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.Settings.RescanCommand}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <FontIcon Glyph="&#xE72C;" FontSize="11" />
                                         <TextBlock Text="重新扫描" />
@@ -513,9 +514,9 @@
                             <ProgressBar Height="3" Minimum="0" Maximum="1"
                                          Value="{x:Bind ViewModel.Settings.State.ScanProgress, Mode=OneWay}"
                                          Visibility="{x:Bind ViewModel.Settings.State.IsScanning, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
-                                         Foreground="{StaticResource AccentBrush}" Background="#1FFFFFFF" />
+                                         Foreground="{StaticResource AppAccentStrongBrush}" Background="#1FFFFFFF" />
                             <TextBlock Text="{x:Bind ViewModel.Settings.State.Status, Mode=OneWay}" FontSize="11.5"
-                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
                             <TextBlock Text="{x:Bind ViewModel.Settings.State.Error, Mode=OneWay}" FontSize="11.5"
                                        Foreground="#FFFF8A80" TextWrapping="Wrap" />
                         </StackPanel>
@@ -525,12 +526,12 @@
 
                 <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.IsNetworkSync, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                     <!-- CatClaw Server 同步：地址/Key/分页 + 测试连接 + 立即同步 -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="12">
                             <TextBlock Text="CatClaw Server 同步" FontSize="15" FontWeight="SemiBold" />
                             <TextBlock Text="从自建 CatClaw Server 导入曲目元数据（按服务端 id 去重，已存在则更新；只同步元数据，不下载文件）。"
-                                       FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="11" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
 
                             <Grid ColumnSpacing="10">
                                 <Grid.ColumnDefinitions>
@@ -538,7 +539,7 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="服务器地址" FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 <TextBox Grid.Column="1" Height="34" FontSize="12"
                                          PlaceholderText="http://192.168.1.10:8080"
                                          Text="{x:Bind ViewModel.CatClawServerUrl, Mode=TwoWay}" />
@@ -550,13 +551,13 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="API Key" FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 <StackPanel Grid.Column="1" Spacing="4">
                                     <PasswordBox Height="34" FontSize="12"
                                                  PlaceholderText="留空则沿用已保存的 Key"
                                                  PasswordChanged="OnCatClawApiKeyChanged" />
                                     <TextBlock Text="{x:Bind ViewModel.CatClawApiKeyHint, Mode=OneWay}" FontSize="10"
-                                               Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                               Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                                     <HyperlinkButton Content="清除已保存的 Key" FontSize="10" Padding="0"
                                                      Click="OnClearCatClawApiKeyClick"
                                                      Visibility="{x:Bind ViewModel.HasCatClawApiKey, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
@@ -570,13 +571,13 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Spacing="4">
                                     <TextBlock Text="每页条数（1..1000）" FontSize="11"
-                                               Foreground="{StaticResource TextTertiaryBrush}" />
+                                               Foreground="{StaticResource AppTextTertiaryBrush}" />
                                     <TextBox Height="34" FontSize="12" PlaceholderText="200"
                                              Text="{x:Bind ViewModel.CatClawPageSizeText, Mode=TwoWay}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Spacing="4">
                                     <TextBlock Text="最大曲目数（1..1,000,000）" FontSize="11"
-                                               Foreground="{StaticResource TextTertiaryBrush}" />
+                                               Foreground="{StaticResource AppTextTertiaryBrush}" />
                                     <TextBox Height="34" FontSize="12" PlaceholderText="20000"
                                              Text="{x:Bind ViewModel.CatClawMaxSongsText, Mode=TwoWay}" />
                                 </StackPanel>
@@ -590,29 +591,29 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Spacing="4">
                                     <TextBlock Text="自动同步" FontSize="11"
-                                               Foreground="{StaticResource TextTertiaryBrush}" />
+                                               Foreground="{StaticResource AppTextTertiaryBrush}" />
                                     <ComboBox HorizontalAlignment="Stretch" MinHeight="34" FontSize="12"
                                               ItemsSource="{x:Bind ViewModel.AutoSyncOptions, Mode=OneWay}"
                                               SelectedIndex="{x:Bind ViewModel.AutoSyncIndex, Mode=OneWay}"
                                               SelectionChanged="OnAutoSyncChanged" />
                                 </StackPanel>
                                 <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.LastSyncText, Mode=OneWay}"
-                                           FontSize="11" Foreground="{StaticResource TextTertiaryBrush}"
+                                           FontSize="11" Foreground="{StaticResource AppTextTertiaryBrush}"
                                            VerticalAlignment="Bottom" Margin="0,0,0,9" />
                             </Grid>
 
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Style="{StaticResource PillButton}"
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}"
                                         Command="{x:Bind ViewModel.SaveCatClawConfigCommand}"
                                         IsEnabled="{x:Bind ViewModel.IsCatClawIdle, Mode=OneWay}">
                                     <TextBlock Text="保存配置" />
                                 </Button>
-                                <Button Style="{StaticResource PillButton}"
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}"
                                         Command="{x:Bind ViewModel.TestCatClawConnectionCommand}"
                                         IsEnabled="{x:Bind ViewModel.IsCatClawIdle, Mode=OneWay}">
                                     <TextBlock Text="测试连接" />
                                 </Button>
-                                <Button Style="{StaticResource PillButton}"
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}"
                                         Command="{x:Bind ViewModel.SyncCatClawCommand}"
                                         IsEnabled="{x:Bind ViewModel.IsCatClawIdle, Mode=OneWay}">
                                     <TextBlock Text="立即同步" />
@@ -622,17 +623,17 @@
                             <ProgressBar Height="3" Minimum="0" Maximum="1"
                                          Value="{x:Bind ViewModel.CatClawProgressValue, Mode=OneWay}"
                                          Visibility="{x:Bind ViewModel.CatClawProgressVisible, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
-                                         Foreground="{StaticResource AccentBrush}" Background="#1FFFFFFF" />
+                                         Foreground="{StaticResource AppAccentStrongBrush}" Background="#1FFFFFFF" />
                             <TextBlock Text="{x:Bind ViewModel.CatClawProgressText, Mode=OneWay}" FontSize="11"
-                                       Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap"
+                                       Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap"
                                        Visibility="{x:Bind ViewModel.CatClawProgressVisible, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                             <TextBlock Text="{x:Bind ViewModel.CatClawStatusText, Mode=OneWay}" FontSize="12"
-                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
                             <TextBlock Text="{x:Bind ViewModel.CatClawServerStatusText, Mode=OneWay}" FontSize="11.5"
-                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap"
                                        Visibility="{x:Bind ViewModel.HasCatClawServerStatus, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                             <TextBlock Text="{x:Bind ViewModel.CatClawSyncSummaryText, Mode=OneWay}" FontSize="11.5"
-                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap"
                                        Visibility="{x:Bind ViewModel.HasCatClawSyncSummary, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                             <TextBlock Text="{x:Bind ViewModel.CatClawErrorText, Mode=OneWay}" FontSize="11.5"
                                        Foreground="#FFFF8A80" TextWrapping="Wrap"
@@ -645,14 +646,14 @@
                 <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.IsAi, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
 
                     <!-- 配置列表 -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <Grid>
                                 <TextBlock Text="模型配置" FontSize="15" FontWeight="SemiBold" />
                                 <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center"
                                            Text="{x:Bind ViewModel.AiCurrentConfigText, Mode=OneWay}"
-                                           FontSize="11.5" Foreground="{StaticResource AccentBrush}" />
+                                           FontSize="11.5" Foreground="{StaticResource AppAccentStrongBrush}" />
                             </Grid>
                             <ListView x:Name="AiConfigList" MaxHeight="230" SelectionMode="Single"
                                       ItemsSource="{x:Bind ViewModel.AiConfigs, Mode=OneWay}"
@@ -673,36 +674,36 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Spacing="2">
                                                 <TextBlock Text="{x:Bind Name}" FontSize="13" FontWeight="SemiBold"
-                                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                                           Foreground="{StaticResource AppTextPrimaryBrush}"
                                                            TextTrimming="CharacterEllipsis" MaxLines="1" />
                                                 <TextBlock Text="{x:Bind Summary}" FontSize="10.5"
-                                                           Foreground="{StaticResource TextTertiaryBrush}"
+                                                           Foreground="{StaticResource AppTextTertiaryBrush}"
                                                            TextTrimming="CharacterEllipsis" MaxLines="1" />
                                             </StackPanel>
                                             <Border Grid.Column="1" CornerRadius="8" Background="#1F8FA3CC" Padding="8,2"
                                                     VerticalAlignment="Center">
                                                 <TextBlock Text="{x:Bind Badge}" FontSize="10"
-                                                           Foreground="{StaticResource AccentBrush}" />
+                                                           Foreground="{StaticResource AppAccentStrongBrush}" />
                                             </Border>
                                         </Grid>
                                     </DataTemplate>
                                 </ListView.ItemTemplate>
                             </ListView>
                             <TextBlock Text="还没有任何配置，点「新建」开始" FontSize="11.5"
-                                       Foreground="{StaticResource TextTertiaryBrush}"
+                                       Foreground="{StaticResource AppTextTertiaryBrush}"
                                        Visibility="{x:Bind ViewModel.HasAiConfigs, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.NewConfigCommand}">
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.NewConfigCommand}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <FontIcon Glyph="&#xE710;" FontSize="11" />
                                         <TextBlock Text="新建" />
                                     </StackPanel>
                                 </Button>
-                                <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.MakeCurrentCommand}"
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.MakeCurrentCommand}"
                                         IsEnabled="{x:Bind ViewModel.HasAiSelection, Mode=OneWay}">
                                     <TextBlock Text="设为当前" />
                                 </Button>
-                                <Button Style="{StaticResource PillButton}" Click="OnAiDeleteClick"
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnAiDeleteClick"
                                         IsEnabled="{x:Bind ViewModel.HasAiSelection, Mode=OneWay}">
                                     <TextBlock Text="删除" />
                                 </Button>
@@ -711,8 +712,8 @@
                     </Border>
 
                     <!-- 编辑当前草稿 -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <TextBlock Text="配置详情" FontSize="15" FontWeight="SemiBold" />
                             <TextBox Header="配置名称" PlaceholderText="例如 DeepSeek 主力"
@@ -742,7 +743,7 @@
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="启用此配置" FontSize="13" />
                                     <TextBlock Text="关闭后不参与当前或备用调用" FontSize="10.5"
-                                               Foreground="{StaticResource TextTertiaryBrush}" />
+                                               Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 </StackPanel>
                                 <ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
                                               IsOn="{x:Bind ViewModel.AiDraftEnabled, Mode=TwoWay}" />
@@ -751,35 +752,35 @@
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="作为备用模型" FontSize="13" />
                                     <TextBlock Text="当前模型失败时按顺序回退" FontSize="10.5"
-                                               Foreground="{StaticResource TextTertiaryBrush}" />
+                                               Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 </StackPanel>
                                 <ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
                                               IsOn="{x:Bind ViewModel.AiDraftFallback, Mode=TwoWay}" />
                             </Grid>
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.SaveAiCommand}">
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.SaveAiCommand}">
                                     <TextBlock Text="保存配置" />
                                 </Button>
-                                <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.TestConnectionCommand}"
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.TestConnectionCommand}"
                                         IsEnabled="{x:Bind ViewModel.IsAiIdle, Mode=OneWay}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <FontIcon Glyph="&#xE768;" FontSize="11" />
                                         <TextBlock Text="测试连接" />
                                     </StackPanel>
                                 </Button>
-                                <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.ListModelsCommand}"
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.ListModelsCommand}"
                                         IsEnabled="{x:Bind ViewModel.IsAiIdle, Mode=OneWay}">
                                     <TextBlock Text="拉取模型" />
                                 </Button>
                             </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.AiStatus, Mode=OneWay}" FontSize="12"
-                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
                     <!-- Agent 运行参数 -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <TextBlock Text="Agent 运行" FontSize="15" FontWeight="SemiBold" />
                             <Grid ColumnSpacing="10">
@@ -797,12 +798,12 @@
                                           SelectionChanged="OnAiReasoningChanged" />
                             </Grid>
                             <TextBlock Text="联网类问题实测要 6-10 轮；死循环由「同工具+同参数连续 3 次」兜底。"
-                                       FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                             <Grid>
                                 <StackPanel Spacing="2" VerticalAlignment="Center">
                                     <TextBlock Text="联网搜索（web_search）" FontSize="12.5" />
                                     <TextBlock Text="打开后 Yuki 才能在需要时上网搜索；默认关闭" FontSize="10.5"
-                                               Foreground="{StaticResource TextTertiaryBrush}" />
+                                               Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 </StackPanel>
                                 <ToggleSwitch HorizontalAlignment="Right"
                                               IsOn="{x:Bind ViewModel.AiWebSearchEnabled, Mode=OneWay}"
@@ -812,24 +813,24 @@
                     </Border>
 
                     <!-- 长期记忆 -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <Grid>
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="长期记忆" FontSize="15" FontWeight="SemiBold" />
                                     <TextBlock Text="{x:Bind ViewModel.AiMemoryCountText, Mode=OneWay}" FontSize="11.5"
-                                               Foreground="{StaticResource TextTertiaryBrush}" />
+                                               Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 </StackPanel>
                                 <ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
                                               IsOn="{x:Bind ViewModel.AiMemoryEnabled, Mode=OneWay}"
                                               Toggled="OnAiMemoryToggled" />
                             </Grid>
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.ExportMemoryCommand}">
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.ExportMemoryCommand}">
                                     <TextBlock Text="导出摘要" />
                                 </Button>
-                                <Button Style="{StaticResource PillButton}" Click="OnAiClearMemoryClick">
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnAiClearMemoryClick">
                                     <TextBlock Text="清空记忆" />
                                 </Button>
                             </StackPanel>
@@ -841,26 +842,26 @@
                     </Border>
 
                     <!-- 会话历史 -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <StackPanel Spacing="2">
                                 <TextBlock Text="会话历史" FontSize="15" FontWeight="SemiBold" />
                                 <TextBlock Text="{x:Bind ViewModel.AiConversationCountText, Mode=OneWay}" FontSize="11.5"
-                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
                             </StackPanel>
-                            <Button Style="{StaticResource PillButton}" HorizontalAlignment="Left"
+                            <Button Style="{StaticResource AppSecondaryButtonStyle}" HorizontalAlignment="Left"
                                     Click="OnAiClearConversationsClick">
                                 <TextBlock Text="清空聊天历史" />
                             </Button>
                             <TextBlock Text="清空后 Yuki 不再记得之前的对话；长期记忆与模型配置不受影响。"
-                                       FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
                     <!-- 助手朗读（TTS）：对齐 Android TtsSettings -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <Grid>
                                 <TextBlock Text="助手朗读" FontSize="15" FontWeight="SemiBold" />
@@ -869,14 +870,14 @@
                                               Toggled="OnTtsToggled" />
                             </Grid>
                             <TextBlock Text="Yuki 回复后可用系统音色朗读；点消息里的喇叭图标也会按这里的设置朗读。"
-                                       FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                             <Grid ColumnSpacing="10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="72" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="音色" FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
                                           ItemsSource="{x:Bind ViewModel.TtsVoices, Mode=OneWay}"
                                           SelectedItem="{x:Bind ViewModel.TtsVoice, Mode=OneWay}"
@@ -893,14 +894,14 @@
                                     <ColumnDefinition Width="56" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="语速" FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 <Slider Grid.Column="1" Minimum="0.5" Maximum="2" StepFrequency="0.1"
                                         Value="{x:Bind ViewModel.TtsRate, Mode=OneWay}"
                                         ValueChanged="OnTtsRateChanged"
                                         PointerReleased="OnTtsRateReleased" />
                                 <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.TtsRateText, Mode=OneWay}"
                                            FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                             </Grid>
                             <Grid ColumnSpacing="10">
                                 <Grid.ColumnDefinitions>
@@ -909,25 +910,25 @@
                                     <ColumnDefinition Width="56" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="音量" FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 <Slider Grid.Column="1" Minimum="0" Maximum="1" StepFrequency="0.05"
                                         Value="{x:Bind ViewModel.TtsVolume, Mode=OneWay}"
                                         ValueChanged="OnTtsVolumeChanged"
                                         PointerReleased="OnTtsVolumeReleased" />
                                 <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.TtsVolumeText, Mode=OneWay}"
                                            FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                             </Grid>
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Style="{StaticResource PillButton}" Click="OnTtsSaveClick">
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnTtsSaveClick">
                                     <TextBlock Text="保存朗读设置" />
                                 </Button>
-                                <Button Style="{StaticResource PillButton}" Click="OnTtsPreviewClick">
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnTtsPreviewClick">
                                     <TextBlock Text="试听" />
                                 </Button>
                             </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.TtsStatus, Mode=OneWay}" FontSize="11"
-                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap"
                                        Visibility="{x:Bind ViewModel.TtsStatus, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
                         </StackPanel>
                     </Border>
@@ -937,26 +938,26 @@
                 <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.IsPlugins, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
 
                     <!-- 插件目录与安装入口 -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <TextBlock Text="插件目录" FontSize="15" FontWeight="SemiBold" />
                             <TextBlock Text="{x:Bind ViewModel.PluginDirectory, Mode=OneWay}" FontSize="10.5"
-                                       Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap"
+                                       Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap"
                                        IsTextSelectionEnabled="True" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Style="{StaticResource PillButton}" Click="OnOpenPluginDirClick">
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnOpenPluginDirClick">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <FontIcon Glyph="&#xE8B7;" FontSize="11" />
                                         <TextBlock Text="打开目录" />
                                     </StackPanel>
                                 </Button>
-                                <Button Style="{StaticResource PillButton}"
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}"
                                         Command="{x:Bind ViewModel.RefreshPluginsCommand}"
                                         IsEnabled="{x:Bind ViewModel.IsPluginIdle, Mode=OneWay}">
                                     <TextBlock Text="重新扫描" />
                                 </Button>
-                                <Button Style="{StaticResource PillButton}"
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}"
                                         Command="{x:Bind ViewModel.InstallPluginCommand}"
                                         IsEnabled="{x:Bind ViewModel.IsPluginIdle, Mode=OneWay}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -966,13 +967,13 @@
                                 </Button>
                             </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.PluginStatus, Mode=OneWay}" FontSize="12"
-                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
                     <!-- 已安装插件 -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <TextBlock Text="已安装插件" FontSize="15" FontWeight="SemiBold" />
                             <ListView MaxHeight="260" SelectionMode="Single"
@@ -994,10 +995,10 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Spacing="2">
                                                 <TextBlock Text="{x:Bind Title}" FontSize="13" FontWeight="SemiBold"
-                                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                                           Foreground="{StaticResource AppTextPrimaryBrush}"
                                                            TextTrimming="CharacterEllipsis" MaxLines="1" />
                                                 <TextBlock Text="{x:Bind Summary}" FontSize="10.5"
-                                                           Foreground="{StaticResource TextTertiaryBrush}"
+                                                           Foreground="{StaticResource AppTextTertiaryBrush}"
                                                            TextTrimming="CharacterEllipsis" MaxLines="1" />
                                                 <TextBlock Text="{x:Bind Detail}" FontSize="10.5"
                                                            Foreground="#FFFF8A80" TextWrapping="Wrap"
@@ -1006,45 +1007,45 @@
                                             <Border Grid.Column="1" CornerRadius="8" Background="#1F8FA3CC" Padding="8,2"
                                                     VerticalAlignment="Center">
                                                 <TextBlock Text="{x:Bind Badge}" FontSize="10"
-                                                           Foreground="{StaticResource AccentBrush}" />
+                                                           Foreground="{StaticResource AppAccentStrongBrush}" />
                                             </Border>
                                         </Grid>
                                     </DataTemplate>
                                 </ListView.ItemTemplate>
                             </ListView>
                             <TextBlock Text="还没有安装插件：可以装 ZIP 包，或从下面的市场安装" FontSize="11.5"
-                                       Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap"
+                                       Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap"
                                        Visibility="{x:Bind ViewModel.HasInstalledPlugins, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Style="{StaticResource PillButton}"
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}"
                                         Command="{x:Bind ViewModel.StartPluginCommand}"
                                         IsEnabled="{x:Bind ViewModel.IsPluginIdle, Mode=OneWay}">
                                     <TextBlock Text="启动选中" />
                                 </Button>
-                                <Button Style="{StaticResource PillButton}"
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}"
                                         Command="{x:Bind ViewModel.StopPluginCommand}"
                                         IsEnabled="{x:Bind ViewModel.IsPluginIdle, Mode=OneWay}">
                                     <TextBlock Text="停止" />
                                 </Button>
-                                <Button Style="{StaticResource PillButton}" Click="OnUninstallPluginClick"
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnUninstallPluginClick"
                                         IsEnabled="{x:Bind ViewModel.IsPluginIdle, Mode=OneWay}">
                                     <TextBlock Text="卸载选中" />
                                 </Button>
                             </StackPanel>
                             <TextBlock Text="停止按钮在未选中时会停止全部插件；卸载只删本机插件目录，不影响播放与曲库。"
-                                       FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
                     <!-- 插件清单编辑：读取/校验/写回 plugin.json -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="8">
                             <Grid>
                                 <TextBlock Text="插件清单（plugin.json）" FontSize="15" FontWeight="SemiBold" />
                                 <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center"
                                            Text="{x:Bind ViewModel.PluginManifestStatus, Mode=OneWay}"
-                                           FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}"
+                                           FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}"
                                            TextTrimming="CharacterEllipsis" MaxWidth="380" />
                             </Grid>
                             <TextBox Text="{x:Bind ViewModel.PluginManifestText, Mode=TwoWay}"
@@ -1052,36 +1053,36 @@
                                      TextWrapping="NoWrap" ScrollViewer.HorizontalScrollBarVisibility="Auto"
                                      PlaceholderText="先选中插件，再点「加载清单」" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Style="{StaticResource PillButton}" Click="OnLoadPluginManifestClick">
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnLoadPluginManifestClick">
                                     <TextBlock Text="加载清单" />
                                 </Button>
-                                <Button Style="{StaticResource PillButton}" Click="OnSavePluginManifestClick">
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnSavePluginManifestClick">
                                     <TextBlock Text="校验收写" />
                                 </Button>
                             </StackPanel>
                             <TextBlock Text="保存前会按宿主平台/协议版本校验；id 不允许改成与目录不一致。"
-                                       FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
                     <!-- 插件市场 -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <Grid>
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="{x:Bind ViewModel.MarketTitle, Mode=OneWay}" FontSize="15"
                                                FontWeight="SemiBold" />
                                     <TextBlock Text="{x:Bind ViewModel.CatalogToggleText, Mode=OneWay}" FontSize="10.5"
-                                               Foreground="{StaticResource TextTertiaryBrush}" />
+                                               Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 </StackPanel>
                                 <ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
                                               IsOn="{x:Bind ViewModel.CatalogEnabled, Mode=OneWay}"
                                               Toggled="OnCatalogToggled" />
                             </Grid>
                             <TextBlock Text="市场默认关闭：开启后才会联网拉取清单；清单给了 SHA-256 时下载会后校验，不匹配直接拒绝。"
-                                       FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
-                            <Button Style="{StaticResource PillButton}" HorizontalAlignment="Left"
+                                       FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
+                            <Button Style="{StaticResource AppSecondaryButtonStyle}" HorizontalAlignment="Left"
                                     Command="{x:Bind ViewModel.FetchMarketCommand}"
                                     IsEnabled="{x:Bind ViewModel.IsMarketIdle, Mode=OneWay}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -1100,13 +1101,13 @@
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Spacing="2">
                                                     <TextBlock Text="{x:Bind Title}" FontSize="13" FontWeight="SemiBold"
-                                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                                               Foreground="{StaticResource AppTextPrimaryBrush}"
                                                                TextTrimming="CharacterEllipsis" MaxLines="1" />
                                                     <TextBlock Text="{x:Bind Summary}" FontSize="10.5"
-                                                               Foreground="{StaticResource TextTertiaryBrush}"
+                                                               Foreground="{StaticResource AppTextTertiaryBrush}"
                                                                TextTrimming="CharacterEllipsis" MaxLines="1" />
                                                 </StackPanel>
-                                                <Button Grid.Column="1" Style="{StaticResource PillButton}" Height="30"
+                                                <Button Grid.Column="1" Style="{StaticResource AppSecondaryButtonStyle}" Height="30"
                                                         VerticalAlignment="Center"
                                                         Content="{x:Bind ButtonText}" Tag="{x:Bind}"
                                                         IsEnabled="{x:Bind CanInstall}"
@@ -1117,7 +1118,7 @@
                                 </ItemsControl>
                             </ScrollViewer>
                             <TextBlock Text="{x:Bind ViewModel.MarketStatus, Mode=OneWay}" FontSize="12"
-                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
@@ -1125,24 +1126,24 @@
 
                 <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.IsLyricRules, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                     <!-- 歌词规则（Lyrico）：预览、批量转换与写词共用这一份 -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="12">
                             <Grid>
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="歌词规则" FontSize="15" FontWeight="SemiBold" />
                                     <TextBlock Text="批量转换、匹配歌词与歌曲工具写词共用这份规则；改完点「保存规则」才生效。"
-                                               FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}"
+                                               FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}"
                                                TextWrapping="Wrap" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right"
                                             VerticalAlignment="Center">
-                                    <Button Style="{StaticResource PillButton}"
+                                    <Button Style="{StaticResource AppSecondaryButtonStyle}"
                                             Command="{x:Bind ViewModel.SaveLyricsRulesCommand}"
                                             IsEnabled="{x:Bind ViewModel.IsLyricsRulesIdle, Mode=OneWay}">
                                         <TextBlock Text="保存规则" />
                                     </Button>
-                                    <Button Style="{StaticResource PillButton}" Click="OnResetLyricsRulesClick"
+                                    <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnResetLyricsRulesClick"
                                             IsEnabled="{x:Bind ViewModel.IsLyricsRulesIdle, Mode=OneWay}">
                                         <TextBlock Text="恢复默认" />
                                     </Button>
@@ -1169,7 +1170,7 @@
                                 <ToggleSwitch Grid.Row="2" Header="去重时间戳" IsOn="{x:Bind ViewModel.LyricsDedupeTimestamps, Mode=TwoWay}" />
                             </Grid>
                             <TextBlock Text="去重时间戳与 Android 一致：字段已保存，但当前清理管线不参与去重。"
-                                       FontSize="10" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="10" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
 
                             <Rectangle Height="1" Fill="#1AFFFFFF" />
 
@@ -1204,7 +1205,7 @@
                                             </Grid.ColumnDefinitions>
                                             <TextBox PlaceholderText="原文（如 ㍿）" Text="{x:Bind Source, Mode=TwoWay}" />
                                             <TextBox Grid.Column="1" PlaceholderText="替换为（如 (株)）" Text="{x:Bind Target, Mode=TwoWay}" />
-                                            <Button Grid.Column="2" Style="{StaticResource IconButton}" Width="32" Height="32"
+                                            <Button Grid.Column="2" Style="{StaticResource AppIconButtonStyle}" Width="32" Height="32"
                                                     Tag="{x:Bind}" Click="OnRemoveLyricsMappingClick"
                                                     ToolTipService.ToolTip="删除这一行">
                                                 <FontIcon Glyph="&#xE711;" FontSize="11" />
@@ -1214,9 +1215,9 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                             <TextBlock Text="还没有映射行；空原文的行在保存时会被跳过。" FontSize="10"
-                                       Foreground="{StaticResource TextTertiaryBrush}"
+                                       Foreground="{StaticResource AppTextTertiaryBrush}"
                                        Visibility="{x:Bind ViewModel.HasLyricsMappingRows, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
-                            <Button Style="{StaticResource PillButton}" HorizontalAlignment="Left" Click="OnAddLyricsMappingClick">
+                            <Button Style="{StaticResource AppSecondaryButtonStyle}" HorizontalAlignment="Left" Click="OnAddLyricsMappingClick">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <FontIcon Glyph="&#xE710;" FontSize="11" />
                                     <TextBlock Text="添加映射行" />
@@ -1239,7 +1240,7 @@
                                     <StackPanel Spacing="2">
                                         <TextBlock Text="默认覆盖已有内容" FontSize="13" />
                                         <TextBlock Text="批量任务写入时是否直接覆盖" FontSize="10"
-                                                   Foreground="{StaticResource TextTertiaryBrush}" />
+                                                   Foreground="{StaticResource AppTextTertiaryBrush}" />
                                     </StackPanel>
                                     <ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
                                                   IsOn="{x:Bind ViewModel.LyricsDefaultOverwrite, Mode=TwoWay}" />
@@ -1251,7 +1252,7 @@
                             <!-- 编辑字段可见性 -->
                             <TextBlock Text="歌曲工具编辑字段" FontSize="12.5" FontWeight="SemiBold" />
                             <TextBlock Text="控制歌曲工具标签编辑面板展示哪些字段；当前面板字段固定展示，本组配置先持久化备用。"
-                                       FontSize="10" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="10" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                             <Grid ColumnSpacing="10" RowSpacing="2">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -1274,61 +1275,61 @@
                             </Grid>
 
                             <TextBlock Text="{x:Bind ViewModel.LyricsRulesStatus, Mode=OneWay}" FontSize="11.5"
-                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
                             <TextBlock Text="编码优先级：UTF-8 → UTF-16 → GB18030；侧车 .lrc/.ttml 与内嵌标签同时存在时优先侧车。"
-                                       FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                             <TextBlock Text="写入顺序：先写同目录同名 .lrc，再更新 Songs.LyricsPath/DateModified；失败不覆盖原文件。"
-                                       FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
 
                 <!-- 诊断 -->
                 <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.IsDiagnostic, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <TextBlock Text="{x:Bind ViewModel.Settings.State.DiagnosticText, Mode=OneWay}"
-                                       FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
-                            <Button Style="{StaticResource PillButton}" HorizontalAlignment="Left"
+                                       FontSize="13" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
+                            <Button Style="{StaticResource AppSecondaryButtonStyle}" HorizontalAlignment="Left"
                                     Command="{x:Bind ViewModel.ExportDiagnosticsCommand}">
                                 <TextBlock Text="导出诊断包" />
                             </Button>
                             <TextBlock Text="{x:Bind ViewModel.Settings.State.Status, Mode=OneWay}" FontSize="12"
-                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
 
                 <!-- 关于 -->
                 <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.IsAbout, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="18">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="18">
                         <StackPanel Spacing="8">
                             <TextBlock Text="{x:Bind ViewModel.VersionText}" FontSize="18" FontWeight="SemiBold" />
                             <TextBlock Text="{x:Bind ViewModel.BuildText}" FontSize="12"
-                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" />
                             <Rectangle Height="1" Fill="#12FFFFFF" Margin="0,8" />
                             <TextBlock Text="开源许可" FontSize="14" FontWeight="SemiBold" />
                             <TextBlock Text="WinUI 3 · Windows App SDK · CommunityToolkit.Mvvm · 音频引擎 · 本地数据库 · 2D 渲染"
-                                       FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
                             <TextBlock Text="界面结构、文案与配色以 CatClawMusic.Android 为准逐页移植。"
-                                       FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
                     <!-- 版本与更新：三态分开显示（有新版本 / 已是最新 / 检查失败） -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <Grid>
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="版本与更新" FontSize="15" FontWeight="SemiBold" />
                                     <TextBlock Text="{x:Bind ViewModel.UpdateCurrentVersion, Mode=OneWay}" FontSize="11.5"
-                                               Foreground="{StaticResource TextTertiaryBrush}" />
+                                               Foreground="{StaticResource AppTextTertiaryBrush}" />
                                 </StackPanel>
                                 <Button HorizontalAlignment="Right" VerticalAlignment="Center"
-                                        Style="{StaticResource PillButton}"
+                                        Style="{StaticResource AppSecondaryButtonStyle}"
                                         Command="{x:Bind ViewModel.CheckUpdateCommand}"
                                         IsEnabled="{x:Bind ViewModel.IsUpdateIdle, Mode=OneWay}">
                                     <TextBlock Text="{x:Bind ViewModel.UpdateCheckButtonText, Mode=OneWay}" />
@@ -1338,7 +1339,7 @@
                             <!-- 状态徽标：同一时刻只有一支可见 -->
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="● 有新版本" FontSize="11.5"
-                                           Foreground="{StaticResource AccentBrush}"
+                                           Foreground="{StaticResource AppAccentStrongBrush}"
                                            Visibility="{x:Bind ViewModel.HasUpdateAvailable, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                                 <TextBlock Text="● 已是最新" FontSize="11.5" Foreground="#FF7ED8C3"
                                            Visibility="{x:Bind ViewModel.IsUpdateUpToDate, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
@@ -1346,24 +1347,24 @@
                                            Visibility="{x:Bind ViewModel.UpdateFailed, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                             </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.UpdateStatusText, Mode=OneWay}" FontSize="12"
-                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
 
                             <!-- 新版本信息块 -->
                             <StackPanel Spacing="8"
                                         Visibility="{x:Bind ViewModel.HasUpdateAvailable, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                                 <Grid ColumnSpacing="10">
                                     <TextBlock Text="{x:Bind ViewModel.UpdateLatestVersionText, Mode=OneWay}" FontSize="14"
-                                               FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                               FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
                                     <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center"
                                                Text="{x:Bind ViewModel.UpdatePublishedText, Mode=OneWay}" FontSize="11"
-                                               Foreground="{StaticResource TextTertiaryBrush}"
+                                               Foreground="{StaticResource AppTextTertiaryBrush}"
                                                Visibility="{x:Bind ViewModel.HasUpdatePublishedText, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                                 </Grid>
                                 <TextBlock Text="{x:Bind ViewModel.UpdateReleaseName, Mode=OneWay}" FontSize="12.5"
-                                           Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap"
                                            Visibility="{x:Bind ViewModel.HasUpdateReleaseName, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                                 <TextBlock Text="{x:Bind ViewModel.UpdateAssetLine, Mode=OneWay}" FontSize="11"
-                                           Foreground="{StaticResource TextTertiaryBrush}"
+                                           Foreground="{StaticResource AppTextTertiaryBrush}"
                                            Visibility="{x:Bind ViewModel.HasUpdateAssetLine, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                                 <TextBox Text="{x:Bind ViewModel.UpdateNotes, Mode=OneWay}" Header="发布说明"
                                          IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
@@ -1380,14 +1381,14 @@
                     </Border>
 
                     <!-- 诊断：导出运行日志/崩溃/系统信息（不含曲库与密钥） -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <TextBlock Text="诊断" FontSize="15" FontWeight="SemiBold" />
                             <TextBlock Text="导出内容：运行日志（trace/应用日志）、最近崩溃报告、系统信息清单；不含曲库数据、账号与密钥。"
-                                       FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <Button Style="{StaticResource PillButton}"
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}"
                                         Command="{x:Bind ViewModel.ExportDiagnosticCommand}"
                                         IsEnabled="{x:Bind ViewModel.IsDiagnosticIdle, Mode=OneWay}">
                                     <TextBlock Text="{x:Bind ViewModel.DiagnosticButtonText, Mode=OneWay}" />
@@ -1397,13 +1398,13 @@
                                                  Visibility="{x:Bind ViewModel.HasDiagnosticPackage, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                             </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.DiagnosticStatusText, Mode=OneWay}" FontSize="12"
-                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap"
                                        Visibility="{x:Bind ViewModel.DiagnosticFailed, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
                             <TextBlock Text="{x:Bind ViewModel.DiagnosticStatusText, Mode=OneWay}" FontSize="12"
                                        Foreground="#FFFF8A80" TextWrapping="Wrap"
                                        Visibility="{x:Bind ViewModel.DiagnosticFailed, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                             <TextBlock Text="{x:Bind ViewModel.DiagnosticSummaryText, Mode=OneWay}" FontSize="11"
-                                       Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap"
+                                       Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap"
                                        Visibility="{x:Bind ViewModel.HasDiagnosticSummary, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                             <TextBox Text="{x:Bind ViewModel.DiagnosticPackagePath, Mode=OneWay}" IsReadOnly="True"
                                      Header="诊断包路径（可全选复制）" FontSize="10.5"
@@ -1412,12 +1413,12 @@
                     </Border>
 
                     <!-- 开源许可：只列包名/版本/许可/上游 URL，许可证正文去上游看 -->
-                    <Border Background="{StaticResource GlassPanelBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="1" CornerRadius="22" Padding="16">
+                    <Border Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16">
                         <StackPanel Spacing="10">
                             <TextBlock Text="第三方组件许可" FontSize="15" FontWeight="SemiBold" />
                             <TextBlock Text="本程序包含以下第三方组件，均按其许可证发布；完整许可证正文见各上游项目页。"
-                                       FontSize="10.5" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                                       FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" TextWrapping="Wrap" />
                             <ItemsControl ItemsSource="{x:Bind ViewModel.LicenseNotices, Mode=OneWay}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -1429,14 +1430,14 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Spacing="1">
                                                 <TextBlock Text="{Binding Package}" FontSize="12"
-                                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                                           Foreground="{StaticResource AppTextPrimaryBrush}"
                                                            TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{Binding Version}" FontSize="10"
-                                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
                                             </StackPanel>
                                             <TextBlock Grid.Column="1" Text="{Binding License}" FontSize="10.5"
                                                        VerticalAlignment="Center"
-                                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                                       Foreground="{StaticResource AppTextSecondaryBrush}" />
                                             <HyperlinkButton Grid.Column="2" Content="上游" FontSize="10.5"
                                                              VerticalAlignment="Center" Padding="6,0"
                                                              Tag="{Binding Url}" Click="OnOpenLicenseUrlClick" />
@@ -1445,7 +1446,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Style="{StaticResource PillButton}" Click="OnCopyLicensesClick">
+                                <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnCopyLicensesClick">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <FontIcon Glyph="&#xE8C8;" FontSize="11" />
                                         <TextBlock Text="复制全部" />
@@ -1453,7 +1454,7 @@
                                 </Button>
                             </StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.LicenseStatusText, Mode=OneWay}" FontSize="11.5"
-                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

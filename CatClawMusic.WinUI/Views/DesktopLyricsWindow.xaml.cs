@@ -41,6 +41,7 @@ public sealed partial class DesktopLyricsWindow : Window
     private string _appliedHighlightColor = "";
     private double _appliedOpacity;
     private bool _appliedTopmost;
+    private bool _appliedLightTheme;
 
     private bool _dragging;
     private double _dragStartTopInWork;
@@ -104,28 +105,62 @@ public sealed partial class DesktopLyricsWindow : Window
         LockHint.Visibility = state.ClickThrough ? Visibility.Visible : Visibility.Collapsed;
 
         // 播放快照 16~33ms 一条：样式没变就不要重建画刷（否则每帧都在分配 SolidColorBrush）。
+        bool lightTheme = IsLightTheme();
         bool unchanged = _hasAppliedStyle
+                         && _appliedLightTheme == lightTheme
                          && Math.Abs(state.FontSize - _appliedFontSize) < 0.01
                          && Math.Abs(state.BackgroundOpacity - _appliedOpacity) < 0.001
                          && string.Equals(state.TextColor, _appliedTextColor, StringComparison.Ordinal)
                          && string.Equals(state.HighlightColor, _appliedHighlightColor, StringComparison.Ordinal);
         if (unchanged) return;
 
+        // 主题联动：浅色主题下若用户仍用默认白色歌词，自动换成深色文字 + 浅色底，避免看不清。
+        string textColor = state.TextColor;
+        string highlightColor = state.HighlightColor;
+        if (lightTheme)
+        {
+            if (string.Equals(textColor, DesktopLyricSettings.DefaultTextColor, StringComparison.OrdinalIgnoreCase))
+                textColor = "#B3141A26";
+            if (string.Equals(highlightColor, DesktopLyricSettings.DefaultHighlightColor, StringComparison.OrdinalIgnoreCase))
+                highlightColor = "#FF3B4CC0";
+        }
+
         CurrentLine.FontSize = Math.Clamp(state.FontSize, DesktopLyricSettings.MinFontSize, DesktopLyricSettings.MaxFontSize);
-        CurrentLine.Foreground = new SolidColorBrush(ParseColor(state.HighlightColor, 0xFF));
+        CurrentLine.Foreground = new SolidColorBrush(ParseColor(highlightColor, 0xFF));
 
         NextLine.FontSize = Math.Max(11, state.FontSize * 0.5);
-        NextLine.Foreground = new SolidColorBrush(ParseColor(state.TextColor, 0xFF));
+        NextLine.Foreground = new SolidColorBrush(ParseColor(textColor, 0xFF));
 
         double opacity = Math.Clamp(state.BackgroundOpacity, 0, 1);
-        Root.Background = new SolidColorBrush(Color.FromArgb(
-            (byte)Math.Round(opacity * 255), 0x0B, 0x0D, 0x18));
+        // 窗口自身控件（标题、播放按钮、图标）跟随主题，避免浅色底上白字不可见。
+        var chromeBrush = new SolidColorBrush(lightTheme ? Color.FromArgb(0xB3, 0x14, 0x1A, 0x26) : Colors.White);
+        TitleText.Foreground = new SolidColorBrush(lightTheme ? Color.FromArgb(0x99, 0x14, 0x1A, 0x26) : Colors.White);
+        CloseIcon.Foreground = chromeBrush;
+        PrevIcon.Foreground = chromeBrush;
+        NextIcon.Foreground = chromeBrush;
+        PlayButton.Background = new SolidColorBrush(lightTheme ? Color.FromArgb(0x1F, 0x14, 0x1A, 0x26) : Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+        PlayIcon.Foreground = new SolidColorBrush(lightTheme ? Color.FromArgb(0xFF, 0x14, 0x1A, 0x26) : Colors.White);
+        Root.Background = new SolidColorBrush(lightTheme
+            ? Color.FromArgb((byte)Math.Round(opacity * 255), 0xF7, 0xF9, 0xFC)
+            : Color.FromArgb((byte)Math.Round(opacity * 255), 0x0B, 0x0D, 0x18));
 
         _hasAppliedStyle = true;
+        _appliedLightTheme = lightTheme;
         _appliedFontSize = state.FontSize;
         _appliedTextColor = state.TextColor;
         _appliedHighlightColor = state.HighlightColor;
         _appliedOpacity = state.BackgroundOpacity;
+    }
+
+    /// <summary>从应用级令牌反推当前 Shell 主题：主文本色偏暗即浅色主题。</summary>
+    private static bool IsLightTheme()
+    {
+        if (Application.Current?.Resources.TryGetValue("AppTextPrimaryBrush", out object? value) == true
+            && value is SolidColorBrush brush)
+        {
+            return brush.Color.R < 128;
+        }
+        return false;
     }
 
     private void ApplyWindowMode(DesktopLyricsUiState state)

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CatClaw Music · Windows UI Redesign Demo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="light">
+  <div class="window">
+    <!-- 自绘标题栏：应用标识 + 全局搜索 + 窗口按钮 -->
+    <header class="titlebar">
+      <div class="titlebar-brand">
+        <span class="brand-mark"></span>
+        <span class="brand-name">CatClaw Music</span>
+        <span class="brand-tag">Windows UI Concept</span>
+      </div>
+      <div class="titlebar-search" id="global-search-wrap">
+        <span class="icon" data-icon="search"></span>
+        <input id="global-search" type="search" placeholder="搜索歌曲、专辑、艺人、歌单…  (Ctrl+K)" />
+        <kbd>Ctrl K</kbd>
+      </div>
+      <div class="titlebar-actions">
+        <button class="icon-btn" id="theme-toggle" title="切换明暗主题"></button>
+        <span class="win-controls">
+          <button class="win-btn" title="最小化">—</button>
+          <button class="win-btn" title="最大化">□</button>
+          <button class="win-btn close" title="关闭">✕</button>
+        </span>
+      </div>
+    </header>
+
+    <div class="app-body">
+      <!-- 侧边导航 -->
+      <aside class="sidebar">
+        <nav id="sidebar-nav" class="nav"></nav>
+        <div class="sidebar-footer">
+          <button class="nav-item" data-page="settings">
+            <span class="icon" data-icon="settings"></span><span>设置</span>
+          </button>
+          <button class="nav-item" data-page="about">
+            <span class="icon" data-icon="info"></span><span>关于与更新</span>
+          </button>
+          <div class="profile">
+            <div class="avatar">L</div>
+            <div class="profile-meta">
+              <strong>本地账户</strong>
+              <span>离线 · 数据在本机</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 页面宿主 -->
+      <main class="content" id="page-host"></main>
+    </div>
+
+    <!-- 全局播放条 -->
+    <footer class="playerbar">
+      <div class="pb-track">
+        <div class="cover c-amber sm">丑</div>
+        <div class="pb-meta">
+          <strong>丑八怪</strong>
+          <span>薛之谦 · 意外</span>
+        </div>
+        <button class="icon-btn" title="喜欢"><span class="icon" data-icon="heart"></span></button>
+      </div>
+      <div class="pb-center">
+        <div class="pb-controls">
+          <button class="icon-btn" title="随机"><span class="icon" data-icon="shuffle"></span></button>
+          <button class="icon-btn" title="上一首"><span class="icon" data-icon="prev"></span></button>
+          <button class="play-fab" id="demo-play" title="播放/暂停"><span class="icon" data-icon="play"></span></button>
+          <button class="icon-btn" title="下一首"><span class="icon" data-icon="next"></span></button>
+          <button class="icon-btn" title="循环"><span class="icon" data-icon="repeat"></span></button>
+        </div>
+        <div class="pb-seek">
+          <span class="time">00:14</span>
+          <input class="range" type="range" min="0" max="253" value="14" />
+          <span class="time">04:13</span>
+        </div>
+      </div>
+      <div class="pb-right">
+        <button class="icon-btn" title="歌词"><span class="icon" data-icon="lyrics"></span></button>
+        <button class="icon-btn" title="播放队列"><span class="icon" data-icon="queue"></span></button>
+        <span class="icon" data-icon="volume"></span>
+        <input class="range vol" type="range" min="0" max="100" value="70" />
+      </div>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

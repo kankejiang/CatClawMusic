@@ -10,185 +10,204 @@
 
     <Page.Resources>
         <Style x:Key="BatchChip" TargetType="Button">
-            <Setter Property="MinHeight" Value="30" />
-            <Setter Property="Padding" Value="11,5" />
-            <Setter Property="CornerRadius" Value="15" />
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="CornerRadius" Value="14" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextPrimaryBrush}" />
+        </Style>
+        <Style x:Key="BatchRowContainer" TargetType="ListViewItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="CornerRadius" Value="8" />
         </Style>
     </Page.Resources>
 
     <Grid Background="Transparent">
         <!-- 选歌主界面 -->
-        <Grid Padding="16,12,16,8" Visibility="{x:Bind ViewModel.ShowTasks, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}">
+        <Grid Padding="24,14,24,18"
+              Visibility="{x:Bind ViewModel.ShowTasks, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Grid ColumnSpacing="12">
+            <Grid Grid.Row="0" Margin="0,0,0,10">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="34" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Button Width="34" Height="34" Padding="0" CornerRadius="10" Background="#14FFFFFF"
-                        BorderThickness="0" Command="{x:Bind ViewModel.GoBackCommand}" ToolTipService.ToolTip="返回">
-                    <FontIcon Glyph="&#xE72B;" FontSize="14" />
-                </Button>
-                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Text="批量处理" FontSize="20" FontWeight="Bold" />
-                    <TextBlock Text="{x:Bind ViewModel.SelectedText, Mode=OneWay}" FontSize="12"
-                               Foreground="{StaticResource TextSecondaryBrush}" />
+                <StackPanel Spacing="4">
+                    <TextBlock Text="批量处理" Style="{StaticResource AppPageTitleStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.SelectedText, Mode=OneWay}"
+                               Style="{StaticResource AppPageSubtitleStyle}" />
                 </StackPanel>
-                <Button Grid.Column="2" Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.ToggleTasksCommand}">
-                    <TextBlock Text="任务列表" />
+                <Button Grid.Column="1" Style="{StaticResource AppSecondaryButtonStyle}"
+                        Command="{x:Bind ViewModel.ToggleTasksCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <SymbolIcon Symbol="List" Width="13" Height="13" />
+                        <TextBlock Text="任务列表" />
+                    </StackPanel>
                 </Button>
             </Grid>
 
-            <Border Grid.Row="1" Margin="0,8,0,0" Padding="12,8" CornerRadius="12"
-                    Background="#128FA3CC" Visibility="{x:Bind ViewModel.Message, Mode=OneWay, Converter={StaticResource StringToVisibility}}">
+            <Border Grid.Row="1" Margin="0,0,0,10" Padding="12,8" CornerRadius="10"
+                    Background="{StaticResource AppAccentWeakBrush}"
+                    Visibility="{x:Bind ViewModel.Message, Mode=OneWay, Converter={StaticResource StringToVisibility}}">
                 <TextBlock Text="{x:Bind ViewModel.Message, Mode=OneWay}" FontSize="12" TextWrapping="Wrap"
-                           Foreground="{StaticResource AccentBrush}" />
+                           Foreground="{StaticResource AppAccentStrongBrush}" />
             </Border>
 
-            <TextBox Grid.Row="2" Margin="0,10,0,8" Height="42" PlaceholderText="搜索歌名、歌手或专辑…"
-                     Text="{x:Bind ViewModel.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                     Background="#14FFFFFF" BorderThickness="0" CornerRadius="21" Padding="15,0" FontSize="13" />
-
-            <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-                <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.SelectAllVisibleCommand}">
-                    <TextBlock Text="全选当前" />
-                </Button>
-                <Button Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.ClearSelectionCommand}">
-                    <TextBlock Text="清空选择" />
-                </Button>
-            </StackPanel>
-
-            <ListView Grid.Row="4" x:Name="SongPickList" SelectionMode="None" IsItemClickEnabled="True"
-                      ItemClick="OnSongPickClick" Background="Transparent" BorderThickness="0"
-                      ItemsSource="{x:Bind ViewModel.VisibleSongs, Mode=OneWay}">
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="Padding" Value="0" />
-                        <Setter Property="Margin" Value="0,3" />
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="CornerRadius" Value="14" />
-                    </Style>
-                </ListView.ItemContainerStyle>
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="vm:BatchSongPickRow">
-                        <Grid Padding="12,10" ColumnSpacing="10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="18" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <Border Width="18" Height="18" CornerRadius="9" VerticalAlignment="Center"
-                                    Background="{x:Bind IsSelected, Converter={StaticResource BoolToChipBrush}}">
-                                <TextBlock Text="✓" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextPrimaryBrush}"
-                                           Visibility="{x:Bind IsSelected, Converter={StaticResource BoolToVisibility}}" />
-                            </Border>
-                            <StackPanel Grid.Column="1" Spacing="1">
-                                <TextBlock Text="{x:Bind Title}" FontSize="14" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{x:Bind Subtitle}" FontSize="11" TextTrimming="CharacterEllipsis"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
-                            </StackPanel>
-                            <TextBlock Grid.Column="2" Text="远程" FontSize="10" VerticalAlignment="Center"
-                                       Foreground="{StaticResource TextSecondaryBrush}"
-                                       Visibility="{x:Bind IsRemote, Converter={StaticResource BoolToVisibility}}" />
-                        </Grid>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
-
-            <StackPanel Grid.Row="5" Spacing="6" Margin="0,8,0,0">
-                <TextBlock Text="选择操作" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.Operations}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="6" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:BatchChoice">
-                                <Button Style="{StaticResource BatchChip}" Tag="{x:Bind Key}" Click="OnOperationClick"
-                                        Background="{x:Bind IsSelected, Converter={StaticResource BoolToChipBrush}}"
-                                        Foreground="{StaticResource TextPrimaryBrush}">
-                                    <TextBlock Text="{x:Bind Label}" />
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-
-                <StackPanel Orientation="Horizontal" Spacing="6"
-                            Visibility="{x:Bind ViewModel.IsLyricsFormat, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.LyricsFormats}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="6" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:BatchChoice">
-                                <Button Style="{StaticResource BatchChip}" Tag="{x:Bind Key}" Click="OnLyricsFormatClick"
-                                        Background="{x:Bind IsSelected, Converter={StaticResource BoolToChipBrush}}"
-                                        Foreground="{StaticResource TextPrimaryBrush}">
-                                    <TextBlock Text="{x:Bind Label}" />
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-
-                <TextBox Height="38" PlaceholderText="重命名模板：{artist} - {title}"
-                         Text="{x:Bind ViewModel.RenamePattern, Mode=TwoWay}"
-                         Visibility="{x:Bind ViewModel.IsRename, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
-                         Background="#14FFFFFF" BorderThickness="0" CornerRadius="19" Padding="14,0" FontSize="12" />
-
-                <TextBox Height="72" AcceptsReturn="True" TextWrapping="Wrap"
-                         PlaceholderText="改标签：每行「字段=值」，如 GENRE=Pop、ALBUM={title} 现场；支持 {artist}/{title}/{album}/{track}/{year}"
-                         Text="{x:Bind ViewModel.SetFieldsText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         Visibility="{x:Bind ViewModel.IsEditTags, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
-                         Background="#14FFFFFF" BorderThickness="0" CornerRadius="14" Padding="12,8" FontSize="12" />
-
-                <TextBox Height="38"
-                         PlaceholderText="清空字段：GENRE,COMMENT（逗号/分号分隔）"
-                         Text="{x:Bind ViewModel.ClearFieldsText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         Visibility="{x:Bind ViewModel.IsEditTags, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
-                         Background="#14FFFFFF" BorderThickness="0" CornerRadius="19" Padding="14,0" FontSize="12" />
-            </StackPanel>
-
-            <Grid Grid.Row="6" Margin="0,8,0,0" ColumnSpacing="8">
+            <Grid Grid.Row="2" ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="1.1*" />
+                    <ColumnDefinition Width="0.9*" />
                 </Grid.ColumnDefinitions>
-                <Button Style="{StaticResource BatchChip}" Click="OnOverwriteClick"
-                        Background="{x:Bind ViewModel.Overwrite, Mode=OneWay, Converter={StaticResource BoolToChipBrush}}"
-                        Foreground="{StaticResource TextPrimaryBrush}">
-                    <TextBlock Text="覆盖已有" />
-                </Button>
-                <Button Grid.Column="2" Style="{StaticResource PillButton}" Height="38" MinWidth="92"
-                        Background="#338FA3CC" Foreground="{StaticResource TextPrimaryBrush}"
-                        Command="{x:Bind ViewModel.StartCommand}"
-                        IsEnabled="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToInverse}}">
-                    <TextBlock Text="开始" FontWeight="SemiBold" />
-                </Button>
+
+                <!-- 左：选歌 -->
+                <Border Background="{StaticResource AppSurfaceSolidBrush}" CornerRadius="12"
+                        BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="12,10">
+                    <Grid RowSpacing="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBox Height="34" FontSize="12" VerticalContentAlignment="Center"
+                                 PlaceholderText="搜索歌名、歌手或专辑…"
+                                 Text="{x:Bind ViewModel.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                            <Button Style="{StaticResource AppSecondaryButtonStyle}"
+                                    Command="{x:Bind ViewModel.SelectAllVisibleCommand}">
+                                <TextBlock Text="全选当前" FontSize="11.5" />
+                            </Button>
+                            <Button Style="{StaticResource AppGhostButtonStyle}"
+                                    Command="{x:Bind ViewModel.ClearSelectionCommand}">
+                                <TextBlock Text="清空选择" FontSize="11.5" />
+                            </Button>
+                        </StackPanel>
+                        <ListView Grid.Row="2" x:Name="SongPickList" SelectionMode="None" IsItemClickEnabled="True"
+                                  ItemClick="OnSongPickClick" Background="Transparent" BorderThickness="0"
+                                  ItemContainerStyle="{StaticResource BatchRowContainer}"
+                                  ItemsSource="{x:Bind ViewModel.VisibleSongs, Mode=OneWay}">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="vm:BatchSongPickRow">
+                                    <Grid Padding="10,7" ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="18" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="18" Height="18" CornerRadius="9" VerticalAlignment="Center"
+                                                Background="{x:Bind IsSelected, Converter={StaticResource BoolToChipBrush}}">
+                                            <TextBlock Text="✓" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Foreground="{StaticResource AppTextPrimaryBrush}"
+                                                       Visibility="{x:Bind IsSelected, Converter={StaticResource BoolToVisibility}}" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="1">
+                                            <TextBlock Text="{x:Bind Title}" FontSize="12.5"
+                                                       Foreground="{StaticResource AppTextPrimaryBrush}"
+                                                       TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                            <TextBlock Text="{x:Bind Subtitle}" FontSize="11"
+                                                       Foreground="{StaticResource AppTextTertiaryBrush}"
+                                                       TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="远程" FontSize="10" VerticalAlignment="Center"
+                                                   Foreground="{StaticResource AppTextTertiaryBrush}"
+                                                   Visibility="{x:Bind IsRemote, Converter={StaticResource BoolToVisibility}}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
+                </Border>
+
+                <!-- 右：操作与参数 -->
+                <Border Grid.Column="1" Background="{StaticResource AppSurfaceSolidBrush}" CornerRadius="12"
+                        BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="14,12">
+                    <Grid RowSpacing="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="选择操作" Style="{StaticResource AppNavLabelStyle}" Margin="0,0,0,2" />
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.Operations}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" Spacing="6" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:BatchChoice">
+                                            <Button Style="{StaticResource BatchChip}" Tag="{x:Bind Key}" Click="OnOperationClick"
+                                                    Background="{x:Bind IsSelected, Converter={StaticResource BoolToChipBrush}}">
+                                                <TextBlock Text="{x:Bind Label}" FontSize="11" />
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <StackPanel Orientation="Horizontal" Spacing="6"
+                                            Visibility="{x:Bind ViewModel.IsLyricsFormat, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                    <ItemsControl ItemsSource="{x:Bind ViewModel.LyricsFormats}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="6" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:BatchChoice">
+                                                <Button Style="{StaticResource BatchChip}" Tag="{x:Bind Key}" Click="OnLyricsFormatClick"
+                                                        Background="{x:Bind IsSelected, Converter={StaticResource BoolToChipBrush}}">
+                                                    <TextBlock Text="{x:Bind Label}" FontSize="11" />
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+
+                                <TextBox Height="34" FontSize="12" VerticalContentAlignment="Center"
+                                         PlaceholderText="重命名模板：{artist} - {title}"
+                                         Text="{x:Bind ViewModel.RenamePattern, Mode=TwoWay}"
+                                         Visibility="{x:Bind ViewModel.IsRename, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+
+                                <TextBox Height="72" AcceptsReturn="True" TextWrapping="Wrap" FontSize="11.5"
+                                         PlaceholderText="改标签：每行「字段=值」，如 GENRE=Pop、ALBUM={title}；支持 {artist}/{title}/{album}/{track}/{year}"
+                                         Text="{x:Bind ViewModel.SetFieldsText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         Visibility="{x:Bind ViewModel.IsEditTags, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+
+                                <TextBox Height="34" FontSize="12" VerticalContentAlignment="Center"
+                                         PlaceholderText="清空字段：GENRE,COMMENT（逗号/分号分隔）"
+                                         Text="{x:Bind ViewModel.ClearFieldsText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         Visibility="{x:Bind ViewModel.IsEditTags, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+
+                                <Button Style="{StaticResource BatchChip}" Click="OnOverwriteClick" HorizontalAlignment="Left"
+                                        Background="{x:Bind ViewModel.Overwrite, Mode=OneWay, Converter={StaticResource BoolToChipBrush}}">
+                                    <TextBlock Text="覆盖已有" FontSize="11" />
+                                </Button>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <Button Grid.Row="1" Style="{StaticResource AppPrimaryButtonStyle}" Height="36"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Command="{x:Bind ViewModel.StartCommand}"
+                                IsEnabled="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToInverse}}">
+                            <TextBlock Text="开始处理" FontWeight="SemiBold" />
+                        </Button>
+                    </Grid>
+                </Border>
             </Grid>
         </Grid>
 
         <!-- 任务列表 -->
-        <Grid Padding="16,12,16,8" Visibility="{x:Bind ViewModel.ShowTasks, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+        <Grid Padding="24,14,24,18"
+              Visibility="{x:Bind ViewModel.ShowTasks, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -196,101 +215,112 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Grid ColumnSpacing="12">
+            <Grid Grid.Row="0" Margin="0,0,0,10">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="34" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Button Width="34" Height="34" Padding="0" CornerRadius="10" Background="#14FFFFFF"
-                        BorderThickness="0" Command="{x:Bind ViewModel.ToggleTasksCommand}" ToolTipService.ToolTip="返回">
-                    <FontIcon Glyph="&#xE72B;" FontSize="14" />
-                </Button>
-                <TextBlock Grid.Column="1" Text="批量任务" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
-                <Button Grid.Column="2" Style="{StaticResource PillButton}" Command="{x:Bind ViewModel.ClearFinishedCommand}">
-                    <TextBlock Text="清理已完成" />
-                </Button>
+                <StackPanel Spacing="4">
+                    <TextBlock Text="批量任务" Style="{StaticResource AppPageTitleStyle}" />
+                    <TextBlock Text="处理进度与逐首结果" Style="{StaticResource AppPageSubtitleStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.ClearFinishedCommand}">
+                        <TextBlock Text="清理已完成" />
+                    </Button>
+                    <Button Style="{StaticResource AppGhostButtonStyle}" Command="{x:Bind ViewModel.ToggleTasksCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <SymbolIcon Symbol="Back" Width="12" Height="12" />
+                            <TextBlock Text="返回选歌" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </Grid>
 
-            <TextBlock Grid.Row="1" Margin="0,10,0,6" FontSize="13"
-                       Foreground="{StaticResource TextSecondaryBrush}"
-                       Text="还没有任务" Visibility="{x:Bind ViewModel.Tasks.Count, Mode=OneWay, Converter={StaticResource CountToVisibility}, ConverterParameter=empty}" />
+            <TextBlock Grid.Row="1" Margin="0,0,0,8" FontSize="12.5"
+                       Foreground="{StaticResource AppTextTertiaryBrush}"
+                       Text="还没有任务"
+                       Visibility="{x:Bind ViewModel.Tasks.Count, Mode=OneWay, Converter={StaticResource CountToVisibility}, ConverterParameter=empty}" />
 
-            <ListView Grid.Row="2" SelectionMode="None" Background="Transparent" BorderThickness="0"
-                      ItemsSource="{x:Bind ViewModel.Tasks, Mode=OneWay}">
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="Padding" Value="0" />
-                        <Setter Property="Margin" Value="0,4" />
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="CornerRadius" Value="16" />
-                    </Style>
-                </ListView.ItemContainerStyle>
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="vm:BatchTaskRow">
-                        <StackPanel Padding="12,10" Spacing="4">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{x:Bind OperationLabel}" FontSize="14" FontWeight="SemiBold" />
-                                <TextBlock Grid.Column="1" Text="{x:Bind Status, Mode=OneWay}" FontSize="11"
-                                           Foreground="{StaticResource AccentBrush}" />
-                            </Grid>
-                            <TextBlock Text="{x:Bind CountText, Mode=OneWay}" FontSize="10.5"
-                                       Foreground="{StaticResource TextSecondaryBrush}" />
-                            <ProgressBar Height="4" Minimum="0" Maximum="1" Value="{x:Bind Progress, Mode=OneWay}"
-                                         Foreground="{StaticResource AccentBrush}" Background="#1AFFFFFF" />
-                            <ItemsControl ItemsSource="{x:Bind Items}" Margin="0,4,0,0">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:BatchItemRow">
-                                        <Grid Padding="2,3" ColumnSpacing="8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Spacing="1">
-                                                <TextBlock Text="{x:Bind SongTitle}" FontSize="12" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{x:Bind Message}" FontSize="10"
-                                                           Foreground="{StaticResource TextSecondaryBrush}"
-                                                           TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                            <TextBlock Grid.Column="1" Text="{x:Bind Status}" FontSize="10"
-                                                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
-
-            <StackPanel Grid.Row="3" Spacing="4" Margin="0,6,0,0" MaxHeight="190">
-                <TextBlock Text="最近任务逐首结果" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.ActiveTaskItems}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:BatchItemRow">
-                                <Grid Padding="2,3" ColumnSpacing="8">
+            <Border Grid.Row="2" Background="{StaticResource AppSurfaceSolidBrush}" CornerRadius="12"
+                    BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="8">
+                <ListView SelectionMode="None" Background="Transparent" BorderThickness="0"
+                          ItemContainerStyle="{StaticResource BatchRowContainer}"
+                          ItemsSource="{x:Bind ViewModel.Tasks, Mode=OneWay}">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:BatchTaskRow">
+                            <StackPanel Padding="10,8" Spacing="4">
+                                <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel Spacing="1">
-                                        <TextBlock Text="{x:Bind SongTitle}" FontSize="12" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{x:Bind Message}" FontSize="10"
-                                                   Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="1" Text="{x:Bind Status}" FontSize="10"
-                                               Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Bind OperationLabel}" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind Status, Mode=OneWay}" FontSize="11"
+                                               Foreground="{StaticResource AppAccentStrongBrush}" />
                                 </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                                <TextBlock Text="{x:Bind CountText, Mode=OneWay}" FontSize="10.5"
+                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                <ProgressBar Height="3" Minimum="0" Maximum="1" Value="{x:Bind Progress, Mode=OneWay}"
+                                             Foreground="{StaticResource AppAccentBrush}"
+                                             Background="{StaticResource AppBorderBrush}" />
+                                <ItemsControl ItemsSource="{x:Bind Items}" Margin="0,4,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:BatchItemRow">
+                                            <Grid Padding="2,3" ColumnSpacing="8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Spacing="1">
+                                                    <TextBlock Text="{x:Bind SongTitle}" FontSize="11.5"
+                                                               Foreground="{StaticResource AppTextPrimaryBrush}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{x:Bind Message}" FontSize="10"
+                                                               Foreground="{StaticResource AppTextTertiaryBrush}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{x:Bind Status}" FontSize="10"
+                                                           Foreground="{StaticResource AppTextTertiaryBrush}"
+                                                           VerticalAlignment="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Border>
+
+            <Border Grid.Row="3" Margin="0,10,0,0" Background="{StaticResource AppSurfaceSunkenBrush}"
+                    CornerRadius="10" Padding="12,8" MaxHeight="160">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="最近任务逐首结果" FontSize="11"
+                                   Foreground="{StaticResource AppTextTertiaryBrush}" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.ActiveTaskItems}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:BatchItemRow">
+                                    <Grid Padding="2,2" ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind SongTitle}" FontSize="11.5"
+                                                   Foreground="{StaticResource AppTextPrimaryBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Text="{x:Bind Status}" FontSize="10"
+                                                   Foreground="{StaticResource AppTextTertiaryBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                 </ScrollViewer>
-            </StackPanel>
+            </Border>
         </Grid>
     </Grid>
 </Page>

@@ -13,31 +13,31 @@
             <Setter Property="Width" Value="36" />
             <Setter Property="Height" Value="36" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="Background" Value="#14FFFFFF" />
-            <Setter Property="BorderBrush" Value="#24FFFFFF" />
+            <Setter Property="Background" Value="{StaticResource AppSurfaceSunkenBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="13" />
-            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextPrimaryBrush}" />
         </Style>
         <Style x:Key="MetaCell" TargetType="Border">
             <Setter Property="Height" Value="50" />
             <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Background" Value="#0FFFFFFF" />
-            <Setter Property="BorderBrush" Value="#1AFFFFFF" />
+            <Setter Property="Background" Value="{StaticResource AppSurfaceSunkenBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="9,6" />
         </Style>
         <Style x:Key="MetaLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="9" />
             <Setter Property="Opacity" Value="0.75" />
-            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextSecondaryBrush}" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
             <Setter Property="MaxLines" Value="1" />
         </Style>
         <Style x:Key="MetaValue" TargetType="TextBlock">
             <Setter Property="FontSize" Value="10.5" />
             <Setter Property="FontFamily" Value="Consolas" />
-            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextSecondaryBrush}" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
             <Setter Property="MaxLines" Value="2" />
         </Style>
@@ -68,7 +68,7 @@
                     <FontIcon Glyph="&#xE76B;" FontSize="14" />
                 </Button>
                 <TextBlock Grid.Column="1" Text="歌曲详情" FontSize="16" FontWeight="Bold"
-                           Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"
+                           Foreground="{StaticResource AppTextPrimaryBrush}" VerticalAlignment="Center"
                            Margin="8,0,0,0" />
                 <Button Grid.Column="3" Style="{StaticResource DetailIconButton}" Click="OnMore"
                         ToolTipService.ToolTip="更多">
@@ -78,53 +78,53 @@
 
             <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="0">
                 <Grid Width="176" Height="176">
-                    <Border Width="176" Height="176" CornerRadius="30" Background="#2E8FA3CC" />
-                    <Border Width="152" Height="152" CornerRadius="18" Background="#3D8FA3CC"
+                    <Border Width="176" Height="176" CornerRadius="30" Background="{StaticResource AppAccentWeakBrush}" />
+                    <Border Width="152" Height="152" CornerRadius="18" Background="{StaticResource AppSurfaceSunkenBrush}"
                             HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Image Source="{x:Bind ViewModel.State.CoverPath, Mode=OneWay, Converter={StaticResource PathToImage}}"
                                Stretch="UniformToFill" />
                     </Border>
                 </Grid>
-                <TextBlock Text="{x:Bind ViewModel.State.Title, Mode=OneWay}" FontSize="17"
-                           FontFamily="Georgia" FontWeight="SemiBold" LineHeight="22"
-                           Foreground="{StaticResource TextPrimaryBrush}"
+                <TextBlock Text="{x:Bind ViewModel.State.Title, Mode=OneWay}" FontSize="18"
+                           FontWeight="SemiBold" LineHeight="22"
+                           Foreground="{StaticResource AppTextPrimaryBrush}"
                            TextAlignment="Center" TextWrapping="Wrap" MaxLines="2"
                            TextTrimming="CharacterEllipsis" Margin="0,10,0,0" />
                 <TextBlock Text="{x:Bind ViewModel.State.Artist, Mode=OneWay}" FontSize="11"
-                           Foreground="{StaticResource TextSecondaryBrush}" TextAlignment="Center"
+                           Foreground="{StaticResource AppTextSecondaryBrush}" TextAlignment="Center"
                            TextTrimming="CharacterEllipsis" MaxLines="1" Margin="0,3,0,0" />
 
                 <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,8,0,0"
                             HorizontalAlignment="Center">
-                    <Border Height="21" CornerRadius="999" Background="#0DFFFFFF"
-                            BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="8,0">
+                    <Border Height="21" CornerRadius="999" Background="{StaticResource AppSurfaceSunkenBrush}"
+                            BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="8,0">
                         <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                            <Ellipse Width="6" Height="6" Fill="{StaticResource AccentBrush}" />
+                            <Ellipse Width="6" Height="6" Fill="{StaticResource AppAccentStrongBrush}" />
                             <TextBlock Text="{x:Bind ViewModel.State.Source, Mode=OneWay}" FontSize="9.5"
-                                       FontFamily="Consolas" Foreground="{StaticResource TextSecondaryBrush}" />
+                                       FontFamily="Consolas" Foreground="{StaticResource AppTextSecondaryBrush}" />
                         </StackPanel>
                     </Border>
-                    <Border Height="21" CornerRadius="999" Background="#0DFFFFFF"
-                            BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="8,0">
+                    <Border Height="21" CornerRadius="999" Background="{StaticResource AppSurfaceSunkenBrush}"
+                            BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="8,0">
                         <TextBlock Text="{x:Bind ViewModel.State.Format, Mode=OneWay}" FontSize="9.5"
-                                   FontFamily="Consolas" Foreground="{StaticResource TextSecondaryBrush}"
+                                   FontFamily="Consolas" Foreground="{StaticResource AppTextSecondaryBrush}"
                                    VerticalAlignment="Center" />
                     </Border>
-                    <Border Height="21" CornerRadius="999" Background="#0DFFFFFF"
-                            BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="8,0">
+                    <Border Height="21" CornerRadius="999" Background="{StaticResource AppSurfaceSunkenBrush}"
+                            BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="8,0">
                         <TextBlock Text="{x:Bind ViewModel.State.Duration, Mode=OneWay}" FontSize="9.5"
-                                   FontFamily="Consolas" Foreground="{StaticResource TextSecondaryBrush}"
+                                   FontFamily="Consolas" Foreground="{StaticResource AppTextSecondaryBrush}"
                                    VerticalAlignment="Center" />
                     </Border>
                 </StackPanel>
             </StackPanel>
         </Grid>
 
-        <Rectangle Grid.Column="0" Width="1" Fill="#14FFFFFF" HorizontalAlignment="Right" />
+        <Rectangle Grid.Column="0" Width="1" Fill="{StaticResource AppBorderBrush}" HorizontalAlignment="Right" />
 
         <!-- 中栏：歌词卡，撑满高度独立滚动 -->
         <Border Grid.Column="1" Margin="13,4,12,13" CornerRadius="18"
-                Background="#0BFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1"
                 Padding="12,11">
             <Grid>
                 <Grid.RowDefinitions>
@@ -134,20 +134,20 @@
                 <Grid>
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock Text="歌词" FontSize="12" FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" />
                         <TextBlock Text="滚动预览" FontSize="9.5" Opacity="0.6"
-                                   Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                   Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
                     </StackPanel>
                     <TextBlock Text="{x:Bind ViewModel.LyricCountText, Mode=OneWay}" FontSize="10"
                                FontFamily="Consolas" HorizontalAlignment="Right"
-                               Foreground="{StaticResource TextSecondaryBrush}" Opacity="0.75" />
+                               Foreground="{StaticResource AppTextSecondaryBrush}" Opacity="0.75" />
                 </Grid>
                 <ScrollViewer Grid.Row="1" Margin="0,8,0,0" VerticalScrollBarVisibility="Hidden">
                     <ItemsControl ItemsSource="{x:Bind ViewModel.Lyrics, Mode=OneWay}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding}" FontSize="12" LineHeight="20"
-                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Foreground="{StaticResource AppTextSecondaryBrush}"
                                            TextAlignment="Center" TextWrapping="Wrap"
                                            Padding="4,4" />
                             </DataTemplate>
@@ -155,17 +155,17 @@
                     </ItemsControl>
                 </ScrollViewer>
                 <TextBlock Grid.Row="1" Text="暂无歌词" FontSize="12.5"
-                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Foreground="{StaticResource AppTextSecondaryBrush}"
                            HorizontalAlignment="Center" VerticalAlignment="Center"
                            Visibility="{x:Bind ViewModel.HasLyrics, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
             </Grid>
         </Border>
 
-        <Rectangle Grid.Column="1" Width="1" Fill="#14FFFFFF" HorizontalAlignment="Right" />
+        <Rectangle Grid.Column="1" Width="1" Fill="{StaticResource AppBorderBrush}" HorizontalAlignment="Right" />
 
         <!-- 右栏：歌曲信息方块网格 + 三个编辑入口 -->
         <Border Grid.Column="2" Margin="12,4,14,13" CornerRadius="18"
-                Background="#0BFFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1"
+                Background="{StaticResource AppSurfaceSolidBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1"
                 Padding="13,11">
             <Grid>
                 <Grid.RowDefinitions>
@@ -175,7 +175,7 @@
 
                 <Grid>
                     <TextBlock Text="歌曲信息" FontSize="12" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                               Foreground="{StaticResource AppTextPrimaryBrush}" VerticalAlignment="Center" />
                     <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right"
                                 Visibility="{x:Bind ViewModel.State.CanEditTags, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                         <Button Style="{StaticResource DetailIconButton}" Width="30" Height="30" CornerRadius="10"

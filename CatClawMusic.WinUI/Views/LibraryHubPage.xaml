@@ -43,10 +43,10 @@
                                Stretch="UniformToFill" />
                     </Border>
                     <TextBlock Text="{x:Bind Title}" FontSize="13" FontWeight="Bold"
-                               Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0"
+                               Foreground="{StaticResource AppTextPrimaryBrush}" Margin="0,8,0,0"
                                TextTrimming="CharacterEllipsis" MaxLines="1" />
                     <TextBlock Text="{x:Bind Artist}" FontSize="11.5"
-                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0"
+                               Foreground="{StaticResource AppTextSecondaryBrush}" Margin="0,2,0,0"
                                TextTrimming="CharacterEllipsis" MaxLines="1" />
                 </StackPanel>
             </Button>
@@ -64,9 +64,9 @@
             <StackPanel>
                 <StackPanel Margin="20,12,20,4" Spacing="4">
                     <TextBlock Text="音乐库" FontSize="30" FontWeight="Bold"
-                               Foreground="{StaticResource TextPrimaryBrush}" />
+                               Foreground="{StaticResource AppTextPrimaryBrush}" />
                     <TextBlock Text="4 个资料库入口" FontSize="12" Opacity="0.75"
-                               Foreground="{StaticResource TextSecondaryBrush}" />
+                               Foreground="{StaticResource AppTextSecondaryBrush}" />
                 </StackPanel>
 
                 <Grid Margin="18,10,18,10" ColumnSpacing="8">
@@ -80,36 +80,36 @@
                         <StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.State.SongCountText, Mode=OneWay}"
                                        FontSize="20" FontWeight="Bold"
-                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                       Foreground="{StaticResource AppTextPrimaryBrush}" />
                             <TextBlock Text="歌曲" FontSize="11" Margin="0,4,0,0" Opacity="0.85"
-                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" />
                         </StackPanel>
                     </Button>
                     <Button Grid.Column="1" Style="{StaticResource HubTileButton}" Click="OnOpenArtists">
                         <StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.State.ArtistCountText, Mode=OneWay}"
                                        FontSize="20" FontWeight="Bold"
-                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                       Foreground="{StaticResource AppTextPrimaryBrush}" />
                             <TextBlock Text="歌手" FontSize="11" Margin="0,4,0,0" Opacity="0.85"
-                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" />
                         </StackPanel>
                     </Button>
                     <Button Grid.Column="2" Style="{StaticResource HubTileButton}" Click="OnOpenAlbums">
                         <StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.State.AlbumCountText, Mode=OneWay}"
                                        FontSize="20" FontWeight="Bold"
-                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                       Foreground="{StaticResource AppTextPrimaryBrush}" />
                             <TextBlock Text="专辑" FontSize="11" Margin="0,4,0,0" Opacity="0.85"
-                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" />
                         </StackPanel>
                     </Button>
                     <Button Grid.Column="3" Style="{StaticResource HubTileButton}" Click="OnOpenSongs">
                         <StackPanel>
                             <TextBlock Text="{x:Bind ViewModel.State.HoursText, Mode=OneWay}"
                                        FontSize="20" FontWeight="Bold"
-                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                       Foreground="{StaticResource AppTextPrimaryBrush}" />
                             <TextBlock Text="小时" FontSize="11" Margin="0,4,0,0" Opacity="0.85"
-                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                       Foreground="{StaticResource AppTextSecondaryBrush}" />
                         </StackPanel>
                     </Button>
                 </Grid>
@@ -123,41 +123,41 @@
                     </Grid.ColumnDefinitions>
                     <Button Grid.Column="0" Style="{StaticResource HubEntryButton}" Click="OnOpenSongs">
                         <StackPanel HorizontalAlignment="Center" Spacing="8">
-                            <FontIcon Glyph="&#xE8FD;" FontSize="20" Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="全部歌曲" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <FontIcon Glyph="&#xE8FD;" FontSize="20" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                            <TextBlock Text="全部歌曲" FontSize="11.5" Foreground="{StaticResource AppTextSecondaryBrush}" />
                         </StackPanel>
                     </Button>
                     <Button Grid.Column="1" Style="{StaticResource HubEntryButton}" Click="OnOpenAlbums">
                         <StackPanel HorizontalAlignment="Center" Spacing="8">
-                            <FontIcon Glyph="&#xE8F5;" FontSize="20" Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="专辑" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <FontIcon Glyph="&#xE8F5;" FontSize="20" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                            <TextBlock Text="专辑" FontSize="11.5" Foreground="{StaticResource AppTextSecondaryBrush}" />
                         </StackPanel>
                     </Button>
                     <Button Grid.Column="2" Style="{StaticResource HubEntryButton}" Click="OnOpenArtists">
                         <StackPanel HorizontalAlignment="Center" Spacing="8">
-                            <FontIcon Glyph="&#xE716;" FontSize="20" Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="歌手" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <FontIcon Glyph="&#xE716;" FontSize="20" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                            <TextBlock Text="歌手" FontSize="11.5" Foreground="{StaticResource AppTextSecondaryBrush}" />
                         </StackPanel>
                     </Button>
                     <Button Grid.Column="3" Style="{StaticResource HubEntryButton}" Click="OnOpenFavorites">
                         <StackPanel HorizontalAlignment="Center" Spacing="8">
-                            <FontIcon Glyph="&#xE734;" FontSize="20" Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="我喜欢的" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <FontIcon Glyph="&#xE734;" FontSize="20" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                            <TextBlock Text="我喜欢的" FontSize="11.5" Foreground="{StaticResource AppTextSecondaryBrush}" />
                         </StackPanel>
                     </Button>
                 </Grid>
 
                 <!-- 音质分布：Android LibraryInsightRules.QualityInsight 的桌面卡片 -->
                 <Border Margin="18,10,18,4" Padding="16,13" CornerRadius="18"
-                        Background="{StaticResource GlassPanelBrush}"
-                        BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                        Background="{StaticResource AppSurfaceSolidBrush}"
+                        BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1">
                     <StackPanel Spacing="8">
                         <Grid>
                             <TextBlock Text="音质分布" FontSize="14" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                       Foreground="{StaticResource AppTextPrimaryBrush}" />
                             <TextBlock Text="{x:Bind ViewModel.State.LibrarySizeText, Mode=OneWay}" FontSize="11"
                                        HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       Foreground="{StaticResource TextTertiaryBrush}" />
+                                       Foreground="{StaticResource AppTextTertiaryBrush}" />
                         </Grid>
                         <ItemsControl ItemsSource="{x:Bind ViewModel.State.QualitySlices, Mode=OneWay}">
                             <ItemsControl.ItemTemplate>
@@ -170,23 +170,23 @@
                                             <ColumnDefinition Width="60" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="{x:Bind Label}" FontSize="11.5" VerticalAlignment="Center"
-                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                                   Foreground="{StaticResource AppTextSecondaryBrush}" />
                                         <ProgressBar Grid.Column="1" Height="6" Minimum="0" Maximum="1"
                                                      Value="{x:Bind Percent}"
-                                                     Foreground="{StaticResource AccentBrush}"
+                                                     Foreground="{StaticResource AppAccentStrongBrush}"
                                                      Background="#1FFFFFFF" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="2" Text="{x:Bind CountText}" FontSize="10.5"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                   Foreground="{StaticResource TextTertiaryBrush}" />
+                                                   Foreground="{StaticResource AppTextTertiaryBrush}" />
                                         <TextBlock Grid.Column="3" Text="{x:Bind SizeText}" FontSize="10.5"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                   Foreground="{StaticResource TextTertiaryBrush}" />
+                                                   Foreground="{StaticResource AppTextTertiaryBrush}" />
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock Text="还没有本地歌曲" FontSize="11"
-                                   Foreground="{StaticResource TextTertiaryBrush}"
+                                   Foreground="{StaticResource AppTextTertiaryBrush}"
                                    Visibility="{x:Bind ViewModel.State.TotalSongCount, Mode=OneWay, Converter={StaticResource CountToVisibility}, ConverterParameter=empty}" />
                     </StackPanel>
                 </Border>
@@ -199,9 +199,9 @@
                 <StackPanel Margin="20,14,20,14" Spacing="2">
                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,0,0,2">
                         <TextBlock Text="资料库" FontSize="14" FontWeight="Bold"
-                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" />
                         <TextBlock Text="4" FontSize="10" FontWeight="Bold" Opacity="0.7"
-                                   Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                   Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
                     </StackPanel>
 
                     <Button Style="{StaticResource HubRowButton}" Click="OnOpenSongs">
@@ -213,19 +213,19 @@
                             </Grid.ColumnDefinitions>
                             <Border Width="36" Height="36" CornerRadius="11" Background="#0F8FA3CC"
                                     BorderBrush="#128FA3CC" BorderThickness="1">
-                                <FontIcon Glyph="&#xE8F5;" FontSize="18" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <FontIcon Glyph="&#xE8F5;" FontSize="18" Foreground="{StaticResource AppTextPrimaryBrush}" />
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="本地曲库" FontSize="14.5" FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                           Foreground="{StaticResource AppTextPrimaryBrush}" />
                                 <StackPanel Orientation="Horizontal" Spacing="2">
                                     <TextBlock Text="{x:Bind ViewModel.State.SongCountText, Mode=OneWay}"
-                                               FontSize="11" Opacity="0.8" Foreground="{StaticResource TextSecondaryBrush}" />
-                                    <TextBlock Text="首" FontSize="11" Opacity="0.8" Foreground="{StaticResource TextSecondaryBrush}" />
+                                               FontSize="11" Opacity="0.8" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="首" FontSize="11" Opacity="0.8" Foreground="{StaticResource AppTextSecondaryBrush}" />
                                 </StackPanel>
                             </StackPanel>
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                      Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                      Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
                     <Border Height="1" Background="#0DFFFFFF" Margin="48,0,0,0" />
@@ -239,16 +239,16 @@
                             </Grid.ColumnDefinitions>
                             <Border Width="36" Height="36" CornerRadius="11" Background="#0F8FA3CC"
                                     BorderBrush="#128FA3CC" BorderThickness="1">
-                                <FontIcon Glyph="&#xE774;" FontSize="18" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <FontIcon Glyph="&#xE774;" FontSize="18" Foreground="{StaticResource AppTextPrimaryBrush}" />
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="网络曲库" FontSize="14.5" FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                           Foreground="{StaticResource AppTextPrimaryBrush}" />
                                 <TextBlock Text="远程导入的歌曲" FontSize="11" Opacity="0.8"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                             </StackPanel>
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                      Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                      Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
                     <Border Height="1" Background="#0DFFFFFF" Margin="48,0,0,0" />
@@ -266,12 +266,12 @@
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="网易云音乐" FontSize="14.5" FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                           Foreground="{StaticResource AppTextPrimaryBrush}" />
                                 <TextBlock Text="登录、搜索、歌单、私人 FM" FontSize="11" Opacity="0.8"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                             </StackPanel>
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                      Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                      Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
                     <Border Height="1" Background="#0DFFFFFF" Margin="48,0,0,0" />
@@ -285,19 +285,19 @@
                             </Grid.ColumnDefinitions>
                             <Border Width="36" Height="36" CornerRadius="11" Background="#0F8FA3CC"
                                     BorderBrush="#128FA3CC" BorderThickness="1">
-                                <FontIcon Glyph="&#xE81C;" FontSize="18" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <FontIcon Glyph="&#xE81C;" FontSize="18" Foreground="{StaticResource AppTextPrimaryBrush}" />
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="最近播放" FontSize="14.5" FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                           Foreground="{StaticResource AppTextPrimaryBrush}" />
                                 <StackPanel Orientation="Horizontal" Spacing="2">
                                     <TextBlock Text="{x:Bind ViewModel.State.RecentCountText, Mode=OneWay}"
-                                               FontSize="11" Opacity="0.8" Foreground="{StaticResource TextSecondaryBrush}" />
-                                    <TextBlock Text="首" FontSize="11" Opacity="0.8" Foreground="{StaticResource TextSecondaryBrush}" />
+                                               FontSize="11" Opacity="0.8" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="首" FontSize="11" Opacity="0.8" Foreground="{StaticResource AppTextSecondaryBrush}" />
                                 </StackPanel>
                             </StackPanel>
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                      Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                      Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
                 </StackPanel>
@@ -305,9 +305,9 @@
                 <StackPanel Margin="20,6,20,6" Spacing="2">
                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,0,0,2">
                         <TextBlock Text="工具" FontSize="14" FontWeight="Bold"
-                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" />
                         <TextBlock Text="5" FontSize="10" FontWeight="Bold" Opacity="0.7"
-                                   Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                   Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
                     </StackPanel>
 
                     <Button Style="{StaticResource HubRowButton}" Click="OnOpenStats">
@@ -319,16 +319,16 @@
                             </Grid.ColumnDefinitions>
                             <Border Width="36" Height="36" CornerRadius="11" Background="#0F8FA3CC"
                                     BorderBrush="#128FA3CC" BorderThickness="1">
-                                <FontIcon Glyph="&#xE9D2;" FontSize="18" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <FontIcon Glyph="&#xE9D2;" FontSize="18" Foreground="{StaticResource AppTextPrimaryBrush}" />
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="听歌统计" FontSize="14.5" FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                           Foreground="{StaticResource AppTextPrimaryBrush}" />
                                 <TextBlock Text="播放次数、趋势与常听" FontSize="11" Opacity="0.8"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                             </StackPanel>
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                      Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                      Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
                     <Border Height="1" Background="#0DFFFFFF" Margin="48,0,0,0" />
@@ -342,16 +342,16 @@
                             </Grid.ColumnDefinitions>
                             <Border Width="36" Height="36" CornerRadius="11" Background="#0F8FA3CC"
                                     BorderBrush="#128FA3CC" BorderThickness="1">
-                                <FontIcon Glyph="&#xE753;" FontSize="18" Opacity="0.85" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <FontIcon Glyph="&#xE753;" FontSize="18" Opacity="0.85" Foreground="{StaticResource AppTextPrimaryBrush}" />
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="远程音乐服务" FontSize="14.5" FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                           Foreground="{StaticResource AppTextPrimaryBrush}" />
                                 <TextBlock Text="WebDAV、Navidrome、SMB" FontSize="11" Opacity="0.8"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                             </StackPanel>
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                      Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                      Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
                     <Border Height="1" Background="#0DFFFFFF" Margin="48,0,0,0" />
@@ -365,16 +365,16 @@
                             </Grid.ColumnDefinitions>
                             <Border Width="36" Height="36" CornerRadius="11" Background="#0F8FA3CC"
                                     BorderBrush="#128FA3CC" BorderThickness="1">
-                                <FontIcon Glyph="&#xE896;" FontSize="18" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <FontIcon Glyph="&#xE896;" FontSize="18" Foreground="{StaticResource AppTextPrimaryBrush}" />
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="下载管理" FontSize="14.5" FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                           Foreground="{StaticResource AppTextPrimaryBrush}" />
                                 <TextBlock Text="已下载与正在下载的歌曲" FontSize="11" Opacity="0.8"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                             </StackPanel>
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                      Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                      Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
                     <Border Height="1" Background="#0DFFFFFF" Margin="48,0,0,0" />
@@ -388,16 +388,16 @@
                             </Grid.ColumnDefinitions>
                             <Border Width="36" Height="36" CornerRadius="11" Background="#0F8FA3CC"
                                     BorderBrush="#128FA3CC" BorderThickness="1">
-                                <FontIcon Glyph="&#xE72C;" FontSize="18" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <FontIcon Glyph="&#xE72C;" FontSize="18" Foreground="{StaticResource AppTextPrimaryBrush}" />
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="{x:Bind ViewModel.State.ScanText, Mode=OneWay}" FontSize="14.5" FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                           Foreground="{StaticResource AppTextPrimaryBrush}" />
                                 <TextBlock Text="重新扫描本地目录" FontSize="11" Opacity="0.8"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                             </StackPanel>
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                      Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                      Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
                     <Border Height="1" Background="#0DFFFFFF" Margin="48,0,0,0" />
@@ -411,16 +411,16 @@
                             </Grid.ColumnDefinitions>
                             <Border Width="36" Height="36" CornerRadius="11" Background="#0F8FA3CC"
                                     BorderBrush="#128FA3CC" BorderThickness="1">
-                                <FontIcon Glyph="&#xE70F;" FontSize="18" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <FontIcon Glyph="&#xE70F;" FontSize="18" Foreground="{StaticResource AppTextPrimaryBrush}" />
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="批量处理" FontSize="14.5" FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                           Foreground="{StaticResource AppTextPrimaryBrush}" />
                                 <TextBlock Text="歌词、封面与元数据批量任务" FontSize="11" Opacity="0.8"
-                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
                             </StackPanel>
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                      Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                      Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
                 </StackPanel>
@@ -430,9 +430,9 @@
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="16,0,16,0" Spacing="8">
                             <TextBlock Text="最近添加" FontSize="16" FontWeight="Bold"
-                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                       Foreground="{StaticResource AppTextPrimaryBrush}" />
                             <Border Background="#14FFFFFF" CornerRadius="999" Padding="8,2" VerticalAlignment="Center">
-                                <TextBlock Text="本周" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock Text="本周" FontSize="10" Foreground="{StaticResource AppTextSecondaryBrush}" />
                             </Border>
                         </StackPanel>
                         <ScrollViewer HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Enabled"
