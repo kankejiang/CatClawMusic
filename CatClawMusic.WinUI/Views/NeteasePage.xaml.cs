@@ -19,6 +19,11 @@ public sealed partial class NeteasePage : Page
     {
         base.OnNavigatedTo(e);
         await ViewModel.LoadAsync();
+        // 从全局搜索的「在线歌单」跳进来：参数是歌单 id，加载完顺手打开。
+        if (e.Parameter is string playlistId && playlistId.Length > 0)
+        {
+            await ViewModel.OpenPlaylistAsync(playlistId);
+        }
     }
 
     private async void OnCookieLoginClick(object sender, RoutedEventArgs e)

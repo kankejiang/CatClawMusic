@@ -8,6 +8,19 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CatClawMusic.WinUI.ViewModels;
 
+/// <summary>全局搜索里的在线歌单行（来自网易云，点击跳到在线音乐页并打开歌单）。</summary>
+public sealed record OnlineSearchPlaylistRow(string Id, string Name, int SongCount, long PlayCount)
+{
+    public string Subtitle => $"{SongCount} 首 · 播放 {FormatPlayCount(PlayCount)}";
+
+    private static string FormatPlayCount(long count) => count switch
+    {
+        >= 100_000_000 => $"{count / 100_000_000.0:0.#} 亿",
+        >= 10_000 => $"{count / 10_000.0:0.#} 万",
+        _ => count.ToString(),
+    };
+}
+
 /// <summary>全局搜索里的在线结果行（来自网易云，点击直接在线播放）。</summary>
 public sealed record OnlineSearchRow(string Id, string Title, string Artist, string Album, int DurationSeconds)
 {
@@ -73,8 +86,23 @@ public sealed partial class DiscoverViewModel : ObservableObject
     public ObservableCollection<AlbumRow> SearchAlbums { get; } = new();
     public ObservableCollection<ArtistRow> SearchArtists { get; } = new();
 
-    /// <summary>在线（网易云）搜索结果；离线/失败时为空并给状态提示。</summary>
+    /// <summary>在线（网易云）歌曲搜索结果；离线/失败时为空并给状态提示。</summary>
     public ObservableCollection<OnlineSearchRow> SearchOnline { get; } = new();
+
+    /// <summary>在线歌单搜索结果（点击跳到在线音乐页打开）。</summary>
+    public ObservableCollection<OnlineSearchPlaylistRow> SearchOnlinePlaylists { get; } = new();
+
+    private bool _hasSearchOnlinePlaylists;
+    public bool HasSearchOnlinePlaylists
+    {
+        get => _hasSearchOnlinePlaylists;
+        private set
+        {
+            if (_hasSearchOnlinePlaylists == value) return;
+            _hasSearchOnlinePlaylists = value;
+            OnPropertyChanged();
+        }
+    }
 
     private CancellationTokenSource? _onlineSearchCts;
     private bool _hasSearchOnline;
@@ -119,7 +147,7 @@ public sealed partial class DiscoverViewModel : ObservableObject
 
     /// <summary>查询非空且（有结果/正在搜/有状态）时展示在线区。</summary>
     public bool ShowSearchOnline =>
-        _query.Trim().Length > 0 && (_hasSearchOnline || _searchOnlineLoading || _searchOnlineStatus.Length > 0);
+        _query.Trim().Length > 0 && (_hasSearchOnline || _hasSearchOnlinePlaylists || _searchOnlineLoading || _searchOnlineStatus.Length > 0);
 
     /// <summary>搜索历史（最近在前，持久化在 settings.json）。</summary>
     public ObservableCollection<string> SearchHistory { get; } = new();
@@ -354,7 +382,36 @@ public sealed partial class DiscoverViewModel : ObservableObject
             }
 
             HasSearchOnline = SearchOnline.Count > 0;
-            SearchOnlineStatus = HasSearchOnline ? "来自网易云 · 点击直接播放" : "没有在线结果";
+
+            try
+            {
+                IReadOnlyList<OnlinePlaylist>? playlists =
+                    await _netease.SearchPlaylistsAsync(query, 6, ct).ConfigureAwait(true);
+                if (!ct.IsCancellationRequested)
+                {
+                    SearchOnlinePlaylists.Clear();
+                    foreach (OnlinePlaylist playlist in playlists ?? Array.Empty<OnlinePlaylist>())
+                    {
+                        SearchOnlinePlaylists.Add(new OnlineSearchPlaylistRow(
+                            playlist.Id, playlist.Name, playlist.SongCount, playlist.PlayCount));
+                    }
+                    HasSearchOnlinePlaylists = SearchOnlinePlaylists.Count > 0;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                // 歌单搜索失败不影响歌曲结果。
+                SearchOnlinePlaylists.Clear();
+                HasSearchOnlinePlaylists = false;
+            }
+
+            SearchOnlineStatus = HasSearchOnline || HasSearchOnlinePlaylists
+                ? "来自网易云 · 点击直接播放"
+                : "没有在线结果";
             SearchOnlineLoading = false;
         }
         catch (OperationCanceledException)
@@ -367,6 +424,13 @@ public sealed partial class DiscoverViewModel : ObservableObject
             SearchOnlineStatus = "在线搜索失败：" + ex.Message;
             SearchOnlineLoading = false;
         }
+    }
+
+    /// <summary>点击在线歌单：跳到在线音乐页并让那边打开歌单。</summary>
+    public void OpenOnlinePlaylist(OnlineSearchPlaylistRow? row)
+    {
+        if (row is null) return;
+        _navigation.Navigate(AppRoute.Online, row.Id);
     }
 
     /// <summary>点击在线结果：解析流地址 → 映射成在线 Song（负数 id / netease: 前缀）→ 播放。</summary>

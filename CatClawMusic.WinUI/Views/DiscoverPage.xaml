@@ -290,6 +290,27 @@
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
+
+                <TextBlock Text="在线歌单" FontSize="11" FontWeight="SemiBold" Margin="2,8,0,4"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Visibility="{x:Bind ViewModel.HasSearchOnlinePlaylists, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                <ListView ItemsSource="{x:Bind ViewModel.SearchOnlinePlaylists}" MaxHeight="150"
+                          SelectionMode="None" Background="Transparent" BorderThickness="0"
+                          IsItemClickEnabled="True" ItemClick="OnOnlinePlaylistClick"
+                          Visibility="{x:Bind ViewModel.HasSearchOnlinePlaylists, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:OnlineSearchPlaylistRow">
+                            <Border Background="#10FFFFFF" CornerRadius="12" Padding="12,8" Margin="0,2">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="{x:Bind Name}" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{x:Bind Subtitle}" FontSize="10.5"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
             </StackPanel>
 
             <ListView Grid.Row="4" x:Name="SearchList" Margin="12,0,12,12"
