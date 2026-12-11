@@ -6,7 +6,6 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:effects="using:CatClawMusic.WinUI.Effects"
-    xmlns:hlsl="using:WinUI.Composition.Hlsl"
     mc:Ignorable="d">
 
     <Grid x:Name="RootGrid" RequestedTheme="Dark" Background="Transparent">
@@ -17,7 +16,7 @@
         </Grid.RowDefinitions>
 
         <!-- 全局液态玻璃背景：空闲=白珍珠流光，播放中=封面着色 -->
-        <effects:AmbientBackdrop x:Name="Backdrop" Grid.RowSpan="3" />
+        <effects:SkiaGlassLayer x:Name="GlassLayer" Grid.RowSpan="3" />
 
         <!-- 自绘标题栏：系统只负责拖动/双击/贴边，按钮仍是我们自己的 -->
         <Grid x:Name="AppTitleBar" Grid.Row="0" Background="{StaticResource TitleBarBrush}">
@@ -49,12 +48,8 @@
 
             <!-- 92px 玻璃导航栏：对齐 Android 横屏四入口 + 设置 -->
             <Border x:Name="NavRail" Grid.Column="0" Margin="10,6,6,10" CornerRadius="20"
+                    Background="Transparent"
                     BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
-                <Border.Background>
-                    <hlsl:LiquidGlassBrush BlurRadius="6" RefractionStrength="22"
-                                           DispersionStrength="0.8" CornerRadius="20"
-                                           TintRed="1" TintGreen="1" TintBlue="1" TintOpacity="0.12" />
-                </Border.Background>
                 <Grid Margin="4,10,4,10">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
@@ -104,26 +99,16 @@
 
             <!-- 内容玻璃托板：浮在液态玻璃背板上，页面本身保持透明 -->
             <Border x:Name="ContentSheet" Grid.Column="1" Margin="10,8,14,8" CornerRadius="26"
+                    Background="Transparent"
                     BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
-                <Border.Background>
-                    <hlsl:LiquidGlassBrush BlurRadius="3" RefractionStrength="12"
-                                           DispersionStrength="0.35" CornerRadius="26"
-                                           TintRed="1" TintGreen="1" TintBlue="1" TintOpacity="0.18" />
-                </Border.Background>
                 <Frame x:Name="ContentFrame" Background="Transparent" />
             </Border>
         </Grid>
 
         <!-- 底部整条播放器 -->
         <Border x:Name="MiniPlayerBar" Grid.Row="2" Margin="12,0,12,12" CornerRadius="16"
+                Background="Transparent"
                 BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
-            <Border.Background>
-                <hlsl:LiquidGlassBrush BlurRadius="10" RefractionStrength="26"
-                                       DispersionStrength="1.2" CornerRadius="16"
-                                       TintRed="1" TintGreen="1" TintBlue="1" TintOpacity="0.08"
-                                       MaterialOpacity="0.72" HighlightStrength="0.8"
-                                       GlassThickness="16" Saturation="1.1" />
-            </Border.Background>
             <Grid Padding="14,0,18,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="46" />

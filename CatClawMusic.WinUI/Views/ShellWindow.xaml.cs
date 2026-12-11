@@ -9,6 +9,9 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.Graphics;
+using Windows.Graphics.Imaging;
+using Windows.Storage;
+using Windows.Storage.Streams;
 using Windows.UI;
 using WinRT.Interop;
 
@@ -60,7 +63,7 @@ public sealed partial class ShellWindow : Window
         if (_remoteSession)
         {
             Interop.DwmEffects.SetSystemBackdrop(hwnd, Interop.SystemBackdropKind.None);
-            Interop.DwmEffects.SetWindowAlpha(hwnd, 0xE6);
+            // 液态玻璃改为应用内 Skia 渲染，窗口不再需要整窗 alpha；保留不透明以获得清晰边缘。
         }
         else
         {
@@ -112,8 +115,14 @@ public sealed partial class ShellWindow : Window
         ViewModel.Start();
         UpdateGlassBackdrop();
         ViewModel.PropertyChanged += OnShellViewModelPropertyChanged;
-        Backdrop.CoverHueChanged += ApplyGlassTint;
-        ApplyGlassTint(Backdrop.CoverHue);
+        ApplyShellTheme();
+
+        // 布局变化后重算玻璃面板位置
+        RootGrid.SizeChanged += (_, _) => UpdateGlassPanels();
+        ContentSheet.SizeChanged += (_, _) => UpdateGlassPanels();
+        NavRail.SizeChanged += (_, _) => UpdateGlassPanels();
+        MiniPlayerBar.SizeChanged += (_, _) => UpdateGlassPanels();
+        DispatcherQueue.TryEnqueue(UpdateGlassPanels);
     }
 
     private void OnShellViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -125,11 +134,89 @@ public sealed partial class ShellWindow : Window
         }
     }
 
-    /// <summary>把「有没有歌 / 当前封面」喂给液态玻璃背景：无歌白珍珠，有歌封面着色。</summary>
+    /// <summary>把「有没有歌 / 当前封面」喂给液态玻璃：无歌白珍珠，有歌按封面主色着色。</summary>
     private void UpdateGlassBackdrop()
     {
         ShellUiState state = ViewModel.State;
-        Backdrop.SetPlayback(state.HasSong, state.CoverPath);
+        _ = RefreshCoverTintAsync(state.HasSong, state.CoverPath);
+    }
+
+    private async Task RefreshCoverTintAsync(bool hasSong, string? coverPath)
+    {
+        double? hue = null;
+        if (hasSong)
+        {
+            if (!string.IsNullOrWhiteSpace(coverPath))
+            {
+                try { hue = await LoadCoverHueAsync(coverPath); }
+                catch { hue = 330.0; }
+            }
+            else
+            {
+                hue = 330.0;
+            }
+        }
+
+        _coverHue = hue;
+        ApplyShellTheme();
+    }
+
+    private static readonly Dictionary<string, double> HueCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>解码小封面并让 Core 的莫奈取色算主色相。</summary>
+    private static async Task<double> LoadCoverHueAsync(string path)
+    {
+        if (HueCache.TryGetValue(path, out double cached)) return cached;
+
+        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+        using IRandomAccessStream stream = await file.OpenAsync(FileAccessMode.Read);
+        BitmapDecoder decoder = await BitmapDecoder.CreateAsync(stream);
+        using SoftwareBitmap bitmap = await decoder.GetSoftwareBitmapAsync(
+            BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
+
+        int count = bitmap.PixelWidth * bitmap.PixelHeight;
+        var buffer = new Windows.Storage.Streams.Buffer((uint)(count * 4));
+        bitmap.CopyToBuffer(buffer);
+        var reader = DataReader.FromBuffer(buffer);
+        byte[] bytes = new byte[buffer.Length];
+        reader.ReadBytes(bytes);
+
+        int step = Math.Max(1, (int)Math.Sqrt(count / 4096.0));
+        int samples = (count + step - 1) / step;
+        var pixels = new uint[samples];
+        int n = 0;
+        for (int i = 0; i < count; i += step)
+        {
+            int o = i * 4;
+            pixels[n++] = ((uint)bytes[o + 3] << 24) | ((uint)bytes[o + 2] << 16)
+                          | ((uint)bytes[o + 1] << 8) | bytes[o];
+        }
+
+        double hue = MonetPalette.DominantHue(pixels);
+        if (HueCache.Count > 32) HueCache.Clear();
+        HueCache[path] = hue;
+        return hue;
+    }
+
+    /// <summary>把当前可见的玻璃面板矩形交给 Skia 玻璃层。</summary>
+    private void UpdateGlassPanels()
+    {
+        var panels = new List<Effects.SkiaGlassLayer.PanelSpec>
+        {
+            // 导航栏 / 内容托板 / 迷你播放条
+        };
+        AddGlassPanel(panels, NavRail, 20);
+        AddGlassPanel(panels, ContentSheet, 26);
+        AddGlassPanel(panels, MiniPlayerBar, 16);
+        GlassLayer.UpdatePanels(panels);
+    }
+
+    private void AddGlassPanel(List<Effects.SkiaGlassLayer.PanelSpec> panels, FrameworkElement element, double radius)
+    {
+        if (element.Visibility != Visibility.Visible || element.ActualWidth <= 1 || element.ActualHeight <= 1) return;
+        var point = element.TransformToVisual(RootGrid).TransformPoint(new Windows.Foundation.Point(0, 0));
+        panels.Add(new Effects.SkiaGlassLayer.PanelSpec(
+            point.X, point.Y, element.ActualWidth, element.ActualHeight, radius));
     }
 
     /// <summary>
@@ -150,6 +237,8 @@ public sealed partial class ShellWindow : Window
         RootGrid.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
         _acrylic?.ApplyTheme(light: !dark);
         if (_hwnd != IntPtr.Zero) Interop.DwmEffects.UseDarkMode(_hwnd, dark);
+        GlassLayer.SetTheme(dark, hue);
+        UpdateGlassPanels();
 
         if (dark)
         {
@@ -214,6 +303,7 @@ public sealed partial class ShellWindow : Window
         (byte r, byte g, byte b) = MonetPalette.HslRgb(hue, light, sat);
         return Color.FromArgb((byte)Math.Round(Math.Clamp(alpha, 0, 1) * 255), r, g, b);
     }
+
 
     private void OnMinimize(object sender, RoutedEventArgs e)
     {
