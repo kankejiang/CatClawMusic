@@ -521,6 +521,7 @@ public sealed partial class SettingsSectionViewModel : ObservableObject
         Section = Parse(key);
         await Settings.LoadAsync().ConfigureAwait(true);
         _settings = await _settingsStore.LoadAsync().ConfigureAwait(true);
+        OnSettingsLoaded();
 
         _loading = true;
         try

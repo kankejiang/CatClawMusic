@@ -427,8 +427,43 @@
                                     <TextBlock Text="清理全部远程缓存" />
                                 </Button>
                             </StackPanel>
+
+                            <!-- 远程缓存上限（对齐 Android CacheSettings） -->
+                            <Grid ColumnSpacing="10" Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="远程缓存上限" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{StaticResource TextTertiaryBrush}" />
+                                <Slider Grid.Column="1" Minimum="100" Maximum="15000" StepFrequency="100"
+                                        Value="{x:Bind ViewModel.CacheLimitMb, Mode=OneWay}"
+                                        ValueChanged="OnCacheLimitChanged"
+                                        PointerReleased="OnCacheLimitReleased" />
+                                <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.CacheLimitText, Mode=OneWay}"
+                                           FontSize="12" VerticalAlignment="Center" MinWidth="64"
+                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                            </Grid>
+
                             <TextBlock Text="{x:Bind ViewModel.Settings.State.Error, Mode=OneWay}" FontSize="11.5"
                                        Foreground="#FFFF8A80" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 危险操作：重置全部设置（对齐 Android SettingsGeneralPage DangerZone） -->
+                    <Border Background="#14FF8A80" BorderBrush="#3DFF8A80" BorderThickness="1"
+                            CornerRadius="22" Padding="16">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="危险操作" FontSize="15" FontWeight="SemiBold" Foreground="#FFFF8A80" />
+                            <TextBlock Text="重置会清空扫描目录、音效、桌面歌词、歌词规则、AI 配置与所有开关；曲库数据库与音频文件不受影响。"
+                                       FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                            <Button Style="{StaticResource PillButton}" Click="OnResetAllSettingsClick">
+                                <TextBlock Text="重置全部设置" Foreground="#FFFF8A80" />
+                            </Button>
+                            <TextBlock Text="{x:Bind ViewModel.ResetSettingsStatus, Mode=OneWay}" FontSize="11"
+                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                       Visibility="{x:Bind ViewModel.ResetSettingsStatus, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

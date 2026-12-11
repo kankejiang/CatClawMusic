@@ -134,6 +134,34 @@ public sealed partial class SettingsSectionPage : Page
         if (_ready) await ViewModel.CommitCrossfadeSecondsAsync();
     }
 
+    private void OnCacheLimitChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (ViewModel is null) return;
+        ViewModel.CacheLimitMb = e.NewValue;
+    }
+
+    private void OnCacheLimitReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (ViewModel is null) return;
+        _ = ViewModel.SaveCacheLimitAsync();
+    }
+
+    private async void OnResetAllSettingsClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null || XamlRoot is null) return;
+        var dialog = new ContentDialog
+        {
+            Title = "重置全部设置",
+            Content = "将恢复默认设置：扫描目录、音效、桌面歌词、歌词规则、AI 配置与所有开关都会清空；曲库数据库与音频文件不受影响。",
+            PrimaryButtonText = "重置",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        await ViewModel.ResetAllSettingsCommand.ExecuteAsync(null);
+    }
+
     private async void OnAiWebSearchToggled(object sender, RoutedEventArgs e)
     {
         if (_ready) await ViewModel.SetWebSearchEnabledAsync((sender as ToggleSwitch)?.IsOn == true);
