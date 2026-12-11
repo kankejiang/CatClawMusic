@@ -17,9 +17,11 @@
 
         <!-- 全局液态玻璃背景：空闲=白珍珠流光，播放中=封面着色 -->
         <effects:SkiaGlassLayer x:Name="GlassLayer" Grid.RowSpan="3" />
+        <!-- 磨砂霜罩：叠在实时背景上，白/暗随主题切换 -->
+        <Border x:Name="BackdropWash" Grid.RowSpan="3" Background="#66FFFFFF" IsHitTestVisible="False" />
 
         <!-- 自绘标题栏：系统只负责拖动/双击/贴边，按钮仍是我们自己的 -->
-        <Grid x:Name="AppTitleBar" Grid.Row="0" Background="Transparent">
+        <Grid x:Name="AppTitleBar" Grid.Row="0" Background="{StaticResource TitleBarBrush}">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0" Spacing="10">
                 <FontIcon Glyph="&#xE8D6;" FontSize="14" Foreground="{StaticResource AccentBrush}" />
                 <TextBlock Text="CatClaw Music" FontSize="13" FontWeight="SemiBold"
@@ -48,7 +50,7 @@
 
             <!-- 92px 玻璃导航栏：对齐 Android 横屏四入口 + 设置 -->
             <Border x:Name="NavRail" Grid.Column="0" Margin="10,6,6,10" CornerRadius="20"
-                    Background="Transparent"
+                    Background="{StaticResource GlassRailBrush}"
                     BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
                 <Grid Margin="4,10,4,10">
                     <Grid.RowDefinitions>
@@ -99,7 +101,7 @@
 
             <!-- 内容玻璃托板：浮在液态玻璃背板上，页面本身保持透明 -->
             <Border x:Name="ContentSheet" Grid.Column="1" Margin="10,8,14,8" CornerRadius="26"
-                    Background="Transparent"
+                    Background="{StaticResource ContentSheetBrush}"
                     BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
                 <Frame x:Name="ContentFrame" Background="Transparent" />
             </Border>
@@ -107,7 +109,7 @@
 
         <!-- 底部整条播放器 -->
         <Border x:Name="MiniPlayerBar" Grid.Row="2" Margin="12,0,12,12" CornerRadius="16"
-                Background="Transparent"
+                Background="{StaticResource GlassPanelBrush}"
                 BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
             <Grid Padding="14,0,18,0">
                 <Grid.ColumnDefinitions>

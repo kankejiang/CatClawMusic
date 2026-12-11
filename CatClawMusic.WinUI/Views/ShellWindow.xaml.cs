@@ -107,8 +107,10 @@ public sealed partial class ShellWindow : Window
         ContentSheet.Margin = immersive ? new Thickness(0) : new Thickness(10, 8, 14, 8);
         ContentSheet.CornerRadius = immersive ? new CornerRadius(0) : new CornerRadius(26);
         ContentSheet.BorderThickness = immersive ? new Thickness(0) : new Thickness(1);
-        // 非沉浸页的背景由 XAML 里的液态玻璃画刷负责；沉浸页让位。
-        if (immersive) ContentSheet.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Colors.Transparent);
+        // 非沉浸页：玻璃托板用主题玻璃画刷；沉浸页让位给页面自己的背景。
+        ContentSheet.Background = immersive
+            ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Colors.Transparent)
+            : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["ContentSheetBrush"];
     }
 
     private void OnRootLoaded(object sender, RoutedEventArgs e)
@@ -121,13 +123,6 @@ public sealed partial class ShellWindow : Window
         UpdateGlassBackdrop();
         ViewModel.PropertyChanged += OnShellViewModelPropertyChanged;
         ApplyShellTheme();
-
-        // 布局变化后重算玻璃面板位置
-        RootGrid.SizeChanged += (_, _) => UpdateGlassPanels();
-        ContentSheet.SizeChanged += (_, _) => UpdateGlassPanels();
-        NavRail.SizeChanged += (_, _) => UpdateGlassPanels();
-        MiniPlayerBar.SizeChanged += (_, _) => UpdateGlassPanels();
-        DispatcherQueue.TryEnqueue(UpdateGlassPanels);
     }
 
     private void OnShellViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -203,31 +198,8 @@ public sealed partial class ShellWindow : Window
         return hue;
     }
 
-    /// <summary>把当前可见的玻璃面板矩形交给 Skia 玻璃层。</summary>
-    private void UpdateGlassPanels()
-    {
-        var panels = new List<Effects.SkiaGlassLayer.PanelSpec>
-        {
-            // 导航栏 / 内容托板 / 迷你播放条
-        };
-        AddGlassPanel(panels, AppTitleBar, 0);
-        AddGlassPanel(panels, NavRail, 20);
-        AddGlassPanel(panels, ContentSheet, 26);
-        AddGlassPanel(panels, MiniPlayerBar, 16);
-        GlassLayer.UpdatePanels(panels);
-    }
-
-    private void AddGlassPanel(List<Effects.SkiaGlassLayer.PanelSpec> panels, FrameworkElement element, double radius)
-    {
-        if (element.Visibility != Visibility.Visible || element.ActualWidth <= 1 || element.ActualHeight <= 1) return;
-        var point = element.TransformToVisual(RootGrid).TransformPoint(new Windows.Foundation.Point(0, 0));
-        panels.Add(new Effects.SkiaGlassLayer.PanelSpec(
-            point.X, point.Y, element.ActualWidth, element.ActualHeight, radius));
-    }
-
     /// <summary>
-    /// 双主题液态玻璃：空闲 = 浅色（白玻璃 + 深色文字，能透出桌面），
-    /// 播放中 / 沉浸式播放页 = 深色（封面主色着色玻璃 + 白色文字）。
+    /// 双主题：空闲 = 浅色（白玻璃 + 深色文字），播放中 / 沉浸式播放页 = 深色（封面主色着色玻璃 + 白色文字）。
     /// 直接改共享 Brush 实例，页面里的 {StaticResource} 会立刻跟着变。
     /// </summary>
     private void ApplyGlassTint(double? hue)
@@ -243,8 +215,10 @@ public sealed partial class ShellWindow : Window
         RootGrid.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
         _acrylic?.ApplyTheme(light: !dark);
         if (_hwnd != IntPtr.Zero) Interop.DwmEffects.UseDarkMode(_hwnd, dark);
-        GlassLayer.SetTheme(dark, hue);
-        UpdateGlassPanels();
+        // 实时背景上的霜罩颜色（浅色白霜 / 深色暗霜）
+        BackdropWash.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(dark
+            ? Color.FromArgb(0x99, 0x0D, 0x12, 0x1C)
+            : Color.FromArgb(0x59, 0xFF, 0xFF, 0xFF));
 
         if (dark)
         {
