@@ -137,7 +137,6 @@ fun ProvidePageBackdrop(content: @Composable () -> Unit) {
  *
  * - 所有整页、二级页、覆盖层都用它铺底（新页面不用写背景代码）；
  * - [isActive] 只给**当前可见的最上层**传 true，被盖住的页面自动冻结雾面动画（省 GPU）；
- * - 暂停时也保持动态（用户要求所有页签都有全局雾面动态背景），不再跟随播放状态冻结；
  * - 外层没有 [ProvidePageBackdrop] 时退回纯主题渐变，不会崩、也不会黑屏。
  */
 @Composable
@@ -149,7 +148,7 @@ fun CatClawPageBackground(
     Box(modifier.fillMaxSize().catClawBackground()) {
         if (backdrop != null) {
             FrostedFlowBackground(
-                isActive = isActive,
+                isActive = isActive && backdrop.isPlaying,
                 isScrolling = false,
                 tint = backdrop.tint,
                 modifier = Modifier.fillMaxSize(),
