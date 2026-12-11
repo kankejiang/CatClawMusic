@@ -19,7 +19,7 @@
         <effects:SkiaGlassLayer x:Name="GlassLayer" Grid.RowSpan="3" />
 
         <!-- 自绘标题栏：系统只负责拖动/双击/贴边，按钮仍是我们自己的 -->
-        <Grid x:Name="AppTitleBar" Grid.Row="0" Background="{StaticResource TitleBarBrush}">
+        <Grid x:Name="AppTitleBar" Grid.Row="0" Background="Transparent">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0" Spacing="10">
                 <FontIcon Glyph="&#xE8D6;" FontSize="14" Foreground="{StaticResource AccentBrush}" />
                 <TextBlock Text="CatClaw Music" FontSize="13" FontWeight="SemiBold"

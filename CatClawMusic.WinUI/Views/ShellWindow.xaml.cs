@@ -205,6 +205,7 @@ public sealed partial class ShellWindow : Window
         {
             // 导航栏 / 内容托板 / 迷你播放条
         };
+        AddGlassPanel(panels, AppTitleBar, 0);
         AddGlassPanel(panels, NavRail, 20);
         AddGlassPanel(panels, ContentSheet, 26);
         AddGlassPanel(panels, MiniPlayerBar, 16);

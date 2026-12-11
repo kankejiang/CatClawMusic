@@ -175,7 +175,7 @@ public sealed partial class SkiaGlassLayer : Grid
             canvas.Clear(SKColors.Black);
 
             // 1) 流光背景
-            DrawAurora(canvas, width, height, dipToRender, dark, coverHue, time);
+            DrawBackdrop(canvas, width, height, dipToRender, dark, coverHue, time);
             using var snapshot = surface.Snapshot();
 
             // 2) 液态玻璃面板
@@ -206,6 +206,137 @@ public sealed partial class SkiaGlassLayer : Grid
         }
     }
 
+    /// <summary>启动时截取的桌面（PNG），作为毛玻璃背景素材。</summary>
+    public static byte[]? CapturedBackground { get; set; }
+
+    private static SKImage? _wallpaper;
+    private static bool _wallpaperLoaded;
+
+    /// <summary>桌面壁纸（磨砂背景的来源）。优先系统转码后的壁纸文件，其次内置壁纸。</summary>
+    private static SKImage? GetWallpaper()
+    {
+        if (_wallpaperLoaded) return _wallpaper;
+        _wallpaperLoaded = true;
+
+        // 优先：启动时截取的桌面（有图标/窗口等真实细节，毛玻璃和折射才看得出来）
+        try
+        {
+            if (CapturedBackground is { Length: > 0 } png)
+            {
+                using var data = SKData.CreateCopy(png);
+                _wallpaper = SKImage.FromEncodedData(data);
+                if (_wallpaper is not null) return _wallpaper;
+            }
+        }
+        catch { }
+
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string[] candidates =
+        {
+            Path.Combine(local, "Microsoft", "Windows", "Themes", "TranscodedWallpaper"),
+            @"C:\Windows\Web\Wallpaper\Windows\img0.jpg",
+            @"C:\Windows\Web\Wallpaper\Spotlight\img14.jpg",
+            @"C:\Windows\Web\Wallpaper\ThemeA\img20.jpg",
+        };
+        foreach (string path in candidates)
+        {
+            try
+            {
+                if (!File.Exists(path)) continue;
+                using var bitmap = SKBitmap.Decode(path);
+                if (bitmap is null || bitmap.Width < 32 || bitmap.Height < 32) continue;
+                _wallpaper = SKImage.FromBitmap(bitmap);
+                if (_wallpaper is not null) break;
+            }
+            catch { }
+        }
+        return _wallpaper;
+    }
+
+    /// <summary>整窗背景：高斯模糊的桌面壁纸（毛玻璃），壁纸缺失时退回程序化流光。</summary>
+    private static void DrawBackdrop(
+        SKCanvas canvas, int width, int height, float scale,
+        bool dark, double? coverHue, float time)
+    {
+        SKImage? wallpaper = GetWallpaper();
+        if (wallpaper is null)
+        {
+            DrawAurora(canvas, width, height, scale, dark, coverHue, time);
+            return;
+        }
+
+        // cover 铺满 + 高斯模糊
+        float cover = Math.Max((float)width / wallpaper.Width, (float)height / wallpaper.Height);
+        float drawWidth = wallpaper.Width * cover;
+        float drawHeight = wallpaper.Height * cover;
+        float left = (width - drawWidth) * 0.5f;
+        float top = (height - drawHeight) * 0.5f;
+        float sigma = Math.Max(6f, 16f * scale);
+        using (var blurPaint = new SKPaint
+        {
+            IsAntialias = true,
+            ImageFilter = SKImageFilter.CreateBlur(sigma, sigma),
+        })
+        {
+            canvas.DrawImage(
+                wallpaper,
+                new SKRect(left, top, left + drawWidth, top + drawHeight),
+                new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear),
+                blurPaint);
+        }
+
+        // 磨砂白/暗罩：保证内容可读，同时留下壁纸的色彩
+        using (var wash = new SKPaint
+        {
+            Color = dark
+                ? new SKColor(14, 18, 28, 140)
+                : new SKColor(250, 251, 255, 120),
+        })
+        {
+            canvas.DrawRect(new SKRect(0, 0, width, height), wash);
+        }
+
+        // 主题光晕：空闲浅彩 / 播放封面主色
+        if (dark)
+        {
+            double hue = coverHue ?? 0;
+            DrawBlob(canvas, width, height, 0.30, 0.28, 0.52, Hsl(hue, 0.60, 0.32, 0.34));
+            DrawBlob(canvas, width, height, 0.74, 0.62, 0.52, Hsl(hue + 52, 0.55, 0.28, 0.28));
+        }
+        else
+        {
+            DrawBlob(canvas, width, height, 0.26, 0.30, 0.52, new SKColor(255, 255, 255, 120));
+            DrawBlob(canvas, width, height, 0.72, 0.66, 0.55, new SKColor(190, 210, 245, 70));
+        }
+
+        // 细颗粒：磨砂玻璃的通用质感，同时让玻璃内外的模糊差肉眼可辨
+        using (var grain = new SKPaint { Color = new SKColor(255, 255, 255, dark ? (byte)10 : (byte)26) })
+        {
+            var random = new Random(20260101);
+            int count = Math.Max(400, width * height / 900);
+            for (int i = 0; i < count; i++)
+            {
+                float x = (float)(random.NextDouble() * width);
+                float y = (float)(random.NextDouble() * height);
+                float size = random.NextDouble() < 0.7 ? 1f : 1.6f;
+                canvas.DrawRect(x, y, size, size, grain);
+            }
+        }
+        // 顶部柔光，让内容浮起来
+        using var topGlow = new SKPaint
+        {
+            Shader = SKShader.CreateLinearGradient(
+                new SKPoint(0, 0), new SKPoint(0, height * 0.5f),
+                new[]
+                {
+                    new SKColor(255, 255, 255, dark ? (byte)12 : (byte)90),
+                    new SKColor(255, 255, 255, 0),
+                },
+                null,
+                SKShaderTileMode.Clamp),
+        };
+        canvas.DrawRect(new SKRect(0, 0, width, height * 0.5f), topGlow);
+    }
     /// <summary>空闲：白珍珠 + 柔和彩色光斑；播放：封面主色深色流光。</summary>
     private static void DrawAurora(
         SKCanvas canvas, int width, int height, float scale,
@@ -251,36 +382,6 @@ public sealed partial class SkiaGlassLayer : Grid
         DrawBlob(canvas, width, height, 0.76 + 0.05 * Math.Sin(time * 0.16 + 1.7), 0.30 + 0.07 * Math.Cos(time * 0.20 + 0.6), 0.52, blob2);
         DrawBlob(canvas, width, height, 0.40 + 0.06 * Math.Cos(time * 0.18 + 2.4), 0.72 + 0.05 * Math.Sin(time * 0.15 + 1.1), 0.48, blob3);
 
-        // 声波弧线：给玻璃边缘一点可折射的图形细节（音乐 App 的装饰）
-        using (var arc = new SKPaint
-        {
-            Color = dark ? new SKColor(255, 255, 255, 70) : new SKColor(51, 65, 85, 120),
-            StrokeWidth = Math.Max(1f, scale * 1.6f),
-            IsAntialias = true,
-            Style = SKPaintStyle.Stroke,
-        })
-        {
-            float cx = width * 0.10f;
-            float cy = height * 0.62f;
-            float baseRadius = Math.Max(width, height) * 0.22f;
-            for (int i = 0; i < 5; i++)
-            {
-                canvas.DrawCircle(cx, cy, baseRadius * (1f + i * 0.22f), arc);
-            }
-        }
-        // 细斜纹：给玻璃一点可折射的高频细节（在玻璃后面会被模糊掉，边缘会弯折）
-        using (var stripe = new SKPaint
-        {
-            Color = new SKColor(255, 255, 255, dark ? (byte)10 : (byte)22),
-            StrokeWidth = Math.Max(1f, scale * 1.5f),
-            IsAntialias = true,
-        })
-        {
-            for (float x = -height; x < width + height; x += Math.Max(10f, width * 0.022f))
-            {
-                canvas.DrawLine(x, 0, x + height, height, stripe);
-            }
-        }
         using var sheen = new SKPaint
         {
             Shader = SKShader.CreateLinearGradient(

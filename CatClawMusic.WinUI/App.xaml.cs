@@ -19,6 +19,8 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        // 先截一张还没有本应用窗口的桌面，作为毛玻璃背景的素材
+        Effects.SkiaGlassLayer.CapturedBackground = Interop.ScreenCapture.CapturePng();
         var window = new Views.ShellWindow();
         MainWindow = window;
         window.Activate();
