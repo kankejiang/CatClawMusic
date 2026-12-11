@@ -182,6 +182,14 @@ public sealed partial class SettingsSectionPage : Page
         if (ViewModel is null) return;
         await ViewModel.PreviewTtsCommand.ExecuteAsync(null);
     }
+    private void OnAutoSyncChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_ready || ViewModel is null) return;
+        if (sender is not ComboBox { SelectedIndex: >= 0 } combo) return;
+        // 初始绑定也会触发 SelectionChanged：值没变就不落盘（也避免只读环境下的报错）。
+        if (combo.SelectedIndex == ViewModel.AutoSyncIndex) return;
+        _ = ViewModel.SaveAutoSyncAsync(combo.SelectedIndex);
+    }
     private void OnCacheLimitChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (ViewModel is null) return;

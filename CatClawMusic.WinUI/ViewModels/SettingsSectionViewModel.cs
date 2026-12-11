@@ -284,7 +284,6 @@ public sealed partial class SettingsSectionViewModel : ObservableObject
         _catClawServer = catClawServer;
         _libraryRefresh = libraryRefresh;
         _ttsService = ttsService;
-        _ttsService = ttsService;
         _catalogEnabled = catalogClient.Enabled;
         _aiToolRoundsIndex = NearestToolRoundsIndex(_aiMaxToolRounds);
         _aiReasoningIndex = ReasoningIndex(_aiReasoningEffort);
@@ -526,6 +525,7 @@ public sealed partial class SettingsSectionViewModel : ObservableObject
         _settings = await _settingsStore.LoadAsync().ConfigureAwait(true);
         OnSettingsLoaded();
         OnTtsSettingsLoaded();
+        OnNetworkSyncSettingsLoaded();
 
         _loading = true;
         try
@@ -2766,7 +2766,8 @@ public sealed partial class SettingsSectionViewModel : ObservableObject
             CatClawStatusText = result.Tracks == 0
                 ? "同步完成：服务器暂无曲目。"
                 : "同步完成，曲库已刷新。";
-            _libraryRefresh.NotifyLibraryChanged("CatClaw Server 同步完成");
+            await RecordManualSyncTimeAsync().ConfigureAwait(true);
+                _libraryRefresh.NotifyLibraryChanged("CatClaw Server 同步完成");
         }
         catch (OperationCanceledException)
         {

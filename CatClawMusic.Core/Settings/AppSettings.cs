@@ -3,6 +3,7 @@ using CatClawMusic.Core.Audio;
 using CatClawMusic.Core.Equalizer;
 using CatClawMusic.Core.AI;
 using CatClawMusic.Core.Lyrics;
+using CatClawMusic.Core.Network;
 using CatClawMusic.Core.Playback;
 
 namespace CatClawMusic.Core.Settings;
@@ -149,6 +150,12 @@ public sealed record AppSettings
 
     /// <summary>单次导入总量上限（默认 <see cref="CatClawServerRules.DefaultMaxSongs"/> = 20000），防服务端异常翻页。</summary>
     public int CatClawServerMaxSongs { get; init; } = CatClawServerRules.DefaultMaxSongs;
+
+    /// <summary>CatClaw Server 自动同步间隔（分钟，0 = 关闭；见 <see cref="NetworkSyncRules"/>）。</summary>
+    public int CatClawAutoSyncMinutes { get; init; }
+
+    /// <summary>最近一次自动同步成功的时间（Unix 毫秒；0 = 从未同步）。</summary>
+    public long CatClawLastSyncUnixMs { get; init; }
 
     /// <summary>
     /// 远程曲整首缓存（<c>remote-cache</c> 目录）上限（MB），默认 500；

@@ -582,6 +582,25 @@
                                 </StackPanel>
                             </Grid>
 
+                            <!-- 自动同步（对齐 Android NetworkSyncScheduler） -->
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="自动同步" FontSize="11"
+                                               Foreground="{StaticResource TextTertiaryBrush}" />
+                                    <ComboBox HorizontalAlignment="Stretch" MinHeight="34" FontSize="12"
+                                              ItemsSource="{x:Bind ViewModel.AutoSyncOptions, Mode=OneWay}"
+                                              SelectedIndex="{x:Bind ViewModel.AutoSyncIndex, Mode=OneWay}"
+                                              SelectionChanged="OnAutoSyncChanged" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.LastSyncText, Mode=OneWay}"
+                                           FontSize="11" Foreground="{StaticResource TextTertiaryBrush}"
+                                           VerticalAlignment="Bottom" Margin="0,0,0,9" />
+                            </Grid>
+
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Button Style="{StaticResource PillButton}"
                                         Command="{x:Bind ViewModel.SaveCatClawConfigCommand}"

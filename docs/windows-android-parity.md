@@ -50,3 +50,44 @@
 - `dotnet build CatClawMusic.Windows.slnx -c Debug` 0 错误；
 - `dotnet test CatClawMusic.Tests` 全绿（本轮新增 `SearchHistoryRules` 7 个单测）；
 - 应用启动、窗口可交互（实时毛玻璃背景 + 页面转场）。
+
+## 屏幕级复核（2026-12，按 Android `kt/ui` 清单逐项核对）
+
+| Android 屏幕 | Windows 对应 | 状态 |
+| --- | --- | --- |
+| SearchScreen / SearchDiscoverParts | DiscoverPage 搜索态 + 搜索历史 + 在线结果 | ✅ |
+| DiscoverScreens | DiscoverPage 横屏舞台 | ✅ |
+| PlayingScreen / PlayingParts / KaraokeFill | NowPlayingPage + KaraokeTextBlock + VinylCover | ✅ |
+| FullLyricsScreen / LyricLineText | FullLyricsPage | ✅ |
+| QueueScreen | QueuePage | ✅ |
+| LibraryScreen / LibraryListPage / LibraryDetailPage | LibraryPage / LibraryHubPage / LibraryDetailPage | ✅ |
+| PlaylistScreen / PlaylistDetailUi | PlaylistPage / PlaylistDetailPage | ✅ |
+| SongDetailScreen / SongActionMenu | SongDetailPage / 右键菜单 | ✅ |
+| CoverMatch / LyricsMatch / MetadataEdit | SongToolsPage | ✅ |
+| SettingsScreen 及各类设置子页 | SettingsPage + SettingsSectionPage（外观/桌面歌词/本地音乐/网络同步/歌词规则/插件/AI/通用/诊断/关于） | ✅ |
+| SoundEffectsScreen | 通用设置·音效 5 段均衡 | ✅ |
+| DownloadsScreen | DownloadsPage | ✅ |
+| RemoteSourcesScreen | RemotePage | ✅ |
+| NetworkSyncScreen | 网络同步分节 + 自动同步调度 | ◐（无独立页，功能已覆盖） |
+| ListeningStatsScreen | StatsPage | ✅ |
+| AboutScreen / OpenSourceLicensesScreen | 关于分节 | ✅ |
+| ChatScreen / ChatMarkdown / AgentToolCards | AssistantPage（Markdown/TTS/复制/重新生成/工具步骤折叠） | ◐（缺附件与计划面板） |
+| VoiceInput / EdgeTTS / VoiceModelManager | TtsService（系统音色） | ◐（缺语音输入与模型管理） |
+| LxMusicScreen / LxScriptsScreen / LxSettingsScreen | 设置·歌词源插件（目录/安装/启停/卸载/市场） | ◐（市场模型替代 Lx 脚本编辑） |
+| NeteaseMusicScreen（首页/艺人/hub/login） | NeteasePage（登录/搜索/私人FM/歌单/导入） | ◐（缺首页推荐与艺人页） |
+| ShareOptionsSheet / LyricVideoExporter | SongToolsPage 分享海报 | ◐（Android 歌词视频导出依赖 ffmpeg） |
+| SongCollectionScreen | LibraryPage 收藏/最近 | ✅ |
+| FileBrowserDialog（选目录/导入） | 系统文件选择器 | ✅ |
+| PermissionManagementScreen | — | —（Android 权限体系，桌面不适用） |
+| FloatingBall* / FloatingVoice* | — | —（Android 悬浮球，桌面不适用） |
+| DockVisibility / DropletTabBar | 左侧导航栏 | —（移动端导航形态） |
+| RecognitionHistory / 听歌识曲 | — | ✗（录音识别，Windows 尚未移植） |
+
+图例：✅ 已对齐；◐ 部分对齐（括号里是缺口）；— Android 专属/桌面不适用；✗ 未移植。
+
+## Windows 端独有
+
+- 实时毛玻璃背景（捕获应用后方窗口 + 显示器刷新同步的取帧节流）；
+- 系统媒体控制（SMTC / 任务栏媒体弹窗）；
+- 桌面歌词独立 WinUI 窗口 + 固定/鼠标穿透；
+- Win2D 背景水波与页面过渡动画。

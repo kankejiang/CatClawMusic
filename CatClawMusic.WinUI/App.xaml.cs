@@ -27,6 +27,7 @@ public partial class App : Application
         AttachSystemMediaControls(window);
         AttachPlaybackQueueRestore(window);
         _ = RestoreDesktopLyricsAsync();
+        StartNetworkSyncScheduler();
     }
 
     /// <summary>
@@ -100,6 +101,19 @@ public partial class App : Application
         catch
         {
             // 桌面歌词恢复失败不应阻止主窗口启动。
+        }
+    }
+
+    /// <summary>启动 CatClaw Server 自动同步调度；未配置服务器或未开启时每轮检查会直接跳过。</summary>
+    private static void StartNetworkSyncScheduler()
+    {
+        try
+        {
+            GetService<NetworkSyncScheduler>().Start();
+        }
+        catch
+        {
+            // 调度器启动失败不影响主窗口。
         }
     }
 
