@@ -73,6 +73,7 @@ dependencies {
     implementation(project(":lxmusic"))
 
     implementation(libs.androidx.core.ktx)
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

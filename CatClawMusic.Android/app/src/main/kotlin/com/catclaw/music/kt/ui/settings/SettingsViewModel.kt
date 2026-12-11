@@ -23,6 +23,7 @@ import com.catclaw.music.kt.data.settings.AppearanceSettings
 import com.catclaw.music.kt.data.settings.DiscoverBackground
 import com.catclaw.music.kt.data.settings.CacheSettings
 import com.catclaw.music.kt.data.settings.SettingsReset
+import com.catclaw.music.kt.data.sync.NetworkSyncRepository
 import com.catclaw.music.kt.ui.theme.ThemeStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -49,7 +50,13 @@ class SettingsViewModel @Inject constructor(
     private val llmClient: OpenAiCompatibleClient,
     private val memory: ChatMemoryStore,
     private val settingsReset: SettingsReset,
+    private val networkSyncRepository: NetworkSyncRepository,
 ) : ViewModel() {
+
+    /** 网络同步入口只在存在已启用 WebDAV 连接时可用；SMB/其他协议后续扩展。 */
+    val hasWebDav: StateFlow<Boolean> = networkSyncRepository.observeWebDavProfiles()
+        .map { it.isNotEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /**
      * 「重置所有设置」：清空全部 SharedPreferences 存储。

@@ -55,6 +55,7 @@ class WebDavClient(
     <D:resourcetype/>
     <D:getcontentlength/>
     <D:getlastmodified/>
+    <D:getetag/>
     <D:displayname/>
   </D:prop>
 </D:propfind>"""
@@ -316,9 +317,19 @@ internal fun parseMultistatus(xml: String): List<RemoteFile> {
             path = normalizeHrefToPath(href),
             isDirectory = isDir,
             size = textOf(child(prop, "getcontentlength")).toLongOrNull() ?: 0L,
+            lastModifiedSeconds = parseHttpDateSeconds(textOf(child(prop, "getlastmodified"))),
+            etag = textOf(child(prop, "getetag")).trim().trim('"').ifBlank { null },
         )
     }
     return files
+}
+
+private fun parseHttpDateSeconds(value: String): Long {
+    if (value.isBlank()) return 0L
+    return runCatching {
+        java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", java.util.Locale.US)
+            .parse(value)?.time?.div(1000L) ?: 0L
+    }.getOrDefault(0L)
 }
 
 private fun localName(node: org.w3c.dom.Node): String =

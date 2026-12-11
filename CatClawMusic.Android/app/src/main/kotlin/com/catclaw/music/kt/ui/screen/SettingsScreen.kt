@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -90,7 +91,7 @@ import com.catclaw.music.kt.ui.theme.catClawBackground
  * （音乐库的资料库卡 → 下载管理）。Kotlin 不许 public 函数暴露 internal 参数类型，
  * 而 SettingsScreen 是 public 的，所以这里不能用 internal。
  */
-enum class SettingsDest { Hub, Appearance, DesktopLyric, General, Ai, Backup, Permission, DiagnosticLog, About, LocalMusic, Downloads }
+enum class SettingsDest { Hub, Appearance, DesktopLyric, General, Ai, Backup, Permission, DiagnosticLog, About, LocalMusic, Downloads, NetworkSync }
 
 /** M4 壳层：设置枢纽页。语言切换以自己的 SharedPreferences 为事实来源（那台 MIUI 没有 locale_manager 服务），51 个语言全在包里。 */
 @Composable
@@ -115,6 +116,7 @@ fun SettingsScreen(
     BackHandler(enabled = dest != SettingsDest.Hub) { dest = SettingsDest.Hub }
 
     val aiStatus by viewModel.currentConfigName.collectAsStateWithLifecycle()
+    val hasWebDav by viewModel.hasWebDav.collectAsStateWithLifecycle()
 
     val primary = Color(palette.textPrimary)
     val secondary = Color(palette.textSecondary)
@@ -208,6 +210,16 @@ fun SettingsScreen(
                 title = stringResource(R.string.RemoteMusic),
                 desc = stringResource(R.string.RemoteMusicSubtitle),
                 onClick = onOpenRemote,
+            )
+            HubRow(
+                iconRes = R.drawable.ic_nav_sync,
+                title = stringResource(R.string.network_sync_title),
+                desc = stringResource(
+                    if (hasWebDav) R.string.network_sync_desc
+                    else R.string.network_sync_desc_needs_webdav,
+                ),
+                enabled = hasWebDav,
+                onClick = { dest = SettingsDest.NetworkSync },
             )
             HubRow(
                 iconRes = R.drawable.ic_nav_download,
@@ -314,6 +326,10 @@ fun SettingsScreen(
                             SettingsDest.LocalMusic ->
                                 LocalMusicSettingsScreen(onBack = { dest = SettingsDest.Hub })
                             SettingsDest.Downloads -> DownloadsScreen(onBack = { dest = SettingsDest.Hub })
+                            SettingsDest.NetworkSync -> NetworkSyncScreen(
+                                onBack = { dest = SettingsDest.Hub },
+                                onOpenRemote = onOpenRemote,
+                            )
                             SettingsDest.Hub, null -> Unit
                         }
                     }
@@ -407,13 +423,22 @@ internal fun HubRow(
     title: String,
     desc: String,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
     val palette = LocalCatClawPalette.current
     val ink = Color(palette.textPrimary)
     val sub = Color(palette.textSecondary)
-    Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    val alpha = if (enabled) 1f else 0.42f
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick),
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .alpha(alpha)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {

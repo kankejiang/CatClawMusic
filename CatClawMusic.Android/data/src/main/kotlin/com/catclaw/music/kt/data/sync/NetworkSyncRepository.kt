@@ -1,0 +1,72 @@
+package com.catclaw.music.kt.data.sync
+
+import com.catclaw.music.kt.core.model.ConnectionProfile
+import com.catclaw.music.kt.core.model.ProtocolType
+import com.catclaw.music.kt.data.db.ConnectionDao
+import com.catclaw.music.kt.data.db.sync.NetworkSyncDao
+import com.catclaw.music.kt.data.db.sync.SyncPairEntity
+import com.catclaw.music.kt.data.db.toModel
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+/**
+ * 网络同步的 Repository。
+ *
+ * UI/ViewModel 不直接碰 DAO；以后自动同步换调度器或增加其他协议，
+ * 只改这里，不把数据库细节漏进 Compose。
+ */
+@Singleton
+class NetworkSyncRepository @Inject constructor(
+    private val syncDao: NetworkSyncDao,
+    private val connectionDao: ConnectionDao,
+    private val runner: NetworkSyncRunner,
+) {
+
+    /** 当前可用的 WebDAV 连接；SMB 等协议后续在适配器层扩展。 */
+    fun observeWebDavProfiles(): Flow<List<ConnectionProfile>> = connectionDao.observeAll().map { profiles ->
+        profiles
+            .filter { it.protocol == ProtocolType.WebDAV.ordinal && it.isEnabled }
+            .map { it.toModel() }
+    }
+
+    fun observePairs(): Flow<List<SyncPairEntity>> = syncDao.observePairs()
+
+    suspend fun save(pair: SyncPairEntity): SyncPairEntity {
+        val previous = if (pair.id > 0) syncDao.pair(pair.id) else null
+        val rootsChanged = previous != null && (
+            previous.localRootUri != pair.localRootUri ||
+                previous.remoteRootPath != pair.remoteRootPath ||
+                previous.connectionId != pair.connectionId
+            )
+        if (rootsChanged) {
+            // 换目录后旧基线全部失效；不清掉会让新目录里的文件被当成“远端删除”。
+            syncDao.clearFiles(pair.id)
+        }
+        val toSave = if (rootsChanged) {
+            pair.copy(firstSyncDone = false, lastSyncAt = 0, lastResult = null)
+        } else {
+            pair
+        }
+        val id = syncDao.upsertPair(toSave)
+        return toSave.copy(id = if (toSave.id > 0) toSave.id else id)
+    }
+
+    suspend fun setAuto(pair: SyncPairEntity, enabled: Boolean): SyncPairEntity {
+        val updated = pair.copy(autoEnabled = enabled)
+        syncDao.upsertPair(updated)
+        return updated
+    }
+
+    suspend fun delete(pair: SyncPairEntity) {
+        syncDao.clearFiles(pair.id)
+        syncDao.deletePair(pair.id)
+    }
+
+    suspend fun sync(
+        pairId: Long,
+        direction: SyncDirection? = null,
+        deletePolicy: SyncDeletePolicy = SyncDeletePolicy.MIRROR,
+    ): SyncReport = runner.run(pairId, direction, deletePolicy)
+}

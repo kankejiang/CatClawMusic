@@ -5,8 +5,10 @@ import com.catclaw.music.kt.core.diagnostic.AppLog
 import com.catclaw.music.kt.core.playback.RemoteAuthDataSources
 import com.catclaw.music.kt.data.diagnostic.CrashReporter
 import com.catclaw.music.kt.data.diagnostic.DiagnosticLogStore
+import com.catclaw.music.kt.data.db.sync.NetworkSyncDao
 import com.catclaw.music.kt.data.netease.NeteaseLoginClient
 import com.catclaw.music.kt.data.settings.CacheSettings
+import com.catclaw.music.kt.ui.screen.NetworkSyncScheduler
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +34,12 @@ class CatClawApplication : Application() {
     @Inject
     lateinit var cacheSettings: CacheSettings
 
+    @Inject
+    lateinit var networkSyncDao: NetworkSyncDao
+
+    @Inject
+    lateinit var networkSyncScheduler: NetworkSyncScheduler
+
     /** 会话续期定时器：只在进程存活期间跑，App 被杀就停（下次启动 30 秒后自动续上） */
     private val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -50,6 +58,15 @@ class CatClawApplication : Application() {
         RemoteAuthDataSources.trimIfOverLimit(this)
         // 网易云会话续期：30 秒后首检，之后每 6 小时（与插件一致）。
         // 只在已登录时真正发请求；未登录 refreshSession 直接返回 false。
+        // 自动同步任务在设备重启 / 应用升级后会丢，启动时按数据库里的同步对重新登记。
+        sessionScope.launch {
+            runCatching {
+                networkSyncDao.pairs().forEach { pair ->
+                    if (pair.autoEnabled) networkSyncScheduler.schedule(pair)
+                    else networkSyncScheduler.cancel(pair.id)
+                }
+            }
+        }
         sessionScope.launch {
             delay(30_000)
             while (true) {

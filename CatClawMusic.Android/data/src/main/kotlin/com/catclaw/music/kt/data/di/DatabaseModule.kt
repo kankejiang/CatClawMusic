@@ -7,6 +7,8 @@ import com.catclaw.music.kt.data.db.ChatDao
 import com.catclaw.music.kt.data.db.ConnectionDao
 import com.catclaw.music.kt.data.db.LibraryDao
 import com.catclaw.music.kt.data.db.PlaylistDao
+import com.catclaw.music.kt.data.db.sync.NetworkSyncDao
+import com.catclaw.music.kt.data.db.sync.NetworkSyncDatabase
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -40,4 +42,13 @@ object DatabaseModule {
 
     @Provides
     fun backupDao(db: CatClawDatabase): BackupDao = db.backupDao()
+
+    @Provides
+    @Singleton
+    fun networkSyncDatabase(@ApplicationContext context: Context): NetworkSyncDatabase =
+        NetworkSyncDatabase.create(context)
+
+    @Provides
+    @Singleton
+    fun networkSyncDao(db: NetworkSyncDatabase): NetworkSyncDao = db.syncDao()
 }

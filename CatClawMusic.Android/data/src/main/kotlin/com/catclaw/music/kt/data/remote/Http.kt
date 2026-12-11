@@ -115,4 +115,5 @@ data class RemoteFile(
     val isDirectory: Boolean,
     val size: Long = 0,
     val lastModifiedSeconds: Long = 0,
+    val etag: String? = null,
 )

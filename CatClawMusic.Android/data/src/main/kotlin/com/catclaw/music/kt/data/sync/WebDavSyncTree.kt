@@ -1,0 +1,170 @@
+package com.catclaw.music.kt.data.sync
+
+import com.catclaw.music.kt.core.model.ConnectionProfile
+import com.catclaw.music.kt.core.net.RemoteHttp
+import com.catclaw.music.kt.data.remote.WebDavClient
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody
+import okio.BufferedSink
+import okio.source
+
+/**
+ * 标准 WebDAV 目录适配器。
+ *
+ * OpenList/Alist 的写入协议与标准 WebDAV 不同，第一版明确不支持；
+ * 否则会在「列目录成功、上传 404」时表现得像网络故障。
+ */
+class WebDavSyncTree(
+    profile: ConnectionProfile,
+    private val rootPath: String,
+) : SyncTree {
+
+    private val client = WebDavClient(profile)
+    private val http = RemoteHttp.builder()
+        .readTimeout(10, TimeUnit.MINUTES)
+        .writeTimeout(10, TimeUnit.MINUTES)
+        .build()
+
+    @Volatile
+    private var connected = false
+
+    private suspend fun ensureConnected() = withContext(Dispatchers.IO) {
+        if (connected) return@withContext
+        val result = client.test()
+        if (!result.ok) throw IOException("WebDAV 连接失败: ${result.message}")
+        if (result.serverType != WebDavClient.ServerType.Standard) {
+            throw IOException("当前同步只支持标准 WebDAV，OpenList 暂不支持写入")
+        }
+        connected = true
+    }
+
+    override suspend fun list(): List<SyncFileInfo> = withContext(Dispatchers.IO) {
+        ensureConnected()
+        val normalizedRoot = normalize(rootPath)
+        client.listAll(normalizedRoot)
+            .asSequence()
+            .filter { !it.isDirectory }
+            .map { file ->
+                SyncFileInfo(
+                    relativePath = relativePath(normalizedRoot, file.path),
+                    size = file.size,
+                    modifiedSeconds = file.lastModifiedSeconds,
+                    etag = file.etag,
+                )
+            }
+            .filter { it.relativePath.isNotBlank() }
+            .toList()
+    }
+
+    override suspend fun openRead(relativePath: String): InputStream = withContext(Dispatchers.IO) {
+        ensureConnected()
+        val request = RemoteHttp.request(client.buildStreamUrl(fullPath(relativePath)))
+        val response = http.newCall(request).execute()
+        if (!response.isSuccessful) {
+            response.close()
+            throw IOException("HTTP ${response.code} 读取 ${relativePath}")
+        }
+        val body = response.body ?: run {
+            response.close()
+            throw IOException("空响应: $relativePath")
+        }
+        object : FilterInputStream(body.byteStream()) {
+            override fun close() {
+                runCatching { super.close() }
+                response.close()
+            }
+        }
+    }
+
+    override suspend fun write(relativePath: String, input: InputStream, size: Long) = withContext(Dispatchers.IO) {
+        ensureConnected()
+        ensureParent(relativePath)
+        val name = relativePath.substringAfterLast('/')
+        val body = object : RequestBody() {
+            override fun contentType() = mimeOf(name).toMediaTypeOrNull()
+            override fun contentLength() = size
+            override fun writeTo(sink: BufferedSink) {
+                input.use { sink.writeAll(it.source()) }
+            }
+        }
+        val request = RemoteHttp.request(client.buildStreamUrl(fullPath(relativePath)))
+            .newBuilder()
+            .put(body)
+            .build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code} 上传 ${relativePath}")
+        }
+    }
+
+    override suspend fun delete(relativePath: String) = withContext(Dispatchers.IO) {
+        ensureConnected()
+        val request = RemoteHttp.request(client.buildStreamUrl(fullPath(relativePath)))
+            .newBuilder()
+            .delete()
+            .build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful && response.code != 404) {
+                throw IOException("HTTP ${response.code} 删除 ${relativePath}")
+            }
+        }
+    }
+
+    private fun ensureParent(relativePath: String) {
+        val segments = relativePath.split('/').filter { it.isNotBlank() }.dropLast(1)
+        if (segments.isEmpty()) return
+        var current = normalize(rootPath).trimEnd('/')
+        for (segment in segments) {
+            current = "$current/$segment"
+            mkcol(current)
+        }
+    }
+
+    private fun mkcol(path: String) {
+        val request = RemoteHttp.request(client.buildStreamUrl(path))
+            .newBuilder()
+            .method("MKCOL", null)
+            .build()
+        http.newCall(request).execute().use { response ->
+            // 405 = 已存在，部分服务器用 409 表示父目录或已存在
+            if (!response.isSuccessful && response.code != 405 && response.code != 409) {
+                throw IOException("HTTP ${response.code} 创建目录 $path")
+            }
+        }
+    }
+
+    private fun fullPath(relativePath: String): String =
+        normalize(rootPath).trimEnd('/') + "/" + relativePath.trimStart('/')
+
+    private fun relativePath(root: String, remotePath: String): String {
+        val cleanRoot = normalize(root).trimEnd('/')
+        val cleanRemote = remotePath.trimEnd('/')
+        return if (cleanRoot.isEmpty() || cleanRoot == "/") {
+            cleanRemote.trimStart('/')
+        } else {
+            cleanRemote.removePrefix(cleanRoot).trimStart('/')
+        }
+    }
+
+    private fun normalize(path: String): String {
+        val clean = path.trim()
+        return if (clean.isEmpty() || clean == "/") "/" else "/" + clean.trim('/')
+    }
+
+    private fun mimeOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
+        "mp3" -> "audio/mpeg"
+        "flac" -> "audio/flac"
+        "m4a", "aac" -> "audio/mp4"
+        "ogg", "opus" -> "audio/ogg"
+        "wav" -> "audio/wav"
+        "jpg", "jpeg" -> "image/jpeg"
+        "png" -> "image/png"
+        "lrc", "ttml" -> "text/plain"
+        else -> "application/octet-stream"
+    }
+}
