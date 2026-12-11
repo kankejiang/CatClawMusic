@@ -46,6 +46,7 @@ public sealed partial class DiscoverPage : Page
 
     private void OnCloseSearch(object sender, RoutedEventArgs e)
     {
+        ViewModel.RememberSearch(ViewModel.Query);
         ViewModel.CloseSearchCommand.Execute(null);
         SearchBox.Text = "";
         UpdateSearchEmpty();
@@ -53,7 +54,22 @@ public sealed partial class DiscoverPage : Page
 
     private void OnSearchResultClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is SongRow row) ViewModel.PlaySongCommand.Execute(row);
+        if (e.ClickedItem is SongRow row)
+        {
+            ViewModel.RememberSearch(ViewModel.Query);
+            ViewModel.PlaySongCommand.Execute(row);
+        }
+    }
+
+    /// <summary>点历史词条：回填搜索框并立即搜索。</summary>
+    private void OnHistoryClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not string query) return;
+        ViewModel.UseSearchHistoryCommand.Execute(query);
+        SearchBox.Text = query;
+        SearchBox.SelectionStart = query.Length;
+        SearchBox.Focus(FocusState.Programmatic);
+        UpdateSearchEmpty();
     }
 
     private void OnHeroPlay(object sender, RoutedEventArgs e)
@@ -76,13 +92,19 @@ public sealed partial class DiscoverPage : Page
     private void OnAlbumClick(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is AlbumRow row)
+        {
+            if (ViewModel.SearchOpen) ViewModel.RememberSearch(ViewModel.Query);
             ViewModel.OpenAlbumCommand.Execute(row);
+        }
     }
 
     private void OnArtistClick(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is ArtistRow row)
+        {
+            if (ViewModel.SearchOpen) ViewModel.RememberSearch(ViewModel.Query);
             ViewModel.OpenArtistCommand.Execute(row);
+        }
     }
 
     private void OnOpenAssistant(object sender, RoutedEventArgs e)

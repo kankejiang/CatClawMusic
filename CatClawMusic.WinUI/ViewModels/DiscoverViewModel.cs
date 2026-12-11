@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CatClawMusic.Core.Abstractions;
+using CatClawMusic.Core.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -13,6 +14,8 @@ public sealed partial class DiscoverViewModel : ObservableObject
 {
     private readonly LibraryViewModel _library;
     private readonly INavigationService _navigation;
+    private readonly ISettingsStore _settingsStore;
+    private readonly IUiDispatcher _ui;
 
     private SongRow? _hero;
     private IReadOnlyList<SongRow> _recommendations = Array.Empty<SongRow>();
@@ -22,10 +25,17 @@ public sealed partial class DiscoverViewModel : ObservableObject
     private string _query = "";
     private int _railTab;
 
-    public DiscoverViewModel(LibraryViewModel library, INavigationService navigation)
+    public DiscoverViewModel(
+        LibraryViewModel library,
+        INavigationService navigation,
+        ISettingsStore settingsStore,
+        IUiDispatcher ui)
     {
         _library = library;
         _navigation = navigation;
+        _settingsStore = settingsStore;
+        _ui = ui;
+        _ = LoadSearchHistoryAsync();
     }
 
     public SongRow? Hero
@@ -47,6 +57,25 @@ public sealed partial class DiscoverViewModel : ObservableObject
     public ObservableCollection<SongRow> SearchResults { get; } = new();
     public ObservableCollection<AlbumRow> SearchAlbums { get; } = new();
     public ObservableCollection<ArtistRow> SearchArtists { get; } = new();
+
+    /// <summary>搜索历史（最近在前，持久化在 settings.json）。</summary>
+    public ObservableCollection<string> SearchHistory { get; } = new();
+
+    private bool _hasSearchHistory;
+    public bool HasSearchHistory
+    {
+        get => _hasSearchHistory;
+        private set
+        {
+            if (_hasSearchHistory == value) return;
+            _hasSearchHistory = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowSearchHistory));
+        }
+    }
+
+    /// <summary>搜索框为空、且历史非空时展示历史；对齐 Android SearchScreen 的历史区。</summary>
+    public bool ShowSearchHistory => _hasSearchHistory && _searchOpen && _query.Trim().Length == 0;
 
     private bool _hasSearchAlbums;
     public bool HasSearchAlbums
@@ -277,5 +306,61 @@ public sealed partial class DiscoverViewModel : ObservableObject
     {
         if (row is not null) _navigation.Navigate(AppRoute.ArtistDetail,
             new LibraryDetailTarget(LibraryDetailKind.Artist, row.Id));
+    }
+
+    private async Task LoadSearchHistoryAsync()
+    {
+        try
+        {
+            AppSettings settings = await _settingsStore.LoadAsync().ConfigureAwait(false);
+            IReadOnlyList<string> history = SearchHistoryRules.Sanitize(settings.SearchHistory);
+            _ui.Post(() =>
+            {
+                SearchHistory.Clear();
+                foreach (string item in history) SearchHistory.Add(item);
+                HasSearchHistory = SearchHistory.Count > 0;
+            });
+        }
+        catch
+        {
+            // 历史读不出来不影响搜索本身
+        }
+    }
+
+    /// <summary>记录一次有效搜索（点击结果或关闭搜索时调用），并落盘。</summary>
+    public void RememberSearch(string? query)
+    {
+        string normalized = SearchHistoryRules.Normalize(query);
+        if (normalized.Length == 0) return;
+
+        IReadOnlyList<string> updated = SearchHistoryRules.Add(SearchHistory.ToArray(), normalized);
+        SearchHistory.Clear();
+        foreach (string item in updated) SearchHistory.Add(item);
+        HasSearchHistory = SearchHistory.Count > 0;
+        _ = PersistSearchHistoryAsync(updated);
+    }
+
+    [RelayCommand]
+    private void ClearSearchHistory()
+    {
+        SearchHistory.Clear();
+        HasSearchHistory = false;
+        _ = PersistSearchHistoryAsync(Array.Empty<string>());
+    }
+
+    [RelayCommand]
+    private void UseSearchHistory(string? item) => SetQuery(item ?? "");
+
+    private async Task PersistSearchHistoryAsync(IReadOnlyList<string> history)
+    {
+        try
+        {
+            AppSettings settings = await _settingsStore.LoadAsync().ConfigureAwait(false);
+            await _settingsStore.SaveAsync(settings with { SearchHistory = history }).ConfigureAwait(false);
+        }
+        catch
+        {
+            // 历史持久化失败只影响下次启动，不影响当前搜索
+        }
     }
 }

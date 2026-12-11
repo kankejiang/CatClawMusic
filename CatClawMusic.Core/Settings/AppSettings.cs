@@ -15,6 +15,12 @@ public sealed record AppSettings
 {
     public int SchemaVersion { get; init; } = 1;
     public IReadOnlyList<string> ScanFolders { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// 发现页搜索历史（最近在前，最多 10 条；对齐 Android SearchViewModel.history）。
+    /// 读盘时用 <see cref="SearchHistoryRules.Sanitize"/> 清洗，写盘前用 Add 维护顺序。
+    /// </summary>
+    public IReadOnlyList<string> SearchHistory { get; init; } = Array.Empty<string>();
     public float Volume { get; init; } = 0.8f;
     public PlayMode PlayMode { get; init; } = PlayMode.ListRepeat;
     public string Theme { get; init; } = "Dark";
