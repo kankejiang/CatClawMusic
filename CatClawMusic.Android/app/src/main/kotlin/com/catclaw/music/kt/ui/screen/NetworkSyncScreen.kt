@@ -361,6 +361,16 @@ private fun SyncPairCard(
             )
             PillButton(stringResource(R.string.network_sync_manual_action), filled = false, onClick = onManual)
         }
+        pair.lastResult?.takeIf { it.isNotBlank() }?.let { result ->
+            Text(
+                text = result,
+                fontSize = 11.sp,
+                color = Color(highlightOnGlassCard(palette)),
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
         GlassSwitch(
             label = stringResource(R.string.network_sync_auto),
             checked = pair.autoEnabled,
