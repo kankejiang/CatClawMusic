@@ -118,6 +118,54 @@ public sealed class PluginInstaller : IPluginInstaller
         }
     }
 
+    public async Task<string?> ReadManifestAsync(string pluginId, CancellationToken ct = default)
+    {
+        try
+        {
+            string path = ManifestPath(pluginId);
+            if (!File.Exists(path)) return null;
+            return await File.ReadAllTextAsync(path, ct).ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    public async Task<PluginManifestSaveResult> SaveManifestAsync(
+        string pluginId,
+        string json,
+        CancellationToken ct = default)
+    {
+        string? error = PluginManifestEditorRules.Validate(json, PluginHostInfo.Platform, PluginHostInfo.Version);
+        if (error is not null) return PluginManifestSaveResult.Failed(error);
+
+        PluginManifest? manifest = PluginManifest.FromJson(json);
+        if (manifest is null) return PluginManifestSaveResult.Failed("清单解析失败");
+
+        // 不允许把清单 id 改成另一个插件：目录按 id 定位，改 id 等于指向别的目录。
+        if (!string.Equals(manifest.Id, pluginId, StringComparison.Ordinal))
+        {
+            return PluginManifestSaveResult.Failed($"清单 id（{manifest.Id}）必须与插件目录（{pluginId}）一致");
+        }
+
+        try
+        {
+            string path = ManifestPath(pluginId);
+            string directory = Path.GetDirectoryName(path)!;
+            if (!Directory.Exists(directory))
+            {
+                return PluginManifestSaveResult.Failed("插件目录不存在，请先重新扫描");
+            }
+            await File.WriteAllTextAsync(path, json, new System.Text.UTF8Encoding(false), ct).ConfigureAwait(false);
+            return PluginManifestSaveResult.Success();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return PluginManifestSaveResult.Failed("写入失败：" + exception.Message);
+        }
+    }
+
     public bool Uninstall(string pluginId)
     {
         if (string.IsNullOrWhiteSpace(pluginId)) return false;
@@ -133,6 +181,12 @@ public sealed class PluginInstaller : IPluginInstaller
             return false;
         }
     }
+
+    /// <summary>已安装插件的 plugin.json 绝对路径（不保证文件存在）。</summary>
+    private string ManifestPath(string pluginId) =>
+        Path.Combine(
+            PluginDirectoryRules.PluginDirectory(_pluginsRoot, pluginId),
+            PluginDirectoryRules.ManifestFileName);
 
     /// <summary>解压；返回非 null 表示应当直接返回该失败结果（null = 解压成功）。</summary>
     private static async Task<PluginInstallResult?> ExtractAsync(

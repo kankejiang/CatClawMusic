@@ -182,6 +182,19 @@ public sealed partial class SettingsSectionPage : Page
         if (ViewModel is null) return;
         await ViewModel.PreviewTtsCommand.ExecuteAsync(null);
     }
+
+    private async void OnLoadPluginManifestClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null) return;
+        await ViewModel.LoadPluginManifestAsync();
+    }
+
+    private async void OnSavePluginManifestClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null) return;
+        await ViewModel.SavePluginManifestAsync();
+    }
+
     private void OnAutoSyncChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_ready || ViewModel is null) return;

@@ -214,6 +214,15 @@ public interface IPluginInstaller
 
     /// <summary>删除已安装插件目录；不存在返回 false。</summary>
     bool Uninstall(string pluginId);
+
+    /// <summary>读取已安装插件的 plugin.json 原文；不存在/不可读返回 null。</summary>
+    Task<string?> ReadManifestAsync(string pluginId, CancellationToken ct = default);
+
+    /// <summary>校验并写回 plugin.json（校验规则见 <see cref="Plugins.PluginManifestEditorRules"/>）。</summary>
+    Task<Plugins.PluginManifestSaveResult> SaveManifestAsync(
+        string pluginId,
+        string json,
+        CancellationToken ct = default);
 }
 
 /// <summary>插件包下载结果。<see cref="Verified"/> 表示是否真的做过摘要校验（上游没给 sha256 时为 false）。</summary>
