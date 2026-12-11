@@ -37,7 +37,8 @@
 
 ## 仍缺（建议按此顺序补）
 
-1. **插件脚本管理 UI**：Android 有 Lx 脚本导入 / 启用 / 编辑；WinUI 目前只有歌词源插件，缺脚本管理。
+1. **AI 对话补齐**：语音输入/TTS、附件、Agent 工具卡片/计划面板（Android `ChatPlusHost.kt`、`AgentToolCards.kt`）；Markdown 已完成。
+2. **插件脚本管理 UI**：Android 有 Lx 脚本导入/启用/编辑；WinUI 已有插件安装/启停/卸载与市场（建议先核对再做增量）。
 2. **独立搜索页**：Android 搜索页支持图片/在线源结果；WinUI 只有本地库结果（无在线/插件源搜索）。
 3. **播放页细节对齐**：黑胶唱片、卡拉OK 字效已完成；歌词行渐变/背景动效仍可与 `PlayingParts.kt` 逐项比对。
 4. **本地音乐设置细化**：Android `LocalMusicSettingsScreen` 的扫描排除规则、自动扫描等，WinUI 需对齐字段。

@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:CatClawMusic.WinUI.ViewModels"
+    xmlns:controls="using:CatClawMusic.WinUI.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
@@ -80,9 +81,8 @@
                                                     <TextBlock Text="正在思考…" FontSize="11"
                                                                Foreground="{StaticResource TextSecondaryBrush}" />
                                                 </StackPanel>
-                                                <TextBlock Text="{x:Bind Text}" FontSize="14" LineHeight="21"
-                                                           Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap"
-                                                           IsTextSelectionEnabled="True" />
+                                                <controls:MarkdownBlock Text="{x:Bind Text}"
+                                                                        Foreground="{StaticResource TextPrimaryBrush}" />
                                                 <TextBlock Text="{x:Bind Reasoning}" FontSize="10.5" Opacity="0.6"
                                                            FontStyle="Italic" TextWrapping="Wrap" MaxLines="6"
                                                            Foreground="{StaticResource TextSecondaryBrush}"
