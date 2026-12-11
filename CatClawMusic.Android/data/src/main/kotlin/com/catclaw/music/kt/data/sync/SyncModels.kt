@@ -36,6 +36,8 @@ data class SyncReport(
     val deletedRemote: Int = 0,
     val skipped: Int = 0,
     val failed: Int = 0,
+    val ingested: Int = 0,
+    val downloadedPaths: List<String> = emptyList(),
     val errors: List<String> = emptyList(),
     val elapsedMs: Long = 0,
 ) {
@@ -59,6 +61,8 @@ data class SyncReport(
             if (skipped > 0) append("跳过 $skipped")
             if (isNotEmpty() && failed > 0) append(" · ")
             if (failed > 0) append("失败 $failed")
+            if (isNotEmpty() && ingested > 0) append(" · ")
+            if (ingested > 0) append("入库 $ingested")
             if (isEmpty()) append("没有变化")
         }
 }

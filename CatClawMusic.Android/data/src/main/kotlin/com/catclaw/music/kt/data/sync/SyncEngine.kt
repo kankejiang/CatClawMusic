@@ -44,6 +44,7 @@ object SyncEngine {
         var deletedRemote = 0
         var skipped = 0
         var failed = 0
+        val downloadedPaths = ArrayList<String>()
 
         suspend fun copyToRemote(relativePath: String, info: SyncFileInfo) {
             runCatching {
@@ -67,6 +68,7 @@ object SyncEngine {
                 }
             }.onSuccess {
                 downloaded++
+                downloadedPaths += relativePath
                 states[relativePath] = state(pairId, relativePath, info, info)
             }.onFailure { e ->
                 if (e is CancellationException) throw e
@@ -168,6 +170,7 @@ object SyncEngine {
                 deletedRemote = deletedRemote,
                 skipped = skipped,
                 failed = failed,
+                downloadedPaths = downloadedPaths,
                 errors = errors.take(20),
                 elapsedMs = System.currentTimeMillis() - startedAt,
             ),

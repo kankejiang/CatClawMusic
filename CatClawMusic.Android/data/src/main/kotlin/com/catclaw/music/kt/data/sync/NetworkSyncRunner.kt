@@ -1,11 +1,16 @@
 package com.catclaw.music.kt.data.sync
 
 import android.content.Context
+import com.catclaw.music.kt.core.library.MediaScanRules
 import com.catclaw.music.kt.core.model.ProtocolType
 import com.catclaw.music.kt.data.db.ConnectionDao
+import com.catclaw.music.kt.data.library.LibraryScanner
 import com.catclaw.music.kt.data.db.sync.NetworkSyncDao
+import com.catclaw.music.kt.data.db.sync.SyncPairEntity
 import com.catclaw.music.kt.data.db.toModel
+import com.catclaw.music.kt.data.settings.LocalScanSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,6 +28,8 @@ class NetworkSyncRunner @Inject constructor(
     @ApplicationContext private val context: Context,
     private val syncDao: NetworkSyncDao,
     private val connectionDao: ConnectionDao,
+    private val libraryScanner: LibraryScanner,
+    private val localScanSettings: LocalScanSettings,
 ) {
 
     private val mutex = Mutex()
@@ -59,6 +66,7 @@ class NetworkSyncRunner @Inject constructor(
             remote = remote,
             known = known,
         )
+        val report = importDownloadedSongs(pair, outcome.report)
 
         syncDao.clearFiles(pair.id)
         if (outcome.files.isNotEmpty()) syncDao.upsertFiles(outcome.files)
@@ -67,9 +75,31 @@ class NetworkSyncRunner @Inject constructor(
                 // 有失败就不算完成首次基线：下次仍按并集跑，避免把没同步成功的文件误判成删除。
                 firstSyncDone = pair.firstSyncDone || outcome.report.failed == 0,
                 lastSyncAt = System.currentTimeMillis(),
-                lastResult = outcome.report.summary,
+                lastResult = report.summary,
             ),
         )
-        outcome.report
+        report
+    }
+
+    /**
+     * 下载完成后把音频文件直接加入本地曲库。
+     *
+     * 与“本地音乐扫描”共用 [LibraryScanner.importFile]，不另写一套入库逻辑；
+     * 同时把同步文件夹加入本地扫描目录，避免用户下次手动扫描时把刚同步的歌当“已消失”裁掉。
+     */
+    private suspend fun importDownloadedSongs(pair: SyncPairEntity, report: SyncReport): SyncReport {
+        val audio = report.downloadedPaths.filter { MediaScanRules.isAudioFile(it) }
+        if (audio.isEmpty()) return report
+
+        val root = SafPathResolver.resolve(context, pair.localRootUri) ?: return report
+        localScanSettings.useSafScan = true
+        localScanSettings.addFolder(root)
+
+        var ingested = 0
+        for (relative in audio) {
+            val path = File(root, relative).path
+            if (libraryScanner.importFile(path) != null) ingested++
+        }
+        return report.copy(ingested = ingested)
     }
 }
