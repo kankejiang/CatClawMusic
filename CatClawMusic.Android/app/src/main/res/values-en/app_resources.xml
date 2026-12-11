@@ -153,7 +153,7 @@
     <string name="network_sync_requires_webdav_desc">Network sync needs an enabled WebDAV connection. Only WebDAV is supported for now; SMB and other protocols will follow.</string>
     <string name="network_sync_open_remote">Connect WebDAV</string>
     <string name="network_sync_empty_title">No sync folders yet</string>
-    <string name="network_sync_empty_desc">Choose a local folder and a target folder on the NAS to create a two-way mirror.</string>
+    <string name="network_sync_empty_desc">Choose a local folder and a target folder on the NAS to set up syncing.</string>
     <string name="network_sync_add_pair">Add sync folder</string>
     <string name="network_sync_edit_pair">Sync folder settings</string>
     <string name="network_sync_name">Name</string>
@@ -173,7 +173,7 @@
     <string name="network_sync_interval">Sync interval</string>
     <string name="network_sync_wifi_only">Wi-Fi only</string>
     <string name="network_sync_manual">Manual sync</string>
-    <string name="network_sync_manual_desc">Choose direction, deletion and conflict handling each time</string>
+    <string name="network_sync_manual_desc">Choose sync direction and deletion handling each time</string>
     <string name="network_sync_manual_action">Manual sync…</string>
     <string name="network_sync_config">Configure</string>
     <string name="network_sync_save">Save</string>

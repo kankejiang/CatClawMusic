@@ -155,7 +155,7 @@
     <string name="network_sync_requires_webdav_desc">网络同步依赖一条已启用的 WebDAV 连接；当前只支持 WebDAV，后续会扩展 SMB 等连接方式。</string>
     <string name="network_sync_open_remote">去连接 WebDAV</string>
     <string name="network_sync_empty_title">还没有同步文件夹</string>
-    <string name="network_sync_empty_desc">选择一个本机文件夹，再选 NAS 上的目标文件夹，建立双向镜像。</string>
+    <string name="network_sync_empty_desc">选择一个本机文件夹，再选 NAS 上的目标文件夹，建立同步关系。</string>
     <string name="network_sync_add_pair">添加同步文件夹</string>
     <string name="network_sync_edit_pair">同步文件夹设置</string>
     <string name="network_sync_name">名称</string>
@@ -175,7 +175,7 @@
     <string name="network_sync_interval">同步间隔</string>
     <string name="network_sync_wifi_only">仅 Wi-Fi</string>
     <string name="network_sync_manual">手动同步</string>
-    <string name="network_sync_manual_desc">每次手动选择方向、删除和冲突处理</string>
+    <string name="network_sync_manual_desc">每次手动选择同步方向和删除处理</string>
     <string name="network_sync_manual_action">手动同步…</string>
     <string name="network_sync_config">配置同步</string>
     <string name="network_sync_save">保存</string>
