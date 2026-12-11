@@ -99,9 +99,8 @@ public sealed partial class ShellWindow : Window
         ContentSheet.Margin = immersive ? new Thickness(0) : new Thickness(10, 8, 14, 8);
         ContentSheet.CornerRadius = immersive ? new CornerRadius(0) : new CornerRadius(26);
         ContentSheet.BorderThickness = immersive ? new Thickness(0) : new Thickness(1);
-        ContentSheet.Background = immersive
-            ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Colors.Transparent)
-            : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["ContentSheetBrush"];
+        // 非沉浸页的背景由 XAML 里的液态玻璃画刷负责；沉浸页让位。
+        if (immersive) ContentSheet.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Colors.Transparent);
     }
 
     private void OnRootLoaded(object sender, RoutedEventArgs e)
