@@ -25,6 +25,36 @@ internal static class DwmEffects
     private const int DWMSBT_TRANSIENTWINDOW = 3;
     private const int DWMSBT_TABBEDWINDOW = 4;
 
+    private const int GWL_EXSTYLE = -20;
+    private const int WS_EX_LAYERED = 0x00080000;
+    private const uint LWA_ALPHA = 0x2;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern int GetWindowLong(IntPtr hwnd, int index);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern int SetWindowLong(IntPtr hwnd, int index, int value);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint colorKey, byte alpha, uint flags);
+
+    /// <summary>整窗 alpha 透明（RDP 下 DWM 材质不可用时的真透明兜底）。</summary>
+    public static void SetWindowAlpha(IntPtr hwnd, byte alpha)
+    {
+        int exStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+        if ((exStyle & WS_EX_LAYERED) == 0)
+        {
+            SetWindowLong(hwnd, GWL_EXSTYLE, exStyle | WS_EX_LAYERED);
+        }
+        SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
+    }
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
+
+    private const int SM_REMOTESESSION = 0x1000;
+
+    /// <summary>当前是否运行在远程桌面会话里（RDP 会降级 DWM 材质）。</summary>
+    public static bool IsRemoteSession() => GetSystemMetrics(SM_REMOTESESSION) != 0;
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 

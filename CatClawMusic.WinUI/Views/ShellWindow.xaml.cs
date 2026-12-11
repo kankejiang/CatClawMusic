@@ -18,6 +18,12 @@ public sealed partial class ShellWindow : Window
 {
     public ShellViewModel ViewModel { get; }
 
+    private bool _immersive;
+    private IntPtr _hwnd;
+    private Interop.TintedAcrylicBackdrop? _acrylic;
+    private bool _remoteSession;
+    private double? _coverHue;
+
     public ShellWindow()
     {
         ViewModel = App.GetService<ShellViewModel>();
@@ -29,7 +35,14 @@ public sealed partial class ShellWindow : Window
         SetTitleBar(AppTitleBar);
 
         var appWindow = AppWindow;
-        appWindow.Resize(new SizeInt32(1500, 940));
+        // 屏幕可能比设计尺寸小：在显示器工作区内自适应，避免右侧被裁掉。
+        var workArea = DisplayArea.GetFromWindowId(appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        int width = Math.Clamp(workArea.Width - 120, 960, 1500);
+        int height = Math.Clamp(workArea.Height - 120, 640, 940);
+        appWindow.Move(new PointInt32(
+            workArea.X + (workArea.Width - width) / 2,
+            workArea.Y + (workArea.Height - height) / 2));
+        appWindow.Resize(new SizeInt32(width, height));
         if (appWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.SetBorderAndTitleBar(true, false);
@@ -38,10 +51,30 @@ public sealed partial class ShellWindow : Window
         appWindow.TitleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
 
         IntPtr hwnd = WindowNative.GetWindowHandle(this);
-        Interop.DwmEffects.UseDarkMode(hwnd, true);
+        _hwnd = hwnd;
         Interop.DwmEffects.RoundCorners(hwnd);
         Interop.DwmEffects.NoBorder(hwnd);
-        Interop.DwmEffects.SetSystemBackdrop(hwnd, Interop.SystemBackdropKind.Mica);
+        // 真·透视桌面。远程会话（RDP）里 DWM 的亚克力/云母材质会被降级成实色，
+        // 所以要分两条路：本地用桌面亚克力模糊；远程用纯 alpha 透明 + 中等白霜。
+        _remoteSession = Interop.DwmEffects.IsRemoteSession();
+        if (_remoteSession)
+        {
+            Interop.DwmEffects.SetSystemBackdrop(hwnd, Interop.SystemBackdropKind.None);
+            Interop.DwmEffects.SetWindowAlpha(hwnd, 0xE6);
+        }
+        else
+        {
+            try
+            {
+                _acrylic = new Interop.TintedAcrylicBackdrop();
+                SystemBackdrop = _acrylic;
+            }
+            catch
+            {
+                // 老系统不支持时退回 DWM 的 Mica，至少还有壁纸着色。
+                Interop.DwmEffects.SetSystemBackdrop(hwnd, Interop.SystemBackdropKind.Mica);
+            }
+        }
 
         RootGrid.Loaded += OnRootLoaded;
         ContentFrame.Navigated += OnContentFrameNavigated;
@@ -59,6 +92,8 @@ public sealed partial class ShellWindow : Window
         MiniPlayerRow.Height = immersive ? new GridLength(0) : new GridLength(84);
         NavRail.Visibility = immersive ? Visibility.Collapsed : Visibility.Visible;
         NavColumn.Width = immersive ? new GridLength(0) : new GridLength(92);
+        _immersive = immersive;
+        ApplyShellTheme();
 
         // 整屏页面自己带背景，玻璃托板让位；其余页面浮在液态玻璃背板上。
         ContentSheet.Margin = immersive ? new Thickness(0) : new Thickness(10, 8, 14, 8);
@@ -99,38 +134,79 @@ public sealed partial class ShellWindow : Window
     }
 
     /// <summary>
-    /// 全局着色：内容托板 + 导航栏 + 面板玻璃都跟着封面主色轻微偏色，
-    /// 空闲时回到白珍珠体系的中性深色玻璃。
+    /// 双主题液态玻璃：空闲 = 浅色（白玻璃 + 深色文字，能透出桌面），
+    /// 播放中 / 沉浸式播放页 = 深色（封面主色着色玻璃 + 白色文字）。
+    /// 直接改共享 Brush 实例，页面里的 {StaticResource} 会立刻跟着变。
     /// </summary>
     private void ApplyGlassTint(double? hue)
     {
-        if (Application.Current.Resources["ContentSheetBrush"] is LinearGradientBrush sheet
-            && sheet.GradientStops.Count >= 2)
-        {
-            if (hue is double h)
-            {
-                sheet.GradientStops[0].Color = Tint(h, 0.42, 0.135, 0.72);
-                sheet.GradientStops[1].Color = Tint(h, 0.36, 0.085, 0.66);
-            }
-            else
-            {
-                sheet.GradientStops[0].Color = Color.FromArgb(0xE0, 0x10, 0x16, 0x22);
-                sheet.GradientStops[1].Color = Color.FromArgb(0xD6, 0x0E, 0x12, 0x1C);
-            }
-        }
+        _coverHue = hue;
+        ApplyShellTheme();
+    }
 
-        if (Application.Current.Resources["GlassRailBrush"] is SolidColorBrush rail)
-        {
-            rail.Color = hue is double h
-                ? Tint(h, 0.46, 0.16, 0.55)
-                : Color.FromArgb(0x8C, 0x10, 0x15, 0x1F);
-        }
+    private void ApplyShellTheme()
+    {
+        double? hue = _coverHue;
+        bool dark = _immersive || hue.HasValue;
+        RootGrid.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
+        _acrylic?.ApplyTheme(light: !dark);
+        if (_hwnd != IntPtr.Zero) Interop.DwmEffects.UseDarkMode(_hwnd, dark);
 
-        if (Application.Current.Resources["GlassPanelBrush"] is SolidColorBrush panel)
+        if (dark)
         {
-            panel.Color = hue is double h
-                ? Tint(h, 0.42, 0.14, 0.62)
-                : Color.FromArgb(0x9E, 0x10, 0x15, 0x1F);
+            SetBrush("TextPrimaryBrush", Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
+            SetBrush("TextSecondaryBrush", Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF));
+            SetBrush("TextTertiaryBrush", Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF));
+            SetBrush("AccentBrush", Color.FromArgb(0xFF, 0x8F, 0xA3, 0xCC));
+            SetBrush("LineBrush", Color.FromArgb(0x2B, 0xFF, 0xFF, 0xFF));
+            SetGradient("ContentSheetBrush", hue is double h
+                ? new[] { Tint(h, 0.42, 0.135, 0.42), Tint(h, 0.36, 0.085, 0.36) }
+                : new[] { Color.FromArgb(0x80, 0x12, 0x18, 0x26), Color.FromArgb(0x6E, 0x0E, 0x14, 0x20) });
+            SetBrush("GlassRailBrush", hue is double rh
+                ? Tint(rh, 0.46, 0.16, 0.20)
+                : Color.FromArgb(0x3D, 0x10, 0x15, 0x1F));
+            SetBrush("GlassPanelBrush", hue is double ph
+                ? Tint(ph, 0.42, 0.14, 0.26)
+                : Color.FromArgb(0x4D, 0x10, 0x15, 0x1F));
+            SetGradient("TitleBarBrush", new[]
+            {
+                Color.FromArgb(0x4D, 0x0B, 0x0F, 0x16),
+                Color.FromArgb(0x0D, 0x0B, 0x0F, 0x16),
+            });
+        }
+        else
+        {
+            SetBrush("TextPrimaryBrush", Color.FromArgb(0xFF, 0x1B, 0x22, 0x30));
+            SetBrush("TextSecondaryBrush", Color.FromArgb(0xFF, 0x3E, 0x4A, 0x5C));
+            SetBrush("TextTertiaryBrush", Color.FromArgb(0xFF, 0x6B, 0x76, 0x88));
+            SetBrush("AccentBrush", Color.FromArgb(0xFF, 0x45, 0x68, 0x8F));
+            SetBrush("LineBrush", Color.FromArgb(0x26, 0x00, 0x00, 0x00));
+            SetGradient("ContentSheetBrush", new[]
+            {
+                Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF),
+                Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF),
+            });
+            SetBrush("GlassRailBrush", Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF));
+            SetBrush("GlassPanelBrush", Color.FromArgb(0x59, 0xFF, 0xFF, 0xFF));
+            SetGradient("TitleBarBrush", new[]
+            {
+                Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF),
+                Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF),
+            });
+        }
+    }
+
+    private static void SetBrush(string key, Color color)
+    {
+        if (Application.Current.Resources[key] is SolidColorBrush brush) brush.Color = color;
+    }
+
+    private static void SetGradient(string key, Color[] colors)
+    {
+        if (Application.Current.Resources[key] is not LinearGradientBrush brush) return;
+        for (int i = 0; i < colors.Length && i < brush.GradientStops.Count; i++)
+        {
+            brush.GradientStops[i].Color = colors[i];
         }
     }
 

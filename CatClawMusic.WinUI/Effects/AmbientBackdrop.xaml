@@ -11,18 +11,18 @@
         <Grid x:Name="IdleLayer">
             <Grid.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#FFFCFDFF" Offset="0" />
-                    <GradientStop Color="#FFF1F4FB" Offset="0.55" />
-                    <GradientStop Color="#FFFBF3FB" Offset="1" />
+                    <GradientStop Color="#0DFFFFFF" Offset="0" />
+                    <GradientStop Color="#0AF1F4FB" Offset="0.55" />
+                    <GradientStop Color="#0CFBF3FB" Offset="1" />
                 </LinearGradientBrush>
             </Grid.Background>
 
             <Ellipse x:Name="IdleBlob0" Width="1900" Height="1900" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-560,-760,0,0">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#6EFFFFFF" Offset="0" />
-                        <GradientStop Color="#4DFFFFFF" Offset="0.42" />
-                        <GradientStop Color="#1AFFFFFF" Offset="0.74" />
+                        <GradientStop Color="#08FFFFFF" Offset="0" />
+                        <GradientStop Color="#08FFFFFF" Offset="0.42" />
+                        <GradientStop Color="#04FFFFFF" Offset="0.74" />
                         <GradientStop Color="#00FFFFFF" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
@@ -31,9 +31,9 @@
             <Ellipse x:Name="IdleBlob1" Width="1700" Height="1700" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-560,360,0,0">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#5C86AEF0" Offset="0" />
-                        <GradientStop Color="#3ABFD3F2" Offset="0.42" />
-                        <GradientStop Color="#14BFD3F2" Offset="0.74" />
+                        <GradientStop Color="#1086AEF0" Offset="0" />
+                        <GradientStop Color="#10BFD3F2" Offset="0.42" />
+                        <GradientStop Color="#05BFD3F2" Offset="0.74" />
                         <GradientStop Color="#00BFD3F2" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
@@ -42,9 +42,9 @@
             <Ellipse x:Name="IdleBlob2" Width="1500" Height="1500" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="500,-620,0,0">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#55EBD9F2" Offset="0" />
-                        <GradientStop Color="#36EBD9F2" Offset="0.42" />
-                        <GradientStop Color="#12EBD9F2" Offset="0.74" />
+                        <GradientStop Color="#10EBD9F2" Offset="0" />
+                        <GradientStop Color="#0DEBD9F2" Offset="0.42" />
+                        <GradientStop Color="#04EBD9F2" Offset="0.74" />
                         <GradientStop Color="#00EBD9F2" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
@@ -53,9 +53,9 @@
             <Ellipse x:Name="IdleBlob3" Width="1400" Height="1400" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="660,300,0,0">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#4CCBE9E4" Offset="0" />
-                        <GradientStop Color="#32CBE9E4" Offset="0.42" />
-                        <GradientStop Color="#10CBE9E4" Offset="0.74" />
+                        <GradientStop Color="#0ACBE9E4" Offset="0" />
+                        <GradientStop Color="#0ACBE9E4" Offset="0.42" />
+                        <GradientStop Color="#03CBE9E4" Offset="0.74" />
                         <GradientStop Color="#00CBE9E4" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
@@ -66,18 +66,18 @@
         <Grid x:Name="CoverLayer" Opacity="0">
             <Grid.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#FF171222" Offset="0" />
-                    <GradientStop Color="#FF1D1730" Offset="0.55" />
-                    <GradientStop Color="#FF12141F" Offset="1" />
+                    <GradientStop Color="#66171222" Offset="0" />
+                    <GradientStop Color="#661D1730" Offset="0.55" />
+                    <GradientStop Color="#6612141F" Offset="1" />
                 </LinearGradientBrush>
             </Grid.Background>
 
             <Ellipse x:Name="CoverBlob0" Width="1900" Height="1900" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-560,-760,0,0">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#D98C6BD8" Offset="0" />
-                        <GradientStop Color="#7A8C6BD8" Offset="0.42" />
-                        <GradientStop Color="#268C6BD8" Offset="0.74" />
+                        <GradientStop Color="#3C8C6BD8" Offset="0" />
+                        <GradientStop Color="#288C6BD8" Offset="0.42" />
+                        <GradientStop Color="#0E8C6BD8" Offset="0.74" />
                         <GradientStop Color="#008C6BD8" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
@@ -86,9 +86,9 @@
             <Ellipse x:Name="CoverBlob1" Width="1700" Height="1700" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-560,360,0,0">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#B36B7BD8" Offset="0" />
-                        <GradientStop Color="#5E6B7BD8" Offset="0.42" />
-                        <GradientStop Color="#1A6B7BD8" Offset="0.74" />
+                        <GradientStop Color="#326B7BD8" Offset="0" />
+                        <GradientStop Color="#1E6B7BD8" Offset="0.42" />
+                        <GradientStop Color="#0A6B7BD8" Offset="0.74" />
                         <GradientStop Color="#006B7BD8" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
@@ -97,9 +97,9 @@
             <Ellipse x:Name="CoverBlob2" Width="1500" Height="1500" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="500,-620,0,0">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#99D86B9F" Offset="0" />
-                        <GradientStop Color="#55D86B9F" Offset="0.42" />
-                        <GradientStop Color="#14D86B9F" Offset="0.74" />
+                        <GradientStop Color="#2ED86B9F" Offset="0" />
+                        <GradientStop Color="#1CD86B9F" Offset="0.42" />
+                        <GradientStop Color="#08D86B9F" Offset="0.74" />
                         <GradientStop Color="#00D86B9F" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
@@ -108,9 +108,9 @@
             <Ellipse x:Name="CoverBlob3" Width="1400" Height="1400" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="660,300,0,0">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#8C6BD8C9" Offset="0" />
-                        <GradientStop Color="#4D6BD8C9" Offset="0.42" />
-                        <GradientStop Color="#126BD8C9" Offset="0.74" />
+                        <GradientStop Color="#286BD8C9" Offset="0" />
+                        <GradientStop Color="#1A6BD8C9" Offset="0.42" />
+                        <GradientStop Color="#066BD8C9" Offset="0.74" />
                         <GradientStop Color="#006BD8C9" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
@@ -127,8 +127,8 @@
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                         <GradientStop Color="#00FFFFFF" Offset="0" />
-                        <GradientStop Color="#0AFFFFFF" Offset="0.42" />
-                        <GradientStop Color="#0AFFFFFF" Offset="0.58" />
+                        <GradientStop Color="#04FFFFFF" Offset="0.42" />
+                        <GradientStop Color="#04FFFFFF" Offset="0.58" />
                         <GradientStop Color="#00FFFFFF" Offset="1" />
                     </LinearGradientBrush>
                 </Border.Background>

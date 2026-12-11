@@ -51,7 +51,8 @@ public sealed partial class ShellViewModel : ObservableObject
     public void Start()
     {
         State = Build(_playback.Snapshot);
-        _navigation.Navigate(AppRoute.NowPlaying);
+        // 有歌时直接进「正在播放」；没歌时进「发现」，第一时间看到液态玻璃主框架。
+        _navigation.Navigate(State.HasSong ? AppRoute.NowPlaying : AppRoute.Discover);
     }
 
     private void OnPlaybackChanged(object? sender, PlaybackSnapshot snapshot)

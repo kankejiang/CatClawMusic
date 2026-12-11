@@ -19,12 +19,16 @@
             <!-- 液态玻璃体系：全部用半透明色，压在全局流光背板上。
                  （没用 AcrylicBrush：背板本身已经是柔和渐变，模糊收益低，半透明色更"透"）
                  空闲白珍珠/播放封面着色由 AmbientBackdrop 决定，这里只负责压暗保证白字可读。 -->
-            <SolidColorBrush x:Key="GlassPanelBrush" Color="#9E10151F" />
-            <SolidColorBrush x:Key="GlassRailBrush" Color="#8C10151F" />
-            <!-- 内容区玻璃托板 -->
+            <SolidColorBrush x:Key="GlassPanelBrush" Color="#4D10151F" />
+            <SolidColorBrush x:Key="GlassRailBrush" Color="#3D10151F" />
+            <!-- 标题栏玻璃（随主题在 ShellWindow 里改色） -->
+            <LinearGradientBrush x:Key="TitleBarBrush" StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#4D0B0F16" Offset="0" />
+                <GradientStop Color="#0D0B0F16" Offset="1" />
+            </LinearGradientBrush>            <!-- 内容区玻璃托板 -->
             <LinearGradientBrush x:Key="ContentSheetBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#E0101622" Offset="0" />
-                <GradientStop Color="#D60E121C" Offset="1" />
+                <GradientStop Color="#80121826" Offset="0" />
+                <GradientStop Color="#6E0E1420" Offset="1" />
             </LinearGradientBrush>
 
             <local:PathToImageSourceConverter x:Key="PathToImage" />
