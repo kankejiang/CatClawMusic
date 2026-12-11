@@ -251,6 +251,8 @@
   <string name="playlist_section_recommend">Recommended</string>
   <string name="playlist_section_all">All playlists</string>
   <string name="playlist_section_cloud">Cloud</string>
+  <string name="playlist_section_lx_recommend">LX picks</string>
+
   <string name="playlist_refresh">Refresh</string>
   <string name="playlist_filter_all">All</string>
   <string name="playlist_filter_local">Created</string>

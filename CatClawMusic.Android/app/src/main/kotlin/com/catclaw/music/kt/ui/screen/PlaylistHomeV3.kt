@@ -179,21 +179,6 @@ internal fun PlaylistHomeV3(
         lxSourceCount,
     )
 
-    val neteaseRecommendations = buildList {
-        neteaseRecommendations.take(3).forEach { p ->
-            add(
-                HomeRec(
-                    key = "rec-ne-${p.id}",
-                    title = p.name,
-                    songCount = p.songCount,
-                    coverUrl = p.coverUrl,
-                    isNetease = true,
-                    tint = neteaseTint,
-                    onClick = { onOpenNeteasePlaylist(p) },
-                ),
-            )
-        }
-    }
     val lxRecommendationCards = buildList {
         lxRecommendations.take(3).forEach { rec ->
             val item = rec.playlist
@@ -211,20 +196,18 @@ internal fun PlaylistHomeV3(
             )
         }
     }
-    // 首屏只放一行 3 个，避免 2 行推荐把「全部歌单」整个压到 dock 底下。
-    // 混排顺序固定为 网易云 → LX → 网易云（不足时用另一源补齐），两个源都能看见。
-    val recommendations = buildList {
-        val ne = neteaseRecommendations
-        val lx = lxRecommendationCards
-        when {
-            ne.isEmpty() -> addAll(lx.take(3))
-            lx.isEmpty() -> addAll(ne.take(3))
-            else -> {
-                add(ne[0])
-                add(lx[0])
-                add(ne.getOrNull(1) ?: lx.getOrNull(1) ?: return@buildList)
-            }
-        }
+    // 系统推荐和 LX 推荐各占一行：系统推荐用网易云匿名接口，LX 推荐只借内置源拿歌单数据。
+    // 这样不会再把“我的歌单”混进推荐，也能一次看到多张 LX 推荐卡。
+    val systemRecommendations = neteaseRecommendations.take(3).map { p ->
+        HomeRec(
+            key = "rec-ne-${p.id}",
+            title = p.name,
+            songCount = p.songCount,
+            coverUrl = p.coverUrl,
+            isNetease = true,
+            tint = neteaseTint,
+            onClick = { onOpenNeteasePlaylist(p) },
+        )
     }
 
     LazyColumn(
@@ -370,7 +353,7 @@ internal fun PlaylistHomeV3(
             }
         }
 
-        if (recommendations.isNotEmpty()) {
+        if (systemRecommendations.isNotEmpty()) {
             item("recommend-head") {
                 Row(
                     modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
@@ -414,10 +397,57 @@ internal fun PlaylistHomeV3(
                     modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    recommendations.forEach { rec ->
+                    systemRecommendations.forEach { rec ->
                         HomeRecCard(rec = rec, modifier = Modifier.weight(1f))
                     }
-                    repeat(3 - recommendations.size) {
+                    repeat(3 - systemRecommendations.size) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        if (lxRecommendationCards.isNotEmpty()) {
+            item("lx-recommend-head") {
+                Row(
+                    modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.playlist_section_lx_recommend),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ink,
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = "${lxRecommendationCards.size}",
+                        fontSize = 9.5.sp,
+                        color = secondary,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (lxRecommendations.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.playlist_refresh),
+                            fontSize = 9.5.sp,
+                            color = secondary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onRefreshLx)
+                                .padding(horizontal = 5.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+            item("lx-recommend-grid") {
+                Row(
+                    modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                ) {
+                    lxRecommendationCards.take(3).forEach { rec ->
+                        HomeRecCard(rec = rec, modifier = Modifier.weight(1f))
+                    }
+                    repeat(3 - lxRecommendationCards.size.coerceAtMost(3)) {
                         Spacer(Modifier.weight(1f))
                     }
                 }

@@ -196,8 +196,8 @@ internal fun LandscapePlaylistStage(
             )
             if (neteaseRecommendations.isNotEmpty() || lxRecommendations.isNotEmpty()) {
                 LandscapeRecommendationShelf(
-                    netease = neteaseRecommendations.take(2),
-                    lx = lxRecommendations.take(1),
+                    netease = neteaseRecommendations.take(1),
+                    lx = lxRecommendations.take(2),
                     onOpenNetease = onOpenNeteasePlaylist,
                     onOpenLx = onOpenLxPlaylist,
                     modifier = Modifier.weight(0.62f).fillMaxHeight(),
