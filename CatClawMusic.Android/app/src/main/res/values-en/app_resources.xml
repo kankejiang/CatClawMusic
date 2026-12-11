@@ -191,7 +191,7 @@
     <string name="network_sync_incomplete">Choose a connection, a local folder and a NAS folder</string>
     <string name="network_sync_direction">Direction</string>
     <string name="network_sync_local_to_remote">This device → NAS</string>
-    <string name="network_sync_remote_to_local">NAS → this device</string>
+    <string name="network_sync_remote_to_local">NAS → device</string>
     <string name="network_sync_delete_policy">Extra files on the other side</string>
     <string name="network_sync_delete_keep">Keep</string>
     <string name="network_sync_delete_mirror">Delete too</string>
