@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.catclaw.music.kt.core.model.ConnectionProfile
 import com.catclaw.music.kt.data.db.sync.SyncPairEntity
 import com.catclaw.music.kt.data.sync.NetworkSyncRepository
+import com.catclaw.music.kt.data.sync.RemoteFolder
 import com.catclaw.music.kt.data.sync.SyncDeletePolicy
 import com.catclaw.music.kt.data.sync.SyncDirection
 import com.catclaw.music.kt.data.sync.SyncReport
@@ -54,6 +55,9 @@ class NetworkSyncViewModel @Inject constructor(
             }
         }
     }
+
+    suspend fun remoteFolders(profile: ConnectionProfile, path: String): Result<List<RemoteFolder>> =
+        runCatching { repository.remoteFolders(profile, path) }
 
     fun save(pair: SyncPairEntity, onSaved: () -> Unit = {}) {
         viewModelScope.launch {

@@ -6,10 +6,14 @@ import com.catclaw.music.kt.data.db.ConnectionDao
 import com.catclaw.music.kt.data.db.sync.NetworkSyncDao
 import com.catclaw.music.kt.data.db.sync.SyncPairEntity
 import com.catclaw.music.kt.data.db.toModel
+import com.catclaw.music.kt.data.remote.WebDavClient
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /**
  * 网络同步的 Repository。
@@ -69,4 +73,18 @@ class NetworkSyncRepository @Inject constructor(
         direction: SyncDirection? = null,
         deletePolicy: SyncDeletePolicy = SyncDeletePolicy.MIRROR,
     ): SyncReport = runner.run(pairId, direction, deletePolicy)
+
+    /** NAS 文件夹选择器用：只列子目录，不把文件塞进选择列表。 */
+    suspend fun remoteFolders(profile: ConnectionProfile, path: String): List<RemoteFolder> =
+        withContext(Dispatchers.IO) {
+            val client = WebDavClient(profile)
+            val test = client.test()
+            if (!test.ok) throw IOException("WebDAV 连接失败: ${test.message}")
+            client.list(path)
+                .filter { it.isDirectory }
+                .sortedBy { it.name.lowercase() }
+                .map { RemoteFolder(name = it.name, path = it.path) }
+        }
 }
+
+data class RemoteFolder(val name: String, val path: String)

@@ -54,7 +54,12 @@ class NetworkSyncRunner @Inject constructor(
         }
         val firstSync = !pair.firstSyncDone
         val known = syncDao.files(pair.id).associateBy { it.relativePath }
-        val local = SafSyncTree(context, pair.localRootUri)
+        val local = if (pair.localRootUri.startsWith("/")) {
+            PathSyncTree(pair.localRootUri)
+        } else {
+            // 旧版本把 SAF 树 URI 存在这一列；保留兼容，升级后重新选一次文件夹即可走真实路径。
+            SafSyncTree(context, pair.localRootUri)
+        }
         val remote = WebDavSyncTree(profile, pair.remoteRootPath)
 
         val outcome = SyncEngine.sync(
@@ -91,7 +96,11 @@ class NetworkSyncRunner @Inject constructor(
         val audio = report.downloadedPaths.filter { MediaScanRules.isAudioFile(it) }
         if (audio.isEmpty()) return report
 
-        val root = SafPathResolver.resolve(context, pair.localRootUri) ?: return report
+        val root = if (pair.localRootUri.startsWith("/")) {
+            pair.localRootUri
+        } else {
+            SafPathResolver.resolve(context, pair.localRootUri) ?: return report
+        }
         localScanSettings.useSafScan = true
         localScanSettings.addFolder(root)
 

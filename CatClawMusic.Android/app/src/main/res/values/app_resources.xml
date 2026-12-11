@@ -166,6 +166,13 @@
     <string name="network_sync_not_picked">尚未选择</string>
     <string name="network_sync_remote_folder">NAS 文件夹</string>
     <string name="network_sync_remote_hint">例如 /Music</string>
+    <string name="network_sync_browse_remote">浏览</string>
+    <string name="network_sync_remote_picker_title">选择 NAS 文件夹</string>
+    <string name="network_sync_remote_loading">正在读取文件夹…</string>
+    <string name="network_sync_remote_empty">没有子文件夹</string>
+    <string name="network_sync_remote_failed">读取失败</string>
+    <string name="network_sync_remote_use">使用此文件夹</string>
+
     <string name="network_sync_auto">自动同步</string>
     <string name="network_sync_auto_desc">自动同步只执行单方权威源方向</string>
     <string name="network_sync_first_sync_hint">首次同步只合并、不删除；建立基线后才按权威源同步删除。</string>

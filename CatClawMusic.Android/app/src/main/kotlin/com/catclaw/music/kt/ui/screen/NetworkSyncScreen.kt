@@ -1,11 +1,8 @@
 package com.catclaw.music.kt.ui.screen
 
-import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,16 +37,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.window.Dialog
+import com.catclaw.music.kt.core.model.ConnectionProfile
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.catclaw.music.kt.R
 import com.catclaw.music.kt.data.db.sync.SyncPairEntity
 import com.catclaw.music.kt.data.sync.SyncDeletePolicy
+import com.catclaw.music.kt.data.sync.RemoteFolder
 import com.catclaw.music.kt.data.sync.SyncDirection
 import com.catclaw.music.kt.ui.theme.GlassChip
 import com.catclaw.music.kt.ui.theme.GlassSwitch
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
-import com.catclaw.music.kt.ui.theme.catClawBackground
+import com.catclaw.music.kt.ui.settings.FolderPickerDialog
 import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
 import com.catclaw.music.kt.ui.theme.glassCard
 import com.catclaw.music.kt.ui.theme.inkOn
@@ -93,6 +96,7 @@ fun NetworkSyncScreen(
         SyncPairEditor(
             draft = draft,
             profiles = profiles,
+            viewModel = viewModel,
             onDraft = { draft = it },
             onBack = { editing = false },
             onSave = {
@@ -242,7 +246,6 @@ private fun NetworkSyncHome(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .catClawBackground()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
@@ -407,6 +410,7 @@ private fun PathLine(tag: String, text: String, primary: Color, secondary: Color
 private fun SyncPairEditor(
     draft: SyncPairEntity,
     profiles: List<com.catclaw.music.kt.core.model.ConnectionProfile>,
+    viewModel: NetworkSyncViewModel,
     onDraft: (SyncPairEntity) -> Unit,
     onBack: () -> Unit,
     onSave: () -> Unit,
@@ -417,22 +421,12 @@ private fun SyncPairEditor(
     val primary = Color(palette.textPrimary)
     val secondary = Color(palette.textSecondary)
 
-    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                )
-            }
-            onDraft(draft.copy(localRootUri = uri.toString()))
-        }
-    }
+    var showLocalPicker by remember { mutableStateOf(false) }
+    var showRemotePicker by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .catClawBackground()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
@@ -499,16 +493,25 @@ private fun SyncPairEditor(
                 modifier = Modifier.padding(bottom = 10.dp),
             )
             PillButton(stringResource(R.string.network_sync_pick_folder), filled = false) {
-                pickFolder.launch(null)
+                showLocalPicker = true
             }
         }
 
         SectionCard(title = stringResource(R.string.network_sync_remote_folder)) {
-            GlassField(
-                value = draft.remoteRootPath,
-                onValue = { onDraft(draft.copy(remoteRootPath = it)) },
-                label = stringResource(R.string.network_sync_remote_hint),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                GlassField(
+                    value = draft.remoteRootPath,
+                    onValue = { onDraft(draft.copy(remoteRootPath = it)) },
+                    label = stringResource(R.string.network_sync_remote_hint),
+                    modifier = Modifier.weight(1f),
+                )
+                PillButton(stringResource(R.string.network_sync_browse_remote), filled = false) {
+                    showRemotePicker = true
+                }
+            }
         }
 
         SectionCard(title = stringResource(R.string.network_sync_auto)) {
@@ -564,6 +567,131 @@ private fun SyncPairEditor(
             onDelete?.let { PillButton(stringResource(R.string.network_sync_delete), filled = false, onClick = it) }
         }
         Spacer(Modifier.height(28.dp))
+    }
+
+    if (showLocalPicker) {
+        FolderPickerDialog(
+            onDismiss = { showLocalPicker = false },
+            onPick = { path ->
+                onDraft(draft.copy(localRootUri = path))
+                showLocalPicker = false
+            },
+        )
+    }
+
+    if (showRemotePicker) {
+        profiles.firstOrNull { it.id == draft.connectionId }?.let { profile ->
+            RemoteFolderPickerDialog(
+                profile = profile,
+                viewModel = viewModel,
+                initialPath = draft.remoteRootPath,
+                onDismiss = { showRemotePicker = false },
+                onPick = { path ->
+                    onDraft(draft.copy(remoteRootPath = path))
+                    showRemotePicker = false
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun RemoteFolderPickerDialog(
+    profile: ConnectionProfile,
+    viewModel: NetworkSyncViewModel,
+    initialPath: String,
+    onDismiss: () -> Unit,
+    onPick: (String) -> Unit,
+) {
+    val palette = LocalCatClawPalette.current
+    val primary = Color(palette.textPrimary)
+    val secondary = Color(palette.textSecondary)
+    var currentPath by remember {
+        mutableStateOf(initialPath.ifBlank { profile.basePath.ifBlank { "/" } })
+    }
+    var entries by remember { mutableStateOf<List<RemoteFolder>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(currentPath) {
+        loading = true
+        error = null
+        viewModel.remoteFolders(profile, currentPath)
+            .onSuccess { entries = it }
+            .onFailure { error = it.message ?: it.javaClass.simpleName }
+        loading = false
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 560.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(palette.backgroundStops.last().argb).copy(alpha = 0.97f))
+                .glassCard(palette = palette, corner = 24)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                stringResource(R.string.network_sync_remote_picker_title),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = primary,
+            )
+            Text(currentPath.ifBlank { "/" }, fontSize = 11.sp, color = secondary, maxLines = 2)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(enabled = currentPath != "/") {
+                        currentPath = currentPath.trimEnd('/').substringBeforeLast('/').ifBlank { "/" }
+                    }
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("↑", fontSize = 16.sp, color = if (currentPath != "/") primary else secondary.copy(alpha = 0.4f))
+                Text(stringResource(R.string.folder_picker_up), fontSize = 13.sp, color = if (currentPath != "/") primary else secondary.copy(alpha = 0.4f))
+            }
+            Box(modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 320.dp)) {
+                when {
+                    loading -> Text(stringResource(R.string.network_sync_remote_loading), fontSize = 12.sp, color = secondary)
+                    error != null -> Text(
+                        stringResource(R.string.network_sync_remote_failed) + ": " + error,
+                        fontSize = 11.sp,
+                        color = Color(0xFFFF9C9C),
+                    )
+                    entries.isEmpty() -> Text(stringResource(R.string.network_sync_remote_empty), fontSize = 12.sp, color = secondary)
+                    else -> LazyColumn {
+                        items(entries, key = { it.path }) { entry ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { currentPath = entry.path }
+                                    .padding(horizontal = 8.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_nav_folder),
+                                    contentDescription = null,
+                                    tint = secondary,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                                Text(entry.name, fontSize = 13.sp, color = primary, modifier = Modifier.weight(1f))
+                                Text("›", fontSize = 15.sp, color = secondary.copy(alpha = 0.6f))
+                            }
+                        }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PillButton(stringResource(R.string.Cancel), filled = false) { onDismiss() }
+                PillButton(stringResource(R.string.network_sync_remote_use), filled = true) { onPick(currentPath) }
+            }
+        }
     }
 }
 
