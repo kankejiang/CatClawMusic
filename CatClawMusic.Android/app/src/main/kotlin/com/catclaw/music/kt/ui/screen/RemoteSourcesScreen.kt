@@ -73,6 +73,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.draw.scale
 import com.catclaw.music.kt.core.smb.SmbPath
+import com.catclaw.music.kt.ui.components.FileBrowserEntry
+import com.catclaw.music.kt.ui.components.FileBrowserSheet
 
 /** 远程音源页 —— 内容不变，外观对齐本 App 的玻璃卡语言（Hero 头 + 分区玻璃卡 + 胶囊按钮） */
 @OptIn(ExperimentalLayoutApi::class)
@@ -135,14 +137,10 @@ fun RemoteSourcesScreen(onBack: () -> Unit, viewModel: RemoteViewModel = hiltVie
     }
 
     val browse by viewModel.browse.collectAsStateWithLifecycle()
-    // 目录浏览器是整屏层：它画了自己的返回块，系统返回键要退这一层，不是弹掉整页
-    BackHandler(enabled = browse != null) { viewModel.closeWebDavBrowser() }
 
     // 整页二级页统一用推入（方案 A）：
     //   ① 新增 / 编辑连接（本地 editorOpen）
     //   ② 目录浏览器（VM 的 browse；从①里的「浏览」按钮打开，所以要压在①之上）
-    // 退场动画期间 visible 已为 false、状态也可能已被清空，层内容用 rememberLastNonNull 留住最后一次非空值。
-    val shownBrowse = rememberLastNonNull(browse)
     val shownEditing = rememberLastNonNull(editing)
     // 推入层共用的整页底：不铺同款背景会透出下面被压暗的连接 / 编辑页；
     // 同时挡一层命中测试 —— 子页没铺满的空白处点击不该落到下层按钮上。
@@ -158,63 +156,50 @@ fun RemoteSourcesScreen(onBack: () -> Unit, viewModel: RemoteViewModel = hiltVie
                 },
         )
     }
-    val browserLayer: @Composable () -> Unit = {
-        shownBrowse?.let { panel ->
-            Box(Modifier.fillMaxSize()) {
-                layerBackdrop()
-                // 按协议分派：WebDAV 走 URL 前缀探测那套，SMB 走共享内相对路径。
-                // 两者路径语义不同（"/Music" vs "\专辑"），不能合成一个函数。
-                val isSmb = protocol == ProtocolType.SMB.name
-                fun go(path: String) {
-                    if (isSmb) viewModel.browseSmb(buildDraft(), path) else viewModel.browseWebDav(buildDraft(), path)
-                }
-                RemoteBrowserPanel(
-                    panel = panel,
-                    onEnter = { file ->
-                        if (isSmb && panel.pickingShare) {
-                            // 点的是共享名（`\\name`）：填回表单并进入该共享根目录
-                            val shareName = file.path.trimStart('\\')
-                            share = shareName
-                            viewModel.pickSmbShare(buildDraft().copy(shareName = shareName), shareName)
-                        } else {
-                            go(file.path)
-                        }
-                    },
-                    // 上一级：SMB 用反斜杠层级，WebDAV 用 URL 层级 —— 两套分隔符不能混用
-                    // SMB 在共享根目录（`\`）时"上一层"就是**共享列表**（清空共享名重新枚举），
-                    // 而不是原地不动：用户进去发现不是这个共享时，必须能退回去换一个。
-                    onUp = {
-                        if (isSmb) {
-                            if (SmbPath.isRoot(panel.path)) {
-                                // 回共享列表：显式清空共享名再传下去。
-                                // 不能只改 state 再调 buildDraft() —— 那依赖 Compose 状态更新的时序，
-                                // 真机上就出现过"点了没反应"（拿到的还是旧共享名，于是又进同一个共享）。
-                                share = ""
-                                val draft = buildDraft().copy(shareName = null)
-                                viewModel.browseSmb(draft, SmbPath.ROOT)
-                            } else {
-                                go(SmbPath.parent(panel.path))
-                            }
-                        } else {
-                            go(panel.path.trimEnd('/').substringBeforeLast('/', ""))
-                        }
-                    },
-                    onPick = {
-                        // 选的是**人现在站的这一层**，不是某个子目录：走进去看到里面全是歌，
-                        // 再说"就要这个"，确认的语义才跟着动作。
-                        // SMB 写进 BasePath 的是共享内相对路径（\专辑），导入时直接吃。
-                        basePath = if (isSmb) {
-                            SmbPath.normalize(panel.path)
-                        } else {
-                            panel.path.trimEnd('/').ifEmpty { "/" }
-                        }
-                        viewModel.closeWebDavBrowser()
-                    },
-                    onClose = { viewModel.closeWebDavBrowser() },
-                    smb = isSmb,
-                )
-            }
+    // 远端目录也走全局文件管理器弹层；这里只提供数据，不再维护第二套整屏目录页。
+    browse?.let { panel ->
+        val isSmb = protocol == ProtocolType.SMB.name
+        fun go(path: String) {
+            if (isSmb) viewModel.browseSmb(buildDraft(), path) else viewModel.browseWebDav(buildDraft(), path)
         }
+        val here = if (isSmb) SmbPath.normalize(panel.path) else panel.path.trimEnd('/')
+        FileBrowserSheet(
+            title = stringResource(
+                if (panel.pickingShare) R.string.remote_pick_share else R.string.remote_browse_title,
+            ),
+            path = panel.path,
+            entries = panel.dirs.map { FileBrowserEntry(name = it.name, path = it.path, isDirectory = it.isDirectory) },
+            loading = panel.busy,
+            error = panel.error,
+            canGoUp = !panel.pickingShare && (isSmb || !(here.isEmpty() || here == "/")),
+            pickEnabled = !panel.pickingShare,
+            onUp = {
+                if (isSmb) {
+                    if (SmbPath.isRoot(panel.path)) {
+                        share = ""
+                        viewModel.browseSmb(buildDraft().copy(shareName = null), SmbPath.ROOT)
+                    } else {
+                        go(SmbPath.parent(panel.path))
+                    }
+                } else {
+                    go(panel.path.trimEnd('/').substringBeforeLast('/', ""))
+                }
+            },
+            onEnter = { entry ->
+                if (isSmb && panel.pickingShare) {
+                    val shareName = entry.path.trimStart('\\')
+                    share = shareName
+                    viewModel.pickSmbShare(buildDraft().copy(shareName = shareName), shareName)
+                } else {
+                    go(entry.path)
+                }
+            },
+            onPick = {
+                basePath = if (isSmb) SmbPath.normalize(panel.path) else panel.path.trimEnd('/').ifEmpty { "/" }
+                viewModel.closeWebDavBrowser()
+            },
+            onDismiss = { viewModel.closeWebDavBrowser() },
+        )
     }
 
     SecondaryPageStack(
@@ -365,7 +350,6 @@ fun RemoteSourcesScreen(onBack: () -> Unit, viewModel: RemoteViewModel = hiltVie
                     }
                 }
             },
-            SecondaryLayer("remote-browser", visible = browse != null, content = browserLayer),
         ),
         base = {
             Column(
@@ -824,139 +808,6 @@ internal fun PillButton(label: String, filled: Boolean, enabled: Boolean = true,
  * 存在的理由：BasePath 打错一个字符，连接测试照样能过（它会自动试空前缀与 /dav），
  * 导库却是 0 首 —— 一个"看起来连上了"的空结果最难查。
  */
-@Composable
-internal fun RemoteBrowserPanel(
-    panel: RemoteViewModel.RemoteBrowser,
-    onEnter: (RemoteFile) -> Unit,
-    onUp: () -> Unit,
-    onPick: () -> Unit,
-    onClose: () -> Unit,
-    /**
-     * 是不是 SMB。只影响两处：根目录的判据与分隔符。
-     * 两种协议的路径语义不同，合成一套判断会在边界上错（`\` 不是 `/` 的子串）。
-     */
-    smb: Boolean = false,
-) {
-    val palette = LocalCatClawPalette.current
-    val primary = Color(palette.textPrimary)
-    val secondary = Color(palette.textSecondary)
-    val here = if (smb) SmbPath.normalize(panel.path) else panel.path.trimEnd('/')
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-    ) {
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BackTile(onBack = onClose, description = stringResource(R.string.GoBack))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = stringResource(
-                        if (panel.pickingShare) R.string.remote_pick_share else R.string.remote_browse_title,
-                    ),
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = primary,
-                )
-                Text(
-                    text = if (panel.pickingShare) {
-                        stringResource(R.string.remote_pick_share_hint)
-                    } else {
-                        panel.path.ifEmpty { "/" }
-                    },
-                    fontSize = 12.sp,
-                    color = secondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            // 选共享阶段没有"上一层"（那已经是最外层）。
-            // SMB 在共享根目录时它退到共享列表（不是原地不动），所以也要显示；
-            // WebDAV 的根目录没有更上层，隐藏。
-            val showUp = !panel.pickingShare &&
-                (smb || !(here.isEmpty() || here == "/"))
-            if (showUp) {
-                PillLabel(text = stringResource(R.string.remote_browse_up), onClick = onUp, filled = false)
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-
-        when {
-            panel.busy -> Text(stringResource(R.string.remote_browse_loading), fontSize = 13.sp, color = secondary)
-            panel.error != null -> Text(
-                text = stringResource(R.string.remote_browse_failed, panel.error.orEmpty()),
-                fontSize = 13.sp,
-                color = secondary,
-            )
-
-            panel.dirs.isEmpty() -> EmptyState(
-                // 「空目录」和「只有文件、没有子目录」要分开说：
-                // NAS 的 music 共享常常根目录平铺上千首歌，一个子目录都没有。
-                // 只说"没有子目录"会让人以为列目录失败了，而这时用户要选的正是当前这层。
-                hint = if (panel.fileCount > 0) {
-                    stringResource(R.string.remote_browse_files_only, panel.fileCount)
-                } else {
-                    stringResource(R.string.remote_browse_none)
-                },
-                iconRes = R.drawable.ic_library,
-                modifier = Modifier.padding(top = 24.dp),
-            )
-
-            else -> panel.dirs.forEach { dir ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 5.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .clickable { onEnter(dir) }
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(palette.primary).copy(alpha = 0.22f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = dir.name.take(1),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = primary,
-                        )
-                    }
-                    Text(
-                        text = dir.name,
-                        fontSize = 15.sp,
-                        color = primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Icon(
-                        painter = painterResource(R.drawable.ic_arrow_forward),
-                        contentDescription = null,
-                        tint = secondary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        // 确认按钮排在最后：上面那串列表是"走进去看看"，这一颗才是"就定在这层"。
-        // 选共享阶段不显示 —— 那时还没进任何共享，没有"这层目录"可定。
-        if (!panel.pickingShare) {
-            PillLabel(text = stringResource(R.string.remote_browse_pick), onClick = onPick, filled = true)
-        }
-        Spacer(Modifier.height(120.dp))
-    }
-}
-
-/** 玻璃输入框：透明容器、无下划线，标签与光标走调色板 */
 @Composable
 internal fun GlassField(value: String, onValue: (String) -> Unit, label: String, modifier: Modifier = Modifier) {
     val palette = LocalCatClawPalette.current

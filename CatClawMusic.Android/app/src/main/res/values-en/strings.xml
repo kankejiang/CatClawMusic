@@ -509,13 +509,6 @@ Download it from GitHub.</string>
     <string name="remote_browse">Browse</string>
     <string name="remote_browse_title">Remote folders</string>
     <string name="remote_pick_share">Pick a share</string>
-    <string name="remote_pick_share_hint">Tap a share — it fills the form for you</string>
-    <string name="remote_browse_up">Up</string>
-    <string name="remote_browse_loading">Listing…</string>
-    <string name="remote_browse_none">No subfolders here</string>
-    <string name="remote_browse_files_only">This folder has %1$d files — pick it with "Use this folder"</string>
-    <string name="remote_browse_failed">Cannot list: %1$s</string>
-    <string name="remote_browse_pick">Use this folder</string>
     <string name="remote_use_https">Use HTTPS</string>
     <string name="remote_use_https_sub">Chooses the http:// or https:// prefix — no need to type it in the host</string>
     <string name="remote_api_version">API version (Subsonic \"v\" param)</string>

@@ -147,10 +147,10 @@ fun QueueScreen(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+                        .padding(start = 10.dp, end = 10.dp, bottom = 12.dp)
                         .heightIn(max = panelCap)
                         // 液态玻璃：宿主是同一窗口里的 CatClawRoot.backdropSource，能真正采样背后的播放页
-                        .liquidGlass(palette = palette, corner = 30)
+                        .liquidGlass(palette = palette, corner = 28)
                         // 吃掉面板上的点击，别让它们穿透到遮罩
                         .clickable(interactionSource = fade, indication = null) {}
                         .padding(top = 6.dp, bottom = 8.dp),
@@ -205,6 +205,14 @@ fun QueueScreen(
                                 onClick = { confirmClear = true },
                             )
                         }
+                        Text(
+                            text = "✕",
+                            fontSize = 17.sp,
+                            color = secondary,
+                            modifier = Modifier
+                                .clickable(onClick = onBack)
+                                .padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                        )
                     }
 
                     val isHistory = tab == TabHistory

@@ -204,22 +204,8 @@ fun PlaylistScreen(
 
     val inkIsLight = Color(palette.textPrimary).luminance() > 0.5f
     Box(modifier = Modifier.fillMaxSize()) {
-        // 浅色自定义背景 / 浅色壁纸 + 深色主题的白色前景：整页压一层暖色 scrim，
-        // 让白字有底、状态栏也不至于和内容断层。浅色主题（深色字）不压。
-        if (inkIsLight) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF2A1B14).copy(alpha = 0.88f),
-                                Color(0xFF171210).copy(alpha = 0.70f),
-                            ),
-                        ),
-                    ),
-            )
-        }
+        // 背景统一由外壳的 CatClawPageBackground 画（主题底 + 全局雾面动态）。
+        // 这里不再铺暖色 scrim —— 那层会把雾面动态整个盖成纯棕色。
     SecondaryPageStack(
         modifier = Modifier.fillMaxSize(),
         // 全面屏：背景铺满整屏，内容从状态栏下面开始

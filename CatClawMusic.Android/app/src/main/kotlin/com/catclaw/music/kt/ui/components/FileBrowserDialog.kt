@@ -81,11 +81,10 @@ object LocalFileBrowser {
 }
 
 /**
- * 全局唯一的文件管理器界面。
+ * 本地/WebDAV 通用的文件管理器弹层。
  *
- * 外观直接复用播放页 SongActionMenu 的底部玻璃弹层：遮罩 + 抓手 + 标题/关闭 + 底部面板，
- * 不再是另一个居中 Dialog。本地真实路径、WebDAV、以后的 SMB 都复用这一个组件：
- * 调用方只提供「当前目录 → 子目录列表」的加载函数。
+ * 外观复用歌曲菜单 / 队列的底部玻璃弹层：遮罩 + 抓手 + 标题/关闭 + liquidGlass 面板，
+ * 不再为每个入口各写一套列表与弹框。
  */
 @Composable
 fun FileBrowserDialog(
@@ -97,12 +96,8 @@ fun FileBrowserDialog(
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
 ) {
-    val palette = LocalCatClawPalette.current
-    val primary = Color(palette.textPrimary)
-    val secondary = Color(palette.textSecondary)
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-
     var allFilesGranted by remember {
         mutableStateOf(!requireAllFilesAccess || Environment.isExternalStorageManager())
     }
@@ -134,10 +129,73 @@ fun FileBrowserDialog(
         loading = false
     }
 
-    val canGoUp = currentPath.trimEnd('/') != rootPath.trimEnd('/') && currentPath != "/"
+    val permissionContent: (@Composable () -> Unit)? =
+        if (requireAllFilesAccess && !allFilesGranted) {
+            {
+                Column(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.folder_picker_need_permission),
+                        fontSize = 12.sp,
+                        color = Color(LocalCatClawPalette.current.textSecondary),
+                    )
+                    BrowserButton(
+                        label = stringResource(R.string.folder_picker_grant),
+                        filled = true,
+                        onClick = {
+                            val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                                data = Uri.parse("package:${context.packageName}")
+                            }
+                            runCatching { context.startActivity(intent) }
+                        },
+                    )
+                }
+            }
+        } else {
+            null
+        }
 
-    // 全屏 Dialog + 底部面板：与 SongActionMenu 使用同一套「遮罩 + 底部液态玻璃」形状。
-    // 不用 centered Dialog 的默认宽度，否则会变成另一个弹框，而不是这个 App 的底部弹层。
+    FileBrowserSheet(
+        title = title,
+        path = currentPath,
+        entries = entries,
+        loading = loading,
+        error = error,
+        canGoUp = currentPath.trimEnd('/') != rootPath.trimEnd('/') && currentPath != "/",
+        permissionContent = permissionContent,
+        onUp = { currentPath = File(currentPath).parentFile?.absolutePath ?: rootPath },
+        onEnter = { currentPath = it.path },
+        onPick = { onPick(currentPath) },
+        onDismiss = onDismiss,
+    )
+}
+
+/**
+ * 文件浏览器的纯展示层。
+ *
+ * 远端连接配置等已经有自己数据状态的页面直接调用它，避免再维护第二套弹层 UI。
+ */
+@Composable
+fun FileBrowserSheet(
+    title: String,
+    path: String,
+    entries: List<FileBrowserEntry>,
+    loading: Boolean,
+    error: String?,
+    canGoUp: Boolean,
+    onUp: () -> Unit,
+    onEnter: (FileBrowserEntry) -> Unit,
+    onPick: () -> Unit,
+    onDismiss: () -> Unit,
+    pickEnabled: Boolean = true,
+    permissionContent: (@Composable () -> Unit)? = null,
+) {
+    val palette = LocalCatClawPalette.current
+    val primary = Color(palette.textPrimary)
+    val secondary = Color(palette.textSecondary)
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -180,109 +238,88 @@ fun FileBrowserDialog(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         PanelGrabber()
-                        BrowserHeader(title = title, path = currentPath, primary = primary, secondary = secondary, onClose = onDismiss)
+                        BrowserHeader(title = title, path = path, primary = primary, secondary = secondary, onClose = onDismiss)
 
-                        when {
-                            requireAllFilesAccess && !allFilesGranted -> {
+                        if (permissionContent != null) {
+                            permissionContent()
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = canGoUp, onClick = onUp)
+                                    .padding(horizontal = 20.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text("↑", fontSize = 16.sp, color = if (canGoUp) primary else secondary.copy(alpha = 0.4f))
                                 Text(
-                                    text = stringResource(R.string.folder_picker_need_permission),
-                                    fontSize = 12.sp,
-                                    color = secondary,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                )
-                                BrowserButton(
-                                    label = stringResource(R.string.folder_picker_grant),
-                                    filled = true,
-                                    onClick = {
-                                        val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                                            data = Uri.parse("package:${context.packageName}")
-                                        }
-                                        runCatching { context.startActivity(intent) }
-                                    },
-                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    stringResource(R.string.folder_picker_up),
+                                    fontSize = 13.sp,
+                                    color = if (canGoUp) primary else secondary.copy(alpha = 0.4f),
                                 )
                             }
 
-                            else -> {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable(enabled = canGoUp) {
-                                            currentPath = File(currentPath).parentFile?.absolutePath ?: rootPath
-                                        }
-                                        .padding(horizontal = 20.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text("↑", fontSize = 16.sp, color = if (canGoUp) primary else secondary.copy(alpha = 0.4f))
-                                    Text(
-                                        stringResource(R.string.folder_picker_up),
-                                        fontSize = 13.sp,
-                                        color = if (canGoUp) primary else secondary.copy(alpha = 0.4f),
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f, fill = false)
+                                    .heightIn(min = 100.dp, max = 360.dp),
+                            ) {
+                                when {
+                                    loading -> Text("…", fontSize = 13.sp, color = secondary)
+                                    error != null -> Text(
+                                        text = stringResource(R.string.folder_picker_load_failed) + ": " + error,
+                                        fontSize = 11.sp,
+                                        color = Color(0xFFFF9C9C),
+                                        modifier = Modifier.padding(horizontal = 20.dp),
                                     )
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .weight(1f, fill = false)
-                                        .heightIn(min = 100.dp, max = 360.dp),
-                                ) {
-                                    when {
-                                        loading -> Text("…", fontSize = 13.sp, color = secondary)
-                                        error != null -> Text(
-                                            text = stringResource(R.string.folder_picker_load_failed) + ": " + error,
-                                            fontSize = 11.sp,
-                                            color = Color(0xFFFF9C9C),
-                                            modifier = Modifier.padding(horizontal = 20.dp),
-                                        )
-                                        entries.isEmpty() -> Text(
-                                            stringResource(R.string.folder_picker_empty),
-                                            fontSize = 12.sp,
-                                            color = secondary,
-                                            modifier = Modifier.padding(horizontal = 20.dp),
-                                        )
-                                        else -> LazyColumn {
-                                            items(entries, key = { it.path }) { entry ->
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .clickable { currentPath = entry.path }
-                                                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                ) {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.ic_nav_folder),
-                                                        contentDescription = null,
-                                                        tint = secondary,
-                                                        modifier = Modifier.size(18.dp),
-                                                    )
-                                                    Text(entry.name, fontSize = 14.sp, color = primary, modifier = Modifier.weight(1f))
-                                                    Text("›", fontSize = 16.sp, color = secondary.copy(alpha = 0.6f))
-                                                }
+                                    entries.isEmpty() -> Text(
+                                        stringResource(R.string.folder_picker_empty),
+                                        fontSize = 12.sp,
+                                        color = secondary,
+                                        modifier = Modifier.padding(horizontal = 20.dp),
+                                    )
+                                    else -> LazyColumn {
+                                        items(entries, key = { it.path }) { entry ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable { onEnter(entry) }
+                                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_nav_folder),
+                                                    contentDescription = null,
+                                                    tint = secondary,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                                Text(entry.name, fontSize = 14.sp, color = primary, modifier = Modifier.weight(1f))
+                                                Text("›", fontSize = 16.sp, color = secondary.copy(alpha = 0.6f))
                                             }
                                         }
                                     }
                                 }
+                            }
 
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    BrowserButton(
-                                        label = stringResource(R.string.folder_picker_cancel),
-                                        filled = false,
-                                        onClick = onDismiss,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    BrowserButton(
-                                        label = stringResource(R.string.folder_picker_pick),
-                                        filled = true,
-                                        onClick = { onPick(currentPath) },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                BrowserButton(
+                                    label = stringResource(R.string.folder_picker_cancel),
+                                    filled = false,
+                                    onClick = onDismiss,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                BrowserButton(
+                                    label = stringResource(R.string.folder_picker_pick),
+                                    filled = true,
+                                    enabled = pickEnabled,
+                                    onClick = onPick,
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                         }
                     }
@@ -346,6 +383,7 @@ private fun BrowserButton(
     filled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val palette = LocalCatClawPalette.current
     val shape = RoundedCornerShape(14.dp)
@@ -353,12 +391,18 @@ private fun BrowserButton(
         text = label,
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
-        color = if (filled) Color.White else Color(palette.textSecondary),
+        color = if (enabled) {
+            if (filled) Color.White else Color(palette.textSecondary)
+        } else {
+            Color(palette.textSecondary).copy(alpha = 0.45f)
+        },
         modifier = modifier
             .height(42.dp)
             .clip(shape)
-            .background(if (filled) Color(palette.primary) else Color.White.copy(alpha = 0.08f))
-            .clickable(onClick = onClick)
+            .background(
+                if (filled && enabled) Color(palette.primary) else Color.White.copy(alpha = 0.08f),
+            )
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     )
 }
