@@ -37,7 +37,10 @@ public sealed partial class DiscoverPage : Page
     private void UpdateSearchEmpty()
     {
         if (SearchEmpty is null || SearchList is null) return;
-        bool empty = ViewModel.Query.Trim().Length > 0 && ViewModel.SearchResults.Count == 0;
+        bool empty = ViewModel.Query.Trim().Length > 0
+                     && ViewModel.SearchResults.Count == 0
+                     && !ViewModel.HasSearchAlbums
+                     && !ViewModel.HasSearchArtists;
         SearchEmpty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
     }
 

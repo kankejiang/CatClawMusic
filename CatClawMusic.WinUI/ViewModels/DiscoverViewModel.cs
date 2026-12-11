@@ -45,6 +45,32 @@ public sealed partial class DiscoverViewModel : ObservableObject
     public IReadOnlyList<AlbumRow> Albums => _albums;
     public IReadOnlyList<ArtistRow> Artists => _artists;
     public ObservableCollection<SongRow> SearchResults { get; } = new();
+    public ObservableCollection<AlbumRow> SearchAlbums { get; } = new();
+    public ObservableCollection<ArtistRow> SearchArtists { get; } = new();
+
+    private bool _hasSearchAlbums;
+    public bool HasSearchAlbums
+    {
+        get => _hasSearchAlbums;
+        private set
+        {
+            if (_hasSearchAlbums == value) return;
+            _hasSearchAlbums = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private bool _hasSearchArtists;
+    public bool HasSearchArtists
+    {
+        get => _hasSearchArtists;
+        private set
+        {
+            if (_hasSearchArtists == value) return;
+            _hasSearchArtists = value;
+            OnPropertyChanged();
+        }
+    }
 
     public string Greeting
     {
@@ -150,8 +176,14 @@ public sealed partial class DiscoverViewModel : ObservableObject
     private void UpdateSearch()
     {
         SearchResults.Clear();
+        SearchAlbums.Clear();
+        SearchArtists.Clear();
+        HasSearchAlbums = false;
+        HasSearchArtists = false;
+
         string q = Query.Trim();
         if (q.Length == 0) return;
+
         foreach (SongRow row in _library.State.Songs
                      .Where(song => song.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
                                     || song.Artist.Contains(q, StringComparison.OrdinalIgnoreCase)
@@ -160,6 +192,24 @@ public sealed partial class DiscoverViewModel : ObservableObject
         {
             SearchResults.Add(row);
         }
+
+        // 对齐 Android SearchScreen：歌手 / 专辑也一起搜（点击直接进详情页）
+        foreach (AlbumRow album in _library.State.Albums
+                     .Where(album => album.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                     || (album.Artist?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false))
+                     .Take(24))
+        {
+            SearchAlbums.Add(album);
+        }
+        foreach (ArtistRow artist in _library.State.Artists
+                     .Where(artist => artist.Name.Contains(q, StringComparison.OrdinalIgnoreCase))
+                     .Take(24))
+        {
+            SearchArtists.Add(artist);
+        }
+
+        HasSearchAlbums = SearchAlbums.Count > 0;
+        HasSearchArtists = SearchArtists.Count > 0;
     }
 
     [RelayCommand]

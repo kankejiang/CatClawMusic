@@ -1,6 +1,7 @@
 using CatClawMusic.Core.Abstractions;
 using CatClawMusic.WinUI.Views;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace CatClawMusic.WinUI.Services;
 
@@ -40,11 +41,41 @@ public sealed class NavigationService : INavigationService
             AppRoute.Assistant => typeof(AssistantPage),
             _ => typeof(LibraryPage),
         };
-        _frame.Navigate(pageType, parameter);
+        _frame.Navigate(pageType, parameter, TransitionFor(route));
+    }
+
+    /// <summary>
+    /// 对齐 Android PageTransitions：二级页面从右推入、返回时向左退出；
+    /// 一级页面（发现/库/歌单/设置…）用 drill-in，避免每次切换都横向大位移。
+    /// </summary>
+    private static NavigationTransitionInfo TransitionFor(AppRoute route)
+    {
+        bool pushPage = route is AppRoute.NowPlaying
+            or AppRoute.FullLyrics
+            or AppRoute.Queue
+            or AppRoute.SongDetail
+            or AppRoute.SongTools
+            or AppRoute.AlbumDetail
+            or AppRoute.ArtistDetail
+            or AppRoute.PlaylistDetail
+            or AppRoute.SettingsSection
+            or AppRoute.Backup
+            or AppRoute.Remote
+            or AppRoute.Downloads
+            or AppRoute.Batch
+            or AppRoute.Online
+            or AppRoute.Assistant
+            or AppRoute.Statistics;
+        return pushPage
+            ? new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight }
+            : new DrillInNavigationTransitionInfo();
     }
 
     public void GoBack()
     {
-        if (_frame?.CanGoBack == true) _frame.GoBack();
+        if (_frame?.CanGoBack == true)
+        {
+            _frame.GoBack(new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromLeft });
+        }
     }
 }
