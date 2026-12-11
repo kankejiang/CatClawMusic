@@ -104,7 +104,7 @@
             </Border>
 
             <!-- 内容玻璃托板：浮在液态玻璃背板上，页面本身保持透明 -->
-            <Border x:Name="ContentSheet" Grid.Column="1" Margin="8,6,12,6" CornerRadius="24"
+            <Border x:Name="ContentSheet" Grid.Column="1" Margin="10,8,14,8" CornerRadius="26"
                     Background="{StaticResource ContentSheetBrush}"
                     BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
                 <Frame x:Name="ContentFrame" Background="Transparent" />

@@ -23,8 +23,8 @@
             <SolidColorBrush x:Key="GlassRailBrush" Color="#8C10151F" />
             <!-- 内容区玻璃托板 -->
             <LinearGradientBrush x:Key="ContentSheetBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#C4121826" Offset="0" />
-                <GradientStop Color="#B20E1420" Offset="1" />
+                <GradientStop Color="#E0101622" Offset="0" />
+                <GradientStop Color="#D60E121C" Offset="1" />
             </LinearGradientBrush>
 
             <local:PathToImageSourceConverter x:Key="PathToImage" />

@@ -61,8 +61,8 @@ public sealed partial class ShellWindow : Window
         NavColumn.Width = immersive ? new GridLength(0) : new GridLength(92);
 
         // 整屏页面自己带背景，玻璃托板让位；其余页面浮在液态玻璃背板上。
-        ContentSheet.Margin = immersive ? new Thickness(0) : new Thickness(8, 6, 12, 6);
-        ContentSheet.CornerRadius = immersive ? new CornerRadius(0) : new CornerRadius(24);
+        ContentSheet.Margin = immersive ? new Thickness(0) : new Thickness(10, 8, 14, 8);
+        ContentSheet.CornerRadius = immersive ? new CornerRadius(0) : new CornerRadius(26);
         ContentSheet.BorderThickness = immersive ? new Thickness(0) : new Thickness(1);
         ContentSheet.Background = immersive
             ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Colors.Transparent)
@@ -114,8 +114,8 @@ public sealed partial class ShellWindow : Window
             }
             else
             {
-                sheet.GradientStops[0].Color = Color.FromArgb(0xC4, 0x12, 0x18, 0x26);
-                sheet.GradientStops[1].Color = Color.FromArgb(0xB2, 0x0E, 0x14, 0x20);
+                sheet.GradientStops[0].Color = Color.FromArgb(0xE0, 0x10, 0x16, 0x22);
+                sheet.GradientStops[1].Color = Color.FromArgb(0xD6, 0x0E, 0x12, 0x1C);
             }
         }
 
