@@ -148,7 +148,7 @@ class PlaylistViewModel @Inject constructor(
                     val sortId = sorts.firstOrNull { it.name.contains("推荐") }?.id
                         ?: sorts.firstOrNull()?.id
                         ?: "hot"
-                    lxRepository.songLists(source = source, sortId = sortId, tagId = "", page = 1).take(3)
+                    lxRepository.songLists(source = source, sortId = sortId, tagId = "", page = 1).take(10)
                 }.getOrDefault(emptyList())
             }.orEmpty()
             _lxRecommendations.value = items.map { LxRecommendation(source, sourceName, it) }

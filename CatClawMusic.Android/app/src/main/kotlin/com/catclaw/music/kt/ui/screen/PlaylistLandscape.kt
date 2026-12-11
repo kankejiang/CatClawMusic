@@ -196,8 +196,8 @@ internal fun LandscapePlaylistStage(
             )
             if (neteaseRecommendations.isNotEmpty() || lxRecommendations.isNotEmpty()) {
                 LandscapeRecommendationShelf(
-                    netease = neteaseRecommendations.take(1),
-                    lx = lxRecommendations.take(2),
+                    netease = neteaseRecommendations.take(10),
+                    lx = lxRecommendations.take(10),
                     onOpenNetease = onOpenNeteasePlaylist,
                     onOpenLx = onOpenLxPlaylist,
                     modifier = Modifier.weight(0.62f).fillMaxHeight(),
@@ -270,25 +270,30 @@ private fun LandscapeRecommendationShelf(
             color = Color(palette.textPrimary),
             modifier = Modifier.padding(start = 2.dp, bottom = 2.dp),
         )
-        netease.forEach { rec ->
-            LandscapeRecCard(
-                title = rec.name,
-                cover = rec.coverUrl,
-                source = stringResource(R.string.disc_filter_netease),
-                palette = palette,
-                onClick = { onOpenNetease(rec) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        lx.forEach { rec ->
-            LandscapeRecCard(
-                title = rec.playlist.name,
-                cover = rec.playlist.coverUrl,
-                source = rec.sourceName,
-                palette = palette,
-                onClick = { onOpenLx(rec.playlist, rec.sourceId) },
-                modifier = Modifier.fillMaxWidth(),
-            )
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            items(netease, key = { "ne-${it.id}" }) { rec ->
+                LandscapeRecCard(
+                    title = rec.name,
+                    cover = rec.coverUrl,
+                    source = stringResource(R.string.disc_filter_netease),
+                    palette = palette,
+                    onClick = { onOpenNetease(rec) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            items(lx, key = { "lx-${it.sourceId}-${it.playlist.id}" }) { rec ->
+                LandscapeRecCard(
+                    title = rec.playlist.name,
+                    cover = rec.playlist.coverUrl,
+                    source = rec.sourceName,
+                    palette = palette,
+                    onClick = { onOpenLx(rec.playlist, rec.sourceId) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }

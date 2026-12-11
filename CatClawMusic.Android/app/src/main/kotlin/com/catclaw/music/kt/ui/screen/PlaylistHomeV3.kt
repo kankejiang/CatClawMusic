@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -180,7 +182,7 @@ internal fun PlaylistHomeV3(
     )
 
     val lxRecommendationCards = buildList {
-        lxRecommendations.take(3).forEach { rec ->
+        lxRecommendations.take(10).forEach { rec ->
             val item = rec.playlist
             add(
                 HomeRec(
@@ -198,7 +200,7 @@ internal fun PlaylistHomeV3(
     }
     // 系统推荐和 LX 推荐各占一行：系统推荐用网易云匿名接口，LX 推荐只借内置源拿歌单数据。
     // 这样不会再把“我的歌单”混进推荐，也能一次看到多张 LX 推荐卡。
-    val systemRecommendations = neteaseRecommendations.take(3).map { p ->
+    val systemRecommendations = neteaseRecommendations.take(10).map { p ->
         HomeRec(
             key = "rec-ne-${p.id}",
             title = p.name,
@@ -393,15 +395,12 @@ internal fun PlaylistHomeV3(
                 }
             }
             item("recommend-grid") {
-                Row(
+                LazyRow(
                     modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    systemRecommendations.forEach { rec ->
-                        HomeRecCard(rec = rec, modifier = Modifier.weight(1f))
-                    }
-                    repeat(3 - systemRecommendations.size) {
-                        Spacer(Modifier.weight(1f))
+                    items(systemRecommendations, key = { it.key }) { rec ->
+                        HomeRecCard(rec = rec, modifier = Modifier.width(136.dp))
                     }
                 }
             }
@@ -440,15 +439,12 @@ internal fun PlaylistHomeV3(
                 }
             }
             item("lx-recommend-grid") {
-                Row(
+                LazyRow(
                     modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    lxRecommendationCards.take(3).forEach { rec ->
-                        HomeRecCard(rec = rec, modifier = Modifier.weight(1f))
-                    }
-                    repeat(3 - lxRecommendationCards.size.coerceAtMost(3)) {
-                        Spacer(Modifier.weight(1f))
+                    items(lxRecommendationCards, key = { it.key }) { rec ->
+                        HomeRecCard(rec = rec, modifier = Modifier.width(136.dp))
                     }
                 }
             }
