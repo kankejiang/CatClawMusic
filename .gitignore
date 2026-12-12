@@ -467,3 +467,41 @@ CatClawMusic.Android/lyrico-audiotag/.cxx/
 /design/floating-ball-reply-bubble/
 
 /design/song-recognition/
+
+# ---- 本机实验/运维残留（与本项目无关，始终不入库；文件仍留在磁盘上）----
+# 这些是本机跑 VM / BIOS / RDP / 驱动实验时留下的脚本、截图和镜像缓存，
+# 曾让 `git status` 积压 1400+ 个未跟踪文件（约 3.6 GB），这里统一忽略。
+/.win11test/
+/.intel/
+/.screenshots/
+/.lx-source-test/
+/.zc/
+/.askpass/
+/.cpuid/
+/.devhome-plugin/
+/.*.sh
+/.*.ps1
+/.glass-log.txt
+/.postreboot-checklist.md
+/*.zip
+/query
+
+# 安卓/WinUI 联调时抓的本地界面截图与 HTML 草稿（未在文档中引用，仅本机查看）
+/design/after-*.png
+/design/android-*.png
+/design/file-browser-sheet-final.png
+/design/ingest-*.png
+/design/landscape-after.png
+/design/landscape-final.png
+/design/landscape-shelf.png
+/design/picker-*.png
+/design/playlist-*.png
+/design/remote-screen-new.png
+/design/result-*.png
+/design/shared-*.png
+/design/sheet-*.png
+/design/songs-*.png
+/design/folder-sync/
+/design/network-sync/
+/design/remote-audio-sync/
+/design/settings-sync/
