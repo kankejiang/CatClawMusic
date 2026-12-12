@@ -27,7 +27,6 @@ public sealed partial class ShellWindow : Window
     private bool _manualDark;
     private string? _pendingSearchQuery;
     private IntPtr _hwnd;
-    private Interop.ThinAcrylicBackdrop? _backdrop;
 
     public ShellWindow()
     {
@@ -80,23 +79,22 @@ public sealed partial class ShellWindow : Window
     }
 
     /// <summary>
-    /// 官方 SystemBackdrop 用法：窗口底板用桌面亚克力（可透视/模糊窗口后方内容），
-    /// 系统不支持时降级到 Mica；两者都不可用则退回纯色。
+    /// 窗口底板按官方文档：优先 Mica（Win11 推荐的基础层材质），不支持时退到桌面亚克力，
+    /// 都不支持则退回纯色。侧栏/播放条的玻璃感由 AcrylicBrush（in-app acrylic）负责。
     /// </summary>
     private void ApplyWindowBackdrop()
     {
         try
         {
-            if (DesktopAcrylicController.IsSupported())
-            {
-                _backdrop = new Interop.ThinAcrylicBackdrop();
-                SystemBackdrop = _backdrop;
-                App.Trace("Backdrop: ThinAcrylic");
-            }
-            else if (MicaController.IsSupported())
+            if (MicaController.IsSupported())
             {
                 SystemBackdrop = new MicaBackdrop { Kind = MicaKind.Base };
-                App.Trace("Backdrop: Mica (acrylic unsupported)");
+                App.Trace("Backdrop: Mica");
+            }
+            else if (DesktopAcrylicController.IsSupported())
+            {
+                SystemBackdrop = new DesktopAcrylicBackdrop();
+                App.Trace("Backdrop: DesktopAcrylic (mica unsupported)");
             }
             else
             {
@@ -270,7 +268,6 @@ public sealed partial class ShellWindow : Window
             ? new SolidColorBrush(Color.FromArgb(0xE6, 0x0B, 0x0C, 0x10))
             : new SolidColorBrush(Colors.Transparent);
         RootGrid.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
-        _backdrop?.ApplyTheme(dark);
         if (_hwnd != IntPtr.Zero) Interop.DwmEffects.UseDarkMode(_hwnd, dark);
 
         // 新设计令牌
@@ -284,8 +281,13 @@ public sealed partial class ShellWindow : Window
         SetBrush("AppSurfaceSolidBrush", dark ? Color.FromArgb(0xFF, 0x17, 0x1C, 0x26) : Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
         SetBrush("AppSurfaceHoverBrush", dark ? Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xF5, 0xFF, 0xFF, 0xFF));
         SetBrush("AppSurfaceSunkenBrush", dark ? Color.FromArgb(0x38, 0x00, 0x00, 0x00) : Color.FromArgb(0x0A, 0x00, 0x00, 0x00));
-        SetBrush("AppSidebarBrush", dark ? Color.FromArgb(0xB8, 0x1A, 0x1F, 0x2A) : Color.FromArgb(0xD9, 0xFF, 0xFF, 0xFF));
-        SetBrush("AppPlayerBarBrush", dark ? Color.FromArgb(0xC8, 0x1A, 0x1F, 0x2A) : Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
+        // 亚克力画刷不能改 Color，改 Tint 四元组（文档：自定义 Tint 后需自己跟随主题）。
+        SetAcrylic("AppSidebarBrush", dark ? Color.FromArgb(0xFF, 0x1A, 0x1F, 0x2A) : Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF),
+            tintOpacity: dark ? 0.55 : 0.28, luminosityOpacity: dark ? 0.35 : 0.78,
+            fallback: dark ? Color.FromArgb(0xFF, 0x12, 0x16, 0x1D) : Color.FromArgb(0xFF, 0xF3, 0xF5, 0xF9));
+        SetAcrylic("AppPlayerBarBrush", dark ? Color.FromArgb(0xFF, 0x1A, 0x1F, 0x2A) : Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF),
+            tintOpacity: dark ? 0.60 : 0.35, luminosityOpacity: dark ? 0.40 : 0.85,
+            fallback: dark ? Color.FromArgb(0xFF, 0x12, 0x16, 0x1D) : Color.FromArgb(0xFF, 0xF5, 0xF7, 0xFB));
         SetBrush("AppBorderBrush", dark ? Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x1A, 0x00, 0x00, 0x00));
         SetBrush("AppBorderStrongBrush", dark ? Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x2E, 0x00, 0x00, 0x00));
         SetBrush("AppDividerBrush", dark ? Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x12, 0x00, 0x00, 0x00));
@@ -307,6 +309,22 @@ public sealed partial class ShellWindow : Window
         if (Application.Current.Resources.TryGetValue(key, out object? value) && value is SolidColorBrush brush)
         {
             brush.Color = color;
+        }
+    }
+
+    private static void SetAcrylic(
+        string key,
+        Color tintColor,
+        double tintOpacity,
+        double luminosityOpacity,
+        Color fallback)
+    {
+        if (Application.Current.Resources.TryGetValue(key, out object? value) && value is AcrylicBrush brush)
+        {
+            brush.TintColor = tintColor;
+            brush.TintOpacity = tintOpacity;
+            brush.TintLuminosityOpacity = luminosityOpacity;
+            brush.FallbackColor = fallback;
         }
     }
 

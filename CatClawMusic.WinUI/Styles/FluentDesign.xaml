@@ -15,12 +15,16 @@
     <SolidColorBrush x:Key="AppAccentStrongBrush" Color="#4453E0" />
     <SolidColorBrush x:Key="AppAccentWeakBrush" Color="#1F5B6CFF" />
     <SolidColorBrush x:Key="AppAccentWeakStrongBrush" Color="#335B6CFF" />
-    <SolidColorBrush x:Key="AppSurfaceBrush" Color="#E8FFFFFF" />
+    <SolidColorBrush x:Key="AppSurfaceBrush" Color="#E0FFFFFF" />
     <SolidColorBrush x:Key="AppSurfaceSolidBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="AppSurfaceHoverBrush" Color="#F5FFFFFF" />
     <SolidColorBrush x:Key="AppSurfaceSunkenBrush" Color="#0A000000" />
-    <SolidColorBrush x:Key="AppSidebarBrush" Color="#D9FFFFFF" />
-    <SolidColorBrush x:Key="AppPlayerBarBrush" Color="#E6FFFFFF" />
+    <!--
+      亚克力（in-app acrylic）：文档建议 Mica 打底、Acrylic 只给侧栏/播放条这类支撑面。
+      这里的 AcrylicBrush 模糊的是应用自身内容，透出的是窗口的 Mica 底板。
+    -->
+    <AcrylicBrush x:Key="AppSidebarBrush" TintColor="#FFFFFF" TintOpacity="0.28" TintLuminosityOpacity="0.78" FallbackColor="#F3F5F9" />
+    <AcrylicBrush x:Key="AppPlayerBarBrush" TintColor="#FFFFFF" TintOpacity="0.35" TintLuminosityOpacity="0.85" FallbackColor="#F5F7FB" />
     <SolidColorBrush x:Key="AppTitleBarBrush" Color="Transparent" />
     <SolidColorBrush x:Key="AppBorderBrush" Color="#1A000000" />
     <SolidColorBrush x:Key="AppBorderStrongBrush" Color="#2E000000" />

@@ -372,3 +372,15 @@
 2. 全量页面终检补齐（深色设置页等）。
 3. 可选：LibraryHubPage 归并或接入入口。
 4. 可选：导航/播放条动效统一 review。
+
+## 毛玻璃修复（Mica + AcrylicBrush）
+
+按 [Apply Mica or Acrylic materials](https://learn.microsoft.com/windows/apps/develop/ui/system-backdrops) 与 [Acrylic material](https://learn.microsoft.com/windows/apps/design/style/acrylic) 调整材质用法：
+
+- 窗口底板改为 `MicaBackdrop`（文档推荐的 Win11 基础层材质）；不支持时退回 `DesktopAcrylicBackdrop`，再退回纯色。原先自绘的 `ThinAcrylicBackdrop` 已删除（其控制器配置在 `AddSystemBackdropTarget` 之前设置，且 `Kind` 从未设为 Thin）。
+- 侧栏 `AppSidebarBrush`、播放条 `AppPlayerBarBrush` 改为 `AcrylicBrush`（in-app acrylic），`ApplyShellTheme` 统一更新 `TintColor / TintOpacity / TintLuminosityOpacity / FallbackColor`。
+- 内容卡 `AppSurfaceBrush` 由 `#E8FFFFFF` 降到 `#E0FFFFFF`，让 Mica 底板透出一点层次；内容主体仍保持高不透明度以保证可读性。
+- 移除已无代码引用的 `LiquidGlass`、`SkiaSharp.Views.WinUI`、`System.Drawing.Common` 依赖。
+
+> **环境提醒**：RDP 远程会话 + 虚拟显卡（本次验证机为 QEMU + GameViewer/Remote Display Adapter）下，Windows 会禁用 Mica/Acrylic（实测系统「设置」应用的 `DWMWA_SYSTEMBACKDROP_TYPE` 也是 NONE，界面为纯色）。该环境只能看到 `FallbackColor`，材质观感需在真机验证。
+
