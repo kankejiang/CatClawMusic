@@ -3,6 +3,7 @@ package com.catclaw.music.kt.data.db.sync
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.catclaw.music.kt.data.sync.SyncLayout
 
 /**
  * 一个「本地文件夹 ⇄ 网络文件夹」同步对。
@@ -16,8 +17,17 @@ data class SyncPairEntity(
     @ColumnInfo(name = "Name") val name: String,
     /** 对应主库 `ConnectionProfiles.Id`，当前只允许 WebDAV */
     @ColumnInfo(name = "ConnectionId") val connectionId: Int,
-    /** SAF 目录 URI（持久化权限由页面负责申请） */
+    /**
+     * 旧版本的单个本机目录字段。
+     *
+     * 保留它是为了兼容已经建立过的同步对；新代码读写 [localRoots]，
+     * 这个列只存第一个目录，避免升级时重建表。
+     */
     @ColumnInfo(name = "LocalRootUri") val localRootUri: String,
+    /** 本机目录列表，换行分隔；兼容路径和 SAF 树 URI。 */
+    @ColumnInfo(name = "LocalRoots") val localRoots: String = "",
+    /** 多个本机目录在 NAS 上的排布，见 [SyncLayout]。 */
+    @ColumnInfo(name = "LayoutMode") val layoutMode: Int = SyncLayout.MERGE,
     /** WebDAV 目录路径，例如 `/Music` */
     @ColumnInfo(name = "RemoteRootPath") val remoteRootPath: String,
     /** 自动同步开关 */
@@ -41,7 +51,7 @@ data class SyncPairEntity(
  * 上次成功同步后的文件指纹。
  *
  * 自动同步靠它判断「另一边删除的文件，是正常删除还是还没同步的新增」；
- * 第一版先把表建好，引擎接入时直接使用，避免第二次改 schema。
+ * 子目录模式的相对路径带 `<子目录>/` 前缀，不同挂载点的同名文件不会互相覆盖基线。
  */
 @Entity(tableName = "SyncFiles", primaryKeys = ["PairId", "RelativePath"])
 data class SyncFileEntity(

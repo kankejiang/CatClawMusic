@@ -41,13 +41,17 @@ class PathSyncTree(rootPath: String) : SyncTree {
         FileInputStream(file)
     }
 
-    override suspend fun write(relativePath: String, input: InputStream, size: Long) = withContext(Dispatchers.IO) {
+    override suspend fun write(relativePath: String, input: InputStream, size: Long): SyncFileInfo = withContext(Dispatchers.IO) {
         val file = resolve(relativePath)
         file.parentFile?.mkdirs()
         FileOutputStream(file).use { output ->
             input.use { it.copyTo(output) }
         }
-        Unit
+        SyncFileInfo(
+            relativePath = relativePath,
+            size = file.length(),
+            modifiedSeconds = file.lastModified() / 1000L,
+        )
     }
 
     override suspend fun delete(relativePath: String) = withContext(Dispatchers.IO) {

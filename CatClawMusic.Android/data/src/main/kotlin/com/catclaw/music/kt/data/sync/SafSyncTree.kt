@@ -59,7 +59,7 @@ class SafSyncTree(
             ?: throw IOException("无法读取本机文件: $relativePath")
     }
 
-    override suspend fun write(relativePath: String, input: InputStream, size: Long) = withContext(Dispatchers.IO) {
+    override suspend fun write(relativePath: String, input: InputStream, size: Long): SyncFileInfo = withContext(Dispatchers.IO) {
         val parent = ensureParent(relativePath)
         val name = relativePath.substringAfterLast('/')
         val existing = parent.findFile(name)
@@ -71,7 +71,11 @@ class SafSyncTree(
         context.contentResolver.openOutputStream(file.uri, "wt")?.use { output ->
             input.use { it.copyTo(output) }
         } ?: throw IOException("无法写入本机文件: $relativePath")
-        Unit
+        SyncFileInfo(
+            relativePath = relativePath,
+            size = file.length(),
+            modifiedSeconds = file.lastModified() / 1000L,
+        )
     }
 
     override suspend fun delete(relativePath: String) = withContext(Dispatchers.IO) {

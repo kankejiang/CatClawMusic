@@ -49,7 +49,19 @@ class WebDavSyncTree(
     override suspend fun list(): List<SyncFileInfo> = withContext(Dispatchers.IO) {
         ensureConnected()
         val normalizedRoot = normalize(rootPath)
-        client.listAll(encodePath(normalizedRoot))
+        val entries = try {
+            client.listAll(encodePath(normalizedRoot))
+        } catch (e: IOException) {
+            // 分子目录模式首次同步时远端子目录可能还没建；MKCOL 由 Runner 提前做，
+            // 这里再把 404/409 当成空目录兜底，避免把「还没建」误判成网络故障。
+            val message = e.message.orEmpty()
+            if (message.contains("HTTP 404") || message.contains("HTTP 409")) {
+                emptyList()
+            } else {
+                throw e
+            }
+        }
+        entries
             .asSequence()
             .filter { !it.isDirectory }
             .map { file ->
@@ -62,6 +74,13 @@ class WebDavSyncTree(
             }
             .filter { it.relativePath.isNotBlank() }
             .toList()
+    }
+
+    /** 提前建好同步根目录；已存在时 WebDAV 返回 405/409，由 [mkcol] 吞掉。 */
+    suspend fun ensureDirectory() = withContext(Dispatchers.IO) {
+        ensureConnected()
+        val normalized = normalize(rootPath)
+        if (normalized != "/") mkcol(normalized)
     }
 
     override suspend fun openRead(relativePath: String): InputStream = withContext(Dispatchers.IO) {
@@ -84,7 +103,7 @@ class WebDavSyncTree(
         }
     }
 
-    override suspend fun write(relativePath: String, input: InputStream, size: Long) = withContext(Dispatchers.IO) {
+    override suspend fun write(relativePath: String, input: InputStream, size: Long): SyncFileInfo = withContext(Dispatchers.IO) {
         ensureConnected()
         ensureParent(relativePath)
         val name = relativePath.substringAfterLast('/')
@@ -101,6 +120,14 @@ class WebDavSyncTree(
             .build()
         http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} 上传 ${relativePath}")
+            SyncFileInfo(
+                relativePath = relativePath,
+                size = size,
+                // PUT 不保证返回 Last-Modified；etag 有就用，没有就标记未知（0），
+                // 避免拿源侧时间当远端时间导致下次同步重传。
+                modifiedSeconds = 0,
+                etag = response.header("ETag")?.trim()?.trim('"')?.ifBlank { null },
+            )
         }
     }
 

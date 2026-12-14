@@ -38,20 +38,22 @@ class NetworkSyncRepository @Inject constructor(
     fun observePairs(): Flow<List<SyncPairEntity>> = syncDao.observePairs()
 
     suspend fun save(pair: SyncPairEntity): SyncPairEntity {
-        val previous = if (pair.id > 0) syncDao.pair(pair.id) else null
+        val normalized = pair.withRootPaths(pair.rootPaths())
+        val previous = if (normalized.id > 0) syncDao.pair(normalized.id) else null
         val rootsChanged = previous != null && (
-            previous.localRootUri != pair.localRootUri ||
-                previous.remoteRootPath != pair.remoteRootPath ||
-                previous.connectionId != pair.connectionId
+            previous.rootPaths() != normalized.rootPaths() ||
+                previous.remoteRootPath != normalized.remoteRootPath ||
+                previous.connectionId != normalized.connectionId ||
+                previous.layoutMode != normalized.layoutMode
             )
         if (rootsChanged) {
             // 换目录后旧基线全部失效；不清掉会让新目录里的文件被当成“远端删除”。
-            syncDao.clearFiles(pair.id)
+            syncDao.clearFiles(normalized.id)
         }
         val toSave = if (rootsChanged) {
-            pair.copy(firstSyncDone = false, lastSyncAt = 0, lastResult = null)
+            normalized.copy(firstSyncDone = false, lastSyncAt = 0, lastResult = null)
         } else {
-            pair
+            normalized
         }
         val id = syncDao.upsertPair(toSave)
         return toSave.copy(id = if (toSave.id > 0) toSave.id else id)
@@ -72,7 +74,15 @@ class NetworkSyncRepository @Inject constructor(
         pairId: Long,
         direction: SyncDirection? = null,
         deletePolicy: SyncDeletePolicy = SyncDeletePolicy.MIRROR,
-    ): SyncReport = runner.run(pairId, direction, deletePolicy)
+        conflictResolver: ConflictResolver? = null,
+        onProgress: (SyncProgress) -> Unit = {},
+    ): SyncReport = runner.run(
+        pairId = pairId,
+        direction = direction,
+        deletePolicy = deletePolicy,
+        conflictResolver = conflictResolver,
+        onProgress = onProgress,
+    )
 
     /** NAS 文件夹选择器用：只列子目录，不把文件塞进选择列表。 */
     suspend fun remoteFolders(profile: ConnectionProfile, path: String): List<RemoteFolder> =

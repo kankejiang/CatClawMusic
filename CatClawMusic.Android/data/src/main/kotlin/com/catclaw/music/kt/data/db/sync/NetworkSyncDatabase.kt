@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * 网络同步专用库。
@@ -13,7 +15,7 @@ import androidx.room.RoomDatabase
  */
 @Database(
     entities = [SyncPairEntity::class, SyncFileEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class NetworkSyncDatabase : RoomDatabase() {
@@ -25,7 +27,23 @@ abstract class NetworkSyncDatabase : RoomDatabase() {
 
         fun create(context: Context): NetworkSyncDatabase =
             Room.databaseBuilder(context.applicationContext, NetworkSyncDatabase::class.java, NAME)
+                .addMigrations(MIGRATION_1_2)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
+
+        /**
+         * v1 只有单个 `LocalRootUri`。升级时保留同步对，把旧目录写进新的
+         * `LocalRoots`，并默认按「合并到同一目录」解释，行为和旧版一致。
+         */
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE SyncPairs ADD COLUMN LocalRoots TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE SyncPairs ADD COLUMN LayoutMode INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "UPDATE SyncPairs SET LocalRoots = LocalRootUri " +
+                        "WHERE LocalRoots = '' AND LocalRootUri <> ''",
+                )
+            }
+        }
     }
 }

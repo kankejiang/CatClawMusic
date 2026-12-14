@@ -51,6 +51,29 @@ object RemoteAuthDataSources {
      */
     fun configureLimitMb(mb: Int) {
         cacheMaxBytes = mb.coerceAtLeast(64).toLong() * 1024L * 1024L
+        trimToLimit()
+    }
+
+    /**
+     * 立即按新上限淘汰最旧的 span。
+     *
+     * `LeastRecentlyUsedCacheEvictor` 的上限是构造时固定的；设置页调小上限后，
+     * 如果只改字段不主动裁剪，旧缓存会一直占着（用户看到的就是"设了 500MB 却用了 1GB"）。
+     * 这里按 `lastTouchTimestamp` 从旧到新删，直到回到上限内。
+     * 正在被读写的 span 删不掉时跳过，下一次写入会继续由 evictor 处理。
+     */
+    fun trimToLimit() {
+        val cache = synchronized(this) { playerCache } ?: return
+        val limit = cacheMaxBytes
+        if (cache.cacheSpace <= limit) return
+        val spans = runCatching {
+            cache.keys.flatMap { key -> cache.getCachedSpans(key) }
+                .sortedBy { span -> span.lastTouchTimestamp }
+        }.getOrDefault(emptyList())
+        for (span in spans) {
+            if (cache.cacheSpace <= limit) break
+            runCatching { cache.removeSpan(span) }
+        }
     }
 
     /**
@@ -73,7 +96,14 @@ object RemoteAuthDataSources {
      */
     fun clearCache() {
         val cache = synchronized(this) { playerCache } ?: return
-        runCatching { cache.keys.toList().forEach { cache.removeResource(it) } }
+        runCatching {
+            cache.keys.toList().forEach { key ->
+                cache.getCachedSpans(key).toList().forEach { span ->
+                    runCatching { cache.removeSpan(span) }
+                }
+                runCatching { cache.removeResource(key) }
+            }
+        }
     }
 
     /**

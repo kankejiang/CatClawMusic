@@ -257,12 +257,9 @@
     <string name="lyric_remove_empty">智能删除空行</string>
     <string name="lyric_remove_empty_desc">紧凑显示，移除歌词中的空行</string>
     <string name="lyric_font">歌词字号</string>
-    <string name="cache_used">已用 %1$s / 上限 %2$d MB</string>
+    <string name="cache_used_playback">播放缓存 %1$s / 上限 %2$d MB</string>
+    <string name="cache_other_and_downloads">其他缓存 %1$s MB · 下载 %2$s MB（不计入上限）</string>
     <string name="cache_dir">下载目录：%1$s</string>
-    <string name="migrate_downloads">迁移旧下载</string>
-    <string name="migrate_downloads_hint">把旧版本私有目录里的歌搬进公共目录，并刷新媒体库</string>
-    <string name="migrate_downloads_none">没有需要迁移的文件</string>
-    <string name="migrate_downloads_done">已迁移 %1$d 首，失败 %2$d 首</string>
     <string name="appearance_bg_startup">背景与启动</string>
     <string name="startup_page">启动页</string>
     <string name="startup_library">音乐库</string>

@@ -27,6 +27,7 @@ import com.catclaw.music.kt.data.sync.NetworkSyncRepository
 import com.catclaw.music.kt.ui.theme.ThemeStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
@@ -89,13 +90,23 @@ class SettingsViewModel @Inject constructor(
 
     val cacheSizeMb: StateFlow<Int> = cacheSettings.sizeMb
 
+    /**
+     * 缓存/下载分开统计：上限只约束播放缓存，下载文件是用户主动保存的，不该算进这个上限。
+     * 以前把两者加在一起显示，才出现"上限 500MB、已用 1.2GB"的假象。
+     */
+    data class CacheUsage(
+        val playbackBytes: Long = 0L,
+        val otherCacheBytes: Long = 0L,
+        val downloadBytes: Long = 0L,
+    )
+
     /** 缓存占用与下载目录都要现算，所以做成手动刷新的快照而不是 Flow */
-    private val _cacheUsage = MutableStateFlow(0L)
-    val cacheUsageBytes: StateFlow<Long> = _cacheUsage.asStateFlow()
+    private val _cacheUsage = MutableStateFlow(CacheUsage())
+    val cacheUsage: StateFlow<CacheUsage> = _cacheUsage.asStateFlow()
 
     fun refreshCacheUsage() {
         viewModelScope.launch(Dispatchers.IO) {
-            _cacheUsage.value = cacheDirBytes() + downloader.directorySizeBytes()
+            _cacheUsage.value = currentUsage()
         }
     }
 
@@ -108,18 +119,12 @@ class SettingsViewModel @Inject constructor(
         RemoteAuthDataSources.configureLimitMb(mb)
     }
 
-    /**
-     * 已用 = 整个 `cacheDir`（播放缓存 / 音乐缓存 / 图片缓存 / 诊断包）+ 下载目录。
-     *
-     * 之前只算「音乐缓存 + 下载目录」，而真正占地方的是 media3 的 `player_cache`
-     * （固定 1GB 上限，能涨到 1GB 以上）—— 于是设置页显示「已用 0.0」，
-     * 系统存储页却显示本应用缓存 1.07GB。
-     */
+    /** 应用私有缓存目录（`cacheDir`）总大小；下载目录单独统计，不属于缓存。 */
     private fun cacheDirBytes(): Long = runCatching {
         context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
     }.getOrDefault(0L)
 
-    /** 清除缓存 —— **必须与上面那个数字覆盖同一批东西**（见 [refreshCacheUsage]）。 */
+    /** 清除缓存：只清应用私有缓存，不动公共下载目录里的音乐。 */
     fun clearCaches() {
         viewModelScope.launch(Dispatchers.IO) {
             audioCache.clear()
@@ -127,10 +132,27 @@ class SettingsViewModel @Inject constructor(
             // 只删文件会把索引指向「有长度、没内容」的坏数据
             RemoteAuthDataSources.clearCache()
             clearOtherCacheDirs()
-            downloader.clearCache()
-            _cacheUsage.value = cacheDirBytes() + downloader.directorySizeBytes()
+            RemoteAuthDataSources.trimToLimit()
+            _cacheUsage.value = currentUsage()
         }
     }
+
+    private fun currentUsage(): CacheUsage {
+        val totalCache = cacheDirBytes()
+        val playback = playbackCacheBytes()
+        return CacheUsage(
+            playbackBytes = playback,
+            otherCacheBytes = (totalCache - playback).coerceAtLeast(0L),
+            downloadBytes = downloader.directorySizeBytes(),
+        )
+    }
+
+    private fun playbackCacheBytes(): Long = runCatching {
+        File(context.cacheDir, RemoteAuthDataSources.CACHE_DIR_NAME)
+            .walkTopDown()
+            .filter { it.isFile }
+            .sumOf { it.length() }
+    }.getOrDefault(0L)
 
     /**
      * 两个由各自组件负责的缓存目录已单独清理，剩下的大多是图片缓存、诊断包、临时文件，
@@ -144,24 +166,6 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun downloadDirectory(): String = downloader.directoryPath()
-
-    /** 「迁移旧下载」的结果提示；null 表示本次进入页面还没点过 */
-    private val _migrateNotice = MutableStateFlow<String?>(null)
-    val migrateNotice: StateFlow<String?> = _migrateNotice.asStateFlow()
-
-    /** 把旧版私有目录里的下载搬到公共目录（迁移期间不阻塞 UI），完成后刷新占用并给出结果 */
-    fun migrateLegacyDownloads() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val (moved, failed) = downloader.migrateLegacyDownloads()
-            val notice = if (moved == 0 && failed == 0) {
-                context.getString(com.catclaw.music.kt.R.string.migrate_downloads_none)
-            } else {
-                context.getString(com.catclaw.music.kt.R.string.migrate_downloads_done, moved, failed)
-            }
-            withContext(Dispatchers.Main) { _migrateNotice.value = notice }
-            _cacheUsage.value = cacheDirBytes() + downloader.directorySizeBytes()
-        }
-    }
 
     val startupIndex: StateFlow<Int> = appearance.startupIndex
     val monetEnabled: StateFlow<Boolean> = appearance.monetEnabled

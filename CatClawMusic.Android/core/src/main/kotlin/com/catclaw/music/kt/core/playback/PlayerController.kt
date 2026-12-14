@@ -470,6 +470,9 @@ class PlayerController(
             return
         }
         val next = !player.playWhenReady
+        // 报错/恢复失败后播放器会停在 IDLE；只翻 playWhenReady 不会重新加载，
+        // 表现就是按钮一直是 ▶、日志 playing=true、点几次都没反应。
+        if (next && player.playbackState == Player.STATE_IDLE) player.prepare()
         player.playWhenReady = next
         // 恢复播放前确认链接新鲜：冷启动恢复的队列全是 outer 占位，
         // 直接播会卡在 302/HTML 上（用户看到的就是"点了播放一直不动"）
@@ -480,6 +483,7 @@ class PlayerController(
 
     override fun resume() {
         queue.currentSong?.let { ensureCurrentDirect() }
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
         player.play()
     }
 
@@ -701,6 +705,7 @@ class PlayerController(
             }
         } else {
             player.seekTo(index, resumeAtMs)
+            if (player.playbackState == Player.STATE_IDLE) player.prepare()
             player.playWhenReady = true
             publish(song)
         }

@@ -255,14 +255,11 @@
     <string name="lyric_remove_empty">Remove empty lines</string>
     <string name="lyric_remove_empty_desc">Compact view, removes empty lyric lines</string>
     <string name="lyric_font">Lyric font size</string>
-    <string name="cache_used">Used %1$s of %2$d MB</string>
+    <string name="cache_used_playback">Playback cache %1$s of %2$d MB</string>
+    <string name="cache_other_and_downloads">Other cache %1$s MB · Downloads %2$s MB (not counted)</string>
     <string name="cache_dir">Download folder: %1$s</string>
     <string name="lx_music_entry">LX Music</string>
     <string name="lx_music_entry_sub">Kuwo / Kugou / QQ / Netease / Migu</string>
-    <string name="migrate_downloads">Migrate old downloads</string>
-    <string name="migrate_downloads_hint">Move songs from the old private folder into the public folder and rescan the media library</string>
-    <string name="migrate_downloads_none">Nothing to migrate</string>
-    <string name="migrate_downloads_done">Migrated %1$d songs, %2$d failed</string>
     <string name="appearance_bg_startup">Background &amp; startup</string>
     <string name="startup_page">Start page</string>
     <string name="startup_library">Library</string>

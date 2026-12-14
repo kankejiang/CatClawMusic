@@ -111,15 +111,24 @@ internal fun GeneralSettingsScreen(onBack: () -> Unit, viewModel: SettingsViewMo
 
         Section(title = stringResource(R.string.CacheSize), color = secondary) {
             LaunchedEffect(Unit) { viewModel.refreshCacheUsage() }
-            val usage by viewModel.cacheUsageBytes.collectAsStateWithLifecycle()
+            val usage by viewModel.cacheUsage.collectAsStateWithLifecycle()
             val limitMb by viewModel.cacheSizeMb.collectAsStateWithLifecycle()
             Text(
                 text = stringResource(
-                    R.string.cache_used,
-                    String.format(java.util.Locale.getDefault(), "%.1f", usage / 1048576.0),
+                    R.string.cache_used_playback,
+                    String.format(java.util.Locale.getDefault(), "%.1f", usage.playbackBytes / 1048576.0),
                     limitMb,
                 ),
                 style = MaterialTheme.typography.bodyMedium,
+                color = secondary,
+            )
+            Text(
+                text = stringResource(
+                    R.string.cache_other_and_downloads,
+                    String.format(java.util.Locale.getDefault(), "%.1f", usage.otherCacheBytes / 1048576.0),
+                    String.format(java.util.Locale.getDefault(), "%.1f", usage.downloadBytes / 1048576.0),
+                ),
+                style = MaterialTheme.typography.bodySmall,
                 color = secondary,
             )
             SliderRow(
@@ -136,17 +145,6 @@ internal fun GeneralSettingsScreen(onBack: () -> Unit, viewModel: SettingsViewMo
                 hint = stringResource(R.string.cache_dir, viewModel.downloadDirectory()),
                 onClick = { viewModel.clearCaches() },
             )
-            // 2.1.0 起下载统一落到公共目录；旧版本私有目录里的歌要能一键搬过去
-            ClickableRow(
-                title = stringResource(R.string.migrate_downloads),
-                value = "",
-                hint = stringResource(R.string.migrate_downloads_hint),
-                onClick = { viewModel.migrateLegacyDownloads() },
-            )
-            val migrateNotice by viewModel.migrateNotice.collectAsStateWithLifecycle()
-            migrateNotice?.let {
-                Text(it, fontSize = 12.sp, color = secondary, modifier = Modifier.padding(top = 6.dp))
-            }
         }
 
         Section(title = stringResource(R.string.DangerZone), color = secondary) {

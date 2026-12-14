@@ -34,7 +34,7 @@ data class DownloadTask(
 )
 
 /**
- * 远程曲下载到应用私有的 downloads 目录，完成后在 CachedSongs 记账
+ * 远程曲下载到公共目录 `CatClawMusic/Music`，完成后在 CachedSongs 记账
  * （该表在 C# 侧就是「网络曲 → 本地文件」的映射，供缓存大小与清空缓存用，
  * 不参与选路：播放仍然走远程 URL，与 MAUI 行为一致）。
  */
@@ -67,40 +67,6 @@ class MusicDownloader @Inject constructor(
 
     /** 下载目录的绝对路径，供设置页展示 */
     fun directoryPath(): String = directory.absolutePath
-
-    /**
-     * 把旧版本留在私有目录的下载文件迁到公共目录，并同步 `CachedSongs.LocalPath`。
-     *
-     * @return 成功迁移数 to 失败数（失败逐条跳过，不中断整体迁移）
-     */
-    suspend fun migrateLegacyDownloads(): Pair<Int, Int> {
-        val legacy = File(context.getExternalFilesDir(null), "downloads")
-        if (!legacy.exists()) return 0 to 0
-        val target = directory
-        var moved = 0
-        var failed = 0
-        legacy.listFiles()?.forEach { file ->
-            if (!file.isFile || file.name.endsWith(".part")) return@forEach
-            val dest = File(target, file.name)
-            val ok = runCatching {
-                if (dest.exists()) {
-                    false
-                } else {
-                    file.copyTo(dest, overwrite = false)
-                    file.delete()
-                    true
-                }
-            }.getOrDefault(false)
-            if (ok) {
-                moved++
-                db.libraryDao().updateCachedPath(file.absolutePath, dest.absolutePath)
-                PublicMusicDir.scan(context, dest)
-            } else {
-                failed++
-            }
-        }
-        return moved to failed
-    }
 
     /** 下载目录占用（含未完成的任务） */
     fun directorySizeBytes(): Long = runCatching {
