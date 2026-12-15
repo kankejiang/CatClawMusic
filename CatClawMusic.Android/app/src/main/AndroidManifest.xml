@@ -53,8 +53,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <!-- SMB 局域网设备发现 -->
-    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:minSdkVersion="33" />
+    <!-- 不声明 NEARBY_WIFI_DEVICES：全仓没有 WifiManager / NsdManager / Bluetooth 用法（WebDAV、Navidrome、
+         Subsonic、SMB 都是用户填主机地址后直连），本地网络访问只由 ACCESS_LOCAL_NETWORK 负责，权限面更窄。
+         声明它会让「附近设备」整组都进授权（实测去掉前后 MIUI 页面都是 拒绝 / 始终允许 两项）。 -->
 
     <!-- 猫爪圈局域网发现：Wi-Fi 状态与多播锁 -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
