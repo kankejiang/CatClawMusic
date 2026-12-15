@@ -97,7 +97,7 @@ public sealed class SecondsToTextConverter : IValueConverter
 public sealed class BoolToPlayGlyphConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, string language)
-        => value is true ? "\uE769" : "\uE768";
+        => value is true ? "pause" : "play";
 
     public object ConvertBack(object? value, Type targetType, object? parameter, string language)
         => throw new NotSupportedException();
@@ -106,7 +106,7 @@ public sealed class BoolToPlayGlyphConverter : IValueConverter
 public sealed class BoolToFavoriteGlyphConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, string language)
-        => value is true ? "\uEB52" : "\uEB51";
+        => value is true ? "favorite" : "favorite_border";
 
     public object ConvertBack(object? value, Type targetType, object? parameter, string language)
         => throw new NotSupportedException();
@@ -131,10 +131,10 @@ public sealed class PlayModeToGlyphConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, string language) => value switch
     {
-        CatClawMusic.Core.Playback.PlayMode.SingleRepeat => "\uE8ED",
-        CatClawMusic.Core.Playback.PlayMode.Shuffle => "\uE8B1",
-        CatClawMusic.Core.Playback.PlayMode.ListRepeat => "\uE8EE",
-        _ => "\uE8AB",
+        CatClawMusic.Core.Playback.PlayMode.SingleRepeat => "repeat_one",
+        CatClawMusic.Core.Playback.PlayMode.Shuffle => "shuffle",
+        CatClawMusic.Core.Playback.PlayMode.ListRepeat => "repeat_all",
+        _ => "repeat_all",
     };
 
     public object ConvertBack(object? value, Type targetType, object? parameter, string language)

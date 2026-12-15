@@ -23,8 +23,6 @@ public sealed partial class ShellWindow : Window
     public ShellViewModel ViewModel { get; }
 
     private bool _hideChrome;
-    private bool _darkPage;
-    private bool _manualDark;
     private string? _pendingSearchQuery;
     private IntPtr _hwnd;
 
@@ -107,9 +105,7 @@ public sealed partial class ShellWindow : Window
             SystemBackdrop = null;
             App.Trace($"Backdrop: fallback to solid ({ex.Message})");
         }
-    }
-
-    private void OnRootLoaded(object sender, RoutedEventArgs e)
+    }    private void OnRootLoaded(object sender, RoutedEventArgs e)
     {
         RootGrid.Loaded -= OnRootLoaded;
         App.Trace("ShellWindow loaded, attaching frame");
@@ -128,10 +124,9 @@ public sealed partial class ShellWindow : Window
     {
         _hideChrome = e.SourcePageType == typeof(NowPlayingPage)
             || e.SourcePageType == typeof(FullLyricsPage);
-        _darkPage = e.SourcePageType == typeof(FullLyricsPage);
 
         Sidebar.Visibility = _hideChrome ? Visibility.Collapsed : Visibility.Visible;
-        SidebarColumn.Width = _hideChrome ? new GridLength(0) : new GridLength(252);
+        SidebarColumn.Width = _hideChrome ? new GridLength(0) : new GridLength(88);
         PlayerBar.Visibility = _hideChrome ? Visibility.Collapsed : Visibility.Visible;
         PlayerRow.Height = _hideChrome ? new GridLength(0) : new GridLength(84);
         ContentHost.Margin = _hideChrome ? new Thickness(0) : new Thickness(0);
@@ -212,9 +207,7 @@ public sealed partial class ShellWindow : Window
         App.Trace($"Nav selection: {pageType.Name}");
         ToggleButton[] navs =
         [
-            NavNowPlaying, NavQueue, NavFullLyrics, NavDiscover, NavPlaylists,
-            NavLibrary, NavStatistics, NavOnline, NavDownloads, NavRemote,
-            NavTools, NavBatch, NavAssistant, NavSettings,
+            NavNowPlaying, NavDiscover, NavPlaylists, NavLibrary, NavSettings,
         ];
         foreach (ToggleButton nav in navs)
         {
@@ -223,20 +216,12 @@ public sealed partial class ShellWindow : Window
 
         ToggleButton? selected = pageType switch
         {
-            _ when pageType == typeof(NowPlayingPage) => NavNowPlaying,
-            _ when pageType == typeof(QueuePage) => NavQueue,
-            _ when pageType == typeof(FullLyricsPage) => NavFullLyrics,
+            _ when pageType == typeof(NowPlayingPage) || pageType == typeof(QueuePage)
+                || pageType == typeof(FullLyricsPage) => NavNowPlaying,
             _ when pageType == typeof(DiscoverPage) => NavDiscover,
             _ when pageType == typeof(PlaylistPage) || pageType == typeof(PlaylistDetailPage) => NavPlaylists,
             _ when pageType == typeof(LibraryHubPage) || pageType == typeof(LibraryPage)
                 || pageType == typeof(LibraryDetailPage) || pageType == typeof(SongDetailPage) => NavLibrary,
-            _ when pageType == typeof(StatsPage) => NavStatistics,
-            _ when pageType == typeof(NeteasePage) => NavOnline,
-            _ when pageType == typeof(DownloadsPage) => NavDownloads,
-            _ when pageType == typeof(RemotePage) => NavRemote,
-            _ when pageType == typeof(SongToolsPage) => NavTools,
-            _ when pageType == typeof(BatchPage) => NavBatch,
-            _ when pageType == typeof(AssistantPage) => NavAssistant,
             _ when pageType == typeof(SettingsPage) || pageType == typeof(SettingsSectionPage) => NavSettings,
             _ => null,
         };
@@ -252,47 +237,54 @@ public sealed partial class ShellWindow : Window
         }
     }
 
-    private void OnToggleTheme(object sender, RoutedEventArgs e)
-    {
-        _manualDark = !_manualDark;
-        ApplyShellTheme();
-    }
-
     /// <summary>
     /// 浅色为默认；全屏歌词或手动切换时进入深色。同时更新新设计令牌与旧页面仍在使用的基础画刷。
     /// </summary>
     private void ApplyShellTheme()
     {
-        bool dark = _manualDark || _darkPage;
+        bool dark = false; // 已移除暗色主题：始终使用浅色
         AppTitleBar.Background = dark
             ? new SolidColorBrush(Color.FromArgb(0xE6, 0x0B, 0x0C, 0x10))
             : new SolidColorBrush(Colors.Transparent);
         RootGrid.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
+        AmbientLayer.Opacity = 0.08;
         if (_hwnd != IntPtr.Zero) Interop.DwmEffects.UseDarkMode(_hwnd, dark);
 
         // 新设计令牌
-        SetBrush("AppTextPrimaryBrush", dark ? Color.FromArgb(0xFF, 0xF2, 0xF5, 0xFA) : Color.FromArgb(0xFF, 0x14, 0x1A, 0x26));
-        SetBrush("AppTextSecondaryBrush", dark ? Color.FromArgb(0xFF, 0xB3, 0xBC, 0xCD) : Color.FromArgb(0xFF, 0x4D, 0x58, 0x70));
-        SetBrush("AppTextTertiaryBrush", dark ? Color.FromArgb(0xFF, 0x7F, 0x8A, 0x9F) : Color.FromArgb(0xFF, 0x7C, 0x87, 0x9D));
-        SetBrush("AppAccentBrush", dark ? Color.FromArgb(0xFF, 0x7C, 0x8B, 0xFF) : Color.FromArgb(0xFF, 0x5B, 0x6C, 0xFF));
-        SetBrush("AppAccentStrongBrush", dark ? Color.FromArgb(0xFF, 0x6A, 0x7B, 0xFF) : Color.FromArgb(0xFF, 0x44, 0x53, 0xE0));
-        SetBrush("AppAccentWeakBrush", dark ? Color.FromArgb(0x2E, 0x7C, 0x8B, 0xFF) : Color.FromArgb(0x1F, 0x5B, 0x6C, 0xFF));
-        SetBrush("AppSurfaceBrush", dark ? Color.FromArgb(0xB8, 0x1A, 0x1F, 0x2A) : Color.FromArgb(0xE8, 0xFF, 0xFF, 0xFF));
-        SetBrush("AppSurfaceSolidBrush", dark ? Color.FromArgb(0xFF, 0x17, 0x1C, 0x26) : Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
-        SetBrush("AppSurfaceHoverBrush", dark ? Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xF5, 0xFF, 0xFF, 0xFF));
+        SetBrush("AppTextPrimaryBrush", dark ? Color.FromArgb(0xFF, 0xF2, 0xF5, 0xFA) : Color.FromArgb(0xFF, 0x4A, 0x3A, 0x44));
+        SetBrush("AppTextSecondaryBrush", dark ? Color.FromArgb(0xFF, 0xB3, 0xBC, 0xCD) : Color.FromArgb(0xFF, 0x86, 0x6B, 0x77));
+        SetBrush("AppTextTertiaryBrush", dark ? Color.FromArgb(0xFF, 0x7F, 0x8A, 0x9F) : Color.FromArgb(0xFF, 0xA6, 0x94, 0x9E));
+        SetBrush("AppAccentBrush", dark ? Color.FromArgb(0xFF, 0x7C, 0x8B, 0xFF) : Color.FromArgb(0xFF, 0x9F, 0xB4, 0xD9));
+        SetBrush("AppAccentStrongBrush", dark ? Color.FromArgb(0xFF, 0x6A, 0x7B, 0xFF) : Color.FromArgb(0xFF, 0x6D, 0x80, 0xA8));
+        SetBrush("AppAccentWeakBrush", dark ? Color.FromArgb(0x2E, 0x7C, 0x8B, 0xFF) : Color.FromArgb(0x1F, 0x9F, 0xB4, 0xD9));
+        SetAcrylic("AppSurfaceBrush",
+            dark ? Color.FromArgb(0xFF, 0x1A, 0x1F, 0x2A) : Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF),
+            tintOpacity: 0.22, luminosityOpacity: 0.35,
+            fallback: Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF));
+        SetGradient("AppShellBackgroundBrush", new[]
+        {
+            dark ? Color.FromArgb(0xFF, 0x16, 0x1B, 0x2B) : Color.FromArgb(0xFF, 0xF7, 0xF8, 0xFC),
+            dark ? Color.FromArgb(0xFF, 0x0D, 0x10, 0x17) : Color.FromArgb(0xFF, 0xEF, 0xF2, 0xF9),
+            dark ? Color.FromArgb(0xFF, 0x0F, 0x1A, 0x1E) : Color.FromArgb(0xFF, 0xE6, 0xEA, 0xF4),
+        });
+        SetAcrylic("AppSurfaceSolidBrush",
+            dark ? Color.FromArgb(0xFF, 0x1A, 0x1F, 0x2A) : Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF),
+            tintOpacity: 0.18, luminosityOpacity: 0.30,
+            fallback: Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF));
+        SetBrush("AppSurfaceHoverBrush", Color.FromArgb(0xD9, 0xFF, 0xFF, 0xFF));
         SetBrush("AppSurfaceSunkenBrush", dark ? Color.FromArgb(0x38, 0x00, 0x00, 0x00) : Color.FromArgb(0x0A, 0x00, 0x00, 0x00));
         // 亚克力画刷不能改 Color，改 Tint 四元组（文档：自定义 Tint 后需自己跟随主题）。
         SetAcrylic("AppSidebarBrush", dark ? Color.FromArgb(0xFF, 0x1A, 0x1F, 0x2A) : Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF),
-            tintOpacity: dark ? 0.55 : 0.28, luminosityOpacity: dark ? 0.35 : 0.78,
-            fallback: dark ? Color.FromArgb(0xFF, 0x12, 0x16, 0x1D) : Color.FromArgb(0xFF, 0xF3, 0xF5, 0xF9));
+            tintOpacity: 0.10, luminosityOpacity: 0.18,
+            fallback: Color.FromArgb(0x66, 0xF3, 0xF5, 0xF9));
         SetAcrylic("AppPlayerBarBrush", dark ? Color.FromArgb(0xFF, 0x1A, 0x1F, 0x2A) : Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF),
-            tintOpacity: dark ? 0.60 : 0.35, luminosityOpacity: dark ? 0.40 : 0.85,
-            fallback: dark ? Color.FromArgb(0xFF, 0x12, 0x16, 0x1D) : Color.FromArgb(0xFF, 0xF5, 0xF7, 0xFB));
-        SetBrush("AppBorderBrush", dark ? Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x1A, 0x00, 0x00, 0x00));
-        SetBrush("AppBorderStrongBrush", dark ? Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x2E, 0x00, 0x00, 0x00));
-        SetBrush("AppDividerBrush", dark ? Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x12, 0x00, 0x00, 0x00));
-        SetBrush("AppHoverOverlayBrush", dark ? Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x0F, 0x00, 0x00, 0x00));
-        SetBrush("AppCoverFallbackBrush", dark ? Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x1A, 0x00, 0x00, 0x00));
+            tintOpacity: 0.12, luminosityOpacity: 0.20,
+            fallback: Color.FromArgb(0x66, 0xF5, 0xF7, 0xFB));
+        SetBrush("AppBorderBrush", dark ? Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x1A, 0x4A, 0x3A, 0x44));
+        SetBrush("AppBorderStrongBrush", dark ? Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x2E, 0x4A, 0x3A, 0x44));
+        SetBrush("AppDividerBrush", dark ? Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x12, 0x4A, 0x3A, 0x44));
+        SetBrush("AppHoverOverlayBrush", dark ? Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x0F, 0x4A, 0x3A, 0x44));
+        SetBrush("AppCoverFallbackBrush", dark ? Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x1A, 0x4A, 0x3A, 0x44));
         SetBrush("AppLyricsCardBrush", dark ? Color.FromArgb(0x8C, 0x1A, 0x1F, 0x2A) : Color.FromArgb(0x8C, 0xFF, 0xFF, 0xFF));
         SetGradient("AppNowPlayingBackgroundBrush", new[]
         {

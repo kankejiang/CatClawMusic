@@ -3,6 +3,7 @@
     x:Class="CatClawMusic.WinUI.Views.SongToolsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CatClawMusic.WinUI.Controls"
     xmlns:vm="using:CatClawMusic.WinUI.ViewModels"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -11,7 +12,7 @@
     <Page.Resources>
         <Style x:Key="ToolField" TargetType="TextBox">
             <Setter Property="Height" Value="40" />
-            <Setter Property="Background" Value="{StaticResource AppSurfaceSunkenBrush}" />
+            <Setter Property="Background" Value="#144A3A44" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Padding" Value="12,0" />
@@ -30,18 +31,24 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- 页面标题 -->
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Margin="0,0,0,14">
-            <Button Width="34" Height="34" Padding="0" Style="{StaticResource AppIconButtonStyle}"
-                    Command="{x:Bind ViewModel.GoBackCommand}" VerticalAlignment="Top">
-                <FontIcon Glyph="&#xE76B;" FontSize="14" />
+        <!-- 页面标题（Android BackTile 44 + 22 Bold + 13 副标） -->
+        <Grid Grid.Row="0" ColumnSpacing="10" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button Width="44" Height="44" Padding="0" CornerRadius="14"
+                    Background="#1A4A3A44" BorderBrush="#294A3A44" BorderThickness="1"
+                    Command="{x:Bind ViewModel.GoBackCommand}" ToolTipService.ToolTip="返回" AutomationProperties.Name="返回">
+                <controls:AppIcon Icon="arrow_back" Width="22" Height="22" Foreground="{StaticResource AppTextPrimaryBrush}" />
             </Button>
-            <StackPanel Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="{x:Bind ViewModel.Header, Mode=OneWay}" Style="{StaticResource AppPageTitleStyle}" />
-                <TextBlock Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" Style="{StaticResource AppPageSubtitleStyle}"
-                           TextTrimming="CharacterEllipsis" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{x:Bind ViewModel.Header, Mode=OneWay}" FontSize="22" FontWeight="Bold"
+                           Foreground="{StaticResource AppTextPrimaryBrush}" />
+                <TextBlock Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" FontSize="13"
+                           Foreground="{StaticResource AppTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
             </StackPanel>
-        </StackPanel>
+        </Grid>
 
         <Grid Grid.Row="1" ColumnSpacing="16">
             <Grid.ColumnDefinitions>
@@ -49,11 +56,11 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" CornerRadius="12" Background="{StaticResource AppSurfaceSolidBrush}"
-                    BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="16"
+            <Border Grid.Column="0" CornerRadius="12" Background="#1A4A3A44"
+                    BorderBrush="#294A3A44" BorderThickness="1" Padding="16"
                     VerticalAlignment="Top">
                 <StackPanel Spacing="10">
-                    <Border Width="240" Height="240" CornerRadius="16" Background="{StaticResource AppSurfaceSunkenBrush}"
+                    <Border Width="240" Height="240" CornerRadius="16" Background="#144A3A44"
                             HorizontalAlignment="Center">
                         <Image Source="{x:Bind ViewModel.SongCoverPath, Mode=OneWay, Converter={StaticResource PathToImage}}"
                                Stretch="UniformToFill" />
@@ -62,14 +69,14 @@
                                TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{x:Bind ViewModel.SongArtist, Mode=OneWay}" FontSize="12"
                                Foreground="{StaticResource AppTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                    <Border Height="1" Background="{StaticResource AppBorderBrush}" Margin="0,4" />
+                    <Border Height="1" Background="#294A3A44" Margin="0,4" />
                     <TextBlock Text="{x:Bind ViewModel.Message, Mode=OneWay}" FontSize="11" TextWrapping="Wrap"
                                Foreground="{StaticResource AppAccentStrongBrush}" />
                     <Button Style="{StaticResource AppSecondaryButtonStyle}" HorizontalAlignment="Left"
                             IsEnabled="{x:Bind ViewModel.CanShareSong, Mode=OneWay}"
                             Click="OnShareSongClick">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE72D;" FontSize="11" />
+                            <controls:AppIcon  Icon="share"  Width="11" Height="11"/>
                             <TextBlock Text="分享歌曲" />
                         </StackPanel>
                     </Button>
@@ -79,7 +86,7 @@
                             IsEnabled="{x:Bind ViewModel.IsVideoExportIdle, Mode=OneWay}"
                             Click="OnExportLyricVideoClick">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE714;" FontSize="11" />
+                            <controls:AppIcon  Icon="share"  Width="11" Height="11"/>
                             <TextBlock Text="导出歌词视频" />
                         </StackPanel>
                     </Button>
@@ -87,7 +94,7 @@
                                 Visibility="{x:Bind ViewModel.VideoExportActive, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                         <ProgressBar Height="3" Minimum="0" Maximum="1"
                                      Value="{x:Bind ViewModel.VideoExportProgress, Mode=OneWay}"
-                                     Foreground="{StaticResource AppAccentStrongBrush}" Background="{StaticResource AppBorderBrush}" />
+                                     Foreground="{StaticResource AppAccentStrongBrush}" Background="#294A3A44" />
                         <TextBlock Text="{x:Bind ViewModel.VideoExportStatus, Mode=OneWay}" FontSize="10.5"
                                    Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
                         <Button Style="{StaticResource AppSecondaryButtonStyle}" HorizontalAlignment="Left"
@@ -108,15 +115,15 @@
                 </StackPanel>
             </Border>
 
-        <Border Grid.Column="1" CornerRadius="12" Background="{StaticResource AppSurfaceSolidBrush}"
-                BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="18,16">
+        <Border Grid.Column="1" CornerRadius="12" Background="#1A4A3A44"
+                BorderBrush="#294A3A44" BorderThickness="1" Padding="18,16">
             <Grid>
                 <!-- 歌词匹配 -->
                 <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.IsLyrics, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock Text="侧车歌词" FontSize="15" FontWeight="SemiBold" />
                     <TextBlock Text="{x:Bind ViewModel.LyricsPathText, Mode=OneWay}" FontSize="11"
                                Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
-                    <Border CornerRadius="14" Background="{StaticResource AppSurfaceSunkenBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="14">
+                    <Border CornerRadius="14" Background="#144A3A44" BorderBrush="#294A3A44" BorderThickness="1" Padding="14">
                         <StackPanel Spacing="6">
                             <TextBlock Text="待写入文件" FontSize="10.5" Foreground="{StaticResource AppTextSecondaryBrush}" />
                             <TextBlock Text="{x:Bind ViewModel.PendingLyricsText, Mode=OneWay}" FontSize="12"
@@ -134,14 +141,14 @@
                                 Command="{x:Bind ViewModel.ApplyLyricsCommand}">
                             <TextBlock Text="写入同名侧车" FontWeight="SemiBold" />
                         </Button>
-                        <Button Style="{StaticResource AppSecondaryButtonStyle}" Background="{StaticResource AppSurfaceSunkenBrush}"
+                        <Button Style="{StaticResource AppSecondaryButtonStyle}" Background="#144A3A44"
                                 IsEnabled="{x:Bind ViewModel.Busy, Mode=OneWay, Converter={StaticResource BoolToInverse}}"
                                 Command="{x:Bind ViewModel.ApplyEmbeddedLyricsCommand}">
                             <TextBlock Text="写入内嵌标签" />
                         </Button>
                     </StackPanel>
 
-                    <Border Height="1" Background="{StaticResource AppBorderBrush}" Margin="0,4" />
+                    <Border Height="1" Background="#294A3A44" Margin="0,4" />
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -208,11 +215,11 @@
                     <TextBlock Text="本地封面" FontSize="15" FontWeight="SemiBold" />
                     <TextBlock Text="{x:Bind ViewModel.CoverPathText, Mode=OneWay}" FontSize="11"
                                Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" />
-                    <Border Width="150" Height="150" CornerRadius="14" Background="{StaticResource AppSurfaceSunkenBrush}" HorizontalAlignment="Left">
+                    <Border Width="150" Height="150" CornerRadius="14" Background="#144A3A44" HorizontalAlignment="Left">
                         <Image Source="{x:Bind ViewModel.SongCoverPath, Mode=OneWay, Converter={StaticResource PathToImage}}"
                                Stretch="UniformToFill" />
                     </Border>
-                    <Border CornerRadius="14" Background="{StaticResource AppSurfaceSunkenBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="14">
+                    <Border CornerRadius="14" Background="#144A3A44" BorderBrush="#294A3A44" BorderThickness="1" Padding="14">
                         <StackPanel Spacing="6">
                             <TextBlock Text="待写入图片" FontSize="10.5" Foreground="{StaticResource AppTextSecondaryBrush}" />
                             <TextBlock Text="{x:Bind ViewModel.PendingCoverText, Mode=OneWay}" FontSize="12"

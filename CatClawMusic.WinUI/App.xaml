@@ -11,6 +11,14 @@
                 <ResourceDictionary Source="Styles/FluentDesign.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
+            <!-- Android AppAccent（#6D80A8 为浅底对比加深）驱动默认 WinUI 控件（Slider / ToggleSwitch / CheckBox 等） -->
+            <Color x:Key="SystemAccentColor">#6D80A8</Color>
+            <Color x:Key="SystemAccentColorLight1">#7D90B8</Color>
+            <Color x:Key="SystemAccentColorLight2">#8EA2C8</Color>
+            <Color x:Key="SystemAccentColorLight3">#9FB4D9</Color>
+            <Color x:Key="SystemAccentColorDark1">#5D6F97</Color>
+            <Color x:Key="SystemAccentColorDark2">#4E5F86</Color>
+            <Color x:Key="SystemAccentColorDark3">#3F5075</Color>
             <SolidColorBrush x:Key="AppBackgroundBrush" Color="#11141D" />
             <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="TextSecondaryBrush" Color="#CCFFFFFF" />

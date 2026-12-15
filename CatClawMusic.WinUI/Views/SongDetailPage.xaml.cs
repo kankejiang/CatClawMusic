@@ -44,21 +44,12 @@ public sealed partial class SongDetailPage : Page
         };
         flyout.Items.Add(copy);
 
-        if (ViewModel.State.CanEditTags)
-        {
-            var lyrics = new MenuFlyoutItem { Text = "匹配歌词…" };
-            lyrics.Click += (_, _) => ViewModel.OpenTools(SongToolsMode.Lyrics);
-            flyout.Items.Add(lyrics);
-            var cover = new MenuFlyoutItem { Text = "匹配封面…" };
-            cover.Click += (_, _) => ViewModel.OpenTools(SongToolsMode.Cover);
-            flyout.Items.Add(cover);
-            var tags = new MenuFlyoutItem { Text = "编辑标签…" };
-            tags.Click += (_, _) => ViewModel.OpenTools(SongToolsMode.Tags);
-            flyout.Items.Add(tags);
-        }
-
         if (sender is FrameworkElement anchor) flyout.ShowAt(anchor);
     }
 
-    private void OnEditTags(object sender, RoutedEventArgs e) => ViewModel.OpenBatch();
+    private void OnLyricsMatch(object sender, RoutedEventArgs e) => ViewModel.OpenTools(SongToolsMode.Lyrics);
+
+    private void OnCoverMatch(object sender, RoutedEventArgs e) => ViewModel.OpenTools(SongToolsMode.Cover);
+
+    private void OnEditTags(object sender, RoutedEventArgs e) => ViewModel.OpenTools(SongToolsMode.Tags);
 }

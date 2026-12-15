@@ -358,6 +358,23 @@
 - `LibraryHubPage` 为旧资料库入口，导航已直接进入 `LibraryPage`，该页暂留作兼容路由。
 - 部分二级页（`BackupPage`、`SettingsSectionPage` 内若干表单）以令牌迁移为主，未做逐像素重构。
 
+## 毛玻璃（System Backdrop）说明与修复
+
+- 应用按官方文档设置 `SystemBackdrop`：Mica → DesktopAcrylic → 纯色回退；日志可看到 `Backdrop: Mica`。
+- **问题主因**：窗口内容本身几乎不透明 —— 内容卡 88% 白、侧栏/播放条 Acrylic 的 FallbackColor 是全白，且 Shell 没有 Demo 里的 ambient 渐变底；即使系统 Mica 生效，视觉上也被白底盖住，看起来是「平的」。
+- 修复：按 HTML Demo 补回 **ambient 背景层** 并让面板半透明：
+  - 新增 `AppShellBackgroundBrush`：浅色 `#F4F7FF → #EEF1F7 → #EDF7F5`，深色 `#151A26 → #0D1017 → #10191C`，`ApplyShellTheme` 同步切换；
+  - `AppSurfaceBrush` 透明度对齐 Demo（约 78% 白）；侧栏 / 播放条 Acrylic 的 `FallbackColor` 改为半透明（系统材质不可用时也能透出 ambient 渐变，可用时再叠加真实模糊）；
+  - 现在浅色 / 深色下都能看到「渐变底 + 玻璃面板」层次。
+- 截图：`artifacts/ambient-light-pw.png`、`artifacts/ambient-dark-pw.png`。
+
+## 删除暗色主题 + 实时毛玻璃
+
+- **删除暗色主题**：移除标题栏主题切换按钮、`_manualDark` / `_darkPage` 状态与 `OnToggleTheme`，`ApplyShellTheme` 固定浅色（`bool dark = false`）；应用只保留浅色 UI。
+- **实时毛玻璃（去掉静态壁纸）**：删除 `WallpaperBackdrop` / `ApplyWallpaperBackdrop` / `GetDesktopWallpaperPath`，恢复系统 `SystemBackdrop`（Mica → DesktopAcrylic）作为实时底板；窗口透明区域会实时显示窗口后方的桌面内容（会随窗口移动/后方内容变化刷新）。
+- 玻璃面板透明度回调到可读区间：侧栏 Tint 0.10 / Lum 0.18、播放条 0.12 / 0.20、内容卡 0.22 / 0.35、页面卡片 0.18 / 0.30，Fallback 约 40% 白；`AmbientLayer` 8% 薄霜。
+- 验证：build 0 警告 0 错误、测试 1261/1261 全绿；截图 `artifacts/light-only-glass.png`（标题栏已无主题按钮）。
+
 ## 已知问题（下轮修）
 
 1. 侧边栏在 720px 高度下「工具」组需要滚动才能看全（AI 助手被折叠），需要压缩行高或分组折叠。
@@ -384,3 +401,349 @@
 
 > **环境提醒**：RDP 远程会话 + 虚拟显卡（本次验证机为 QEMU + GameViewer/Remote Display Adapter）下，Windows 会禁用 Mica/Acrylic（实测系统「设置」应用的 `DWMWA_SYSTEMBACKDROP_TYPE` 也是 NONE，界面为纯色）。该环境只能看到 `FallbackColor`，材质观感需在真机验证。
 
+
+## 对齐 Android 端重写：图标复用 + 图标栏 + Android 调色板
+
+### 图标：直接复用 Android `res/drawable/ic_*.xml`
+
+- 新增 `Controls/AppIcon.cs`：自定义矢量图标控件，支持 **多路径 / 填充或描边 / 任意 viewport（24、1024、1280×1024）/ Fill+Stroke 叠加**，颜色跟随 `Foreground`。
+- 新增 `Controls/AppIconData.g.cs`（由 Android drawable 自动生成，70 个图标，含 viewport 与 stroke 参数），不再手写 Fluent 字形。
+- 全量替换 WinUI 22 个页面/控件的 219 处 `SymbolIcon` / `FontIcon`：
+  - 静态图标 → `<controls:AppIcon Icon="android_icon_name" />`
+  - 动态图标（播放/暂停、收藏、播放模式、创建按钮、桌面歌词）改为绑定返回 Android 图标名的转换器 / 代码赋值；
+  - 仅窗口标题栏最小化/最大化/关闭保留系统 `FontIcon`（Windows 标准窗口按钮）。
+- 语义映射对齐 Android：正在播放→`play`、发现→`home`、歌单→`playlist`、音乐库→`library`、队列→`playlist`、设置行→`nav_*` 系列等。
+
+### Shell：Android 横屏/桌面图标栏
+
+- 侧栏 252px 文字导航 → **88px Android 图标栏**：播放 / 发现 / 歌单 / 音乐库 四个主标签（图标 + 小字），底部 更多（弹出二级入口菜单）/ 设置 / 账户头像。
+- 二级页面（队列、全屏歌词、统计、在线、下载、远程、工具、批量、AI）收进「更多」弹出菜单，保持全部功能可达。
+- `UpdateNavSelection` 改为仅驱动 4 个主标签 + 设置，队列/歌词高亮归入「播放」。
+
+### 调色板：对齐 Android `CatClawTheme.light`
+
+- 文本：`#4A3A44` / `#866B77` / `#A6949E`；主色 `#9FB4D9`；强调 `#6D80A8`（加深以保证浅底图标可读）；背景渐变 `#F7F8FC → #EFF2F9 → #E6EAF4`；边框/分隔/下沉层用暖文字色的低透明度。
+- `FluentDesign.xaml` 与 `ShellWindow.ApplyShellTheme` 同步更新。
+
+### 验证
+
+- build 0 警告 0 错误；测试 1261/1261 通过。
+- 截图：`artifacts/android-ui-discover.png`、`artifacts/android-ui-settings.png`、`artifacts/android-ui-library.png`。
+
+### 待继续（页面级 Android 对齐）
+
+- 发现页 Hero/推荐卡片、歌单页、播放页、音乐库页的布局细节仍是上一版 HTML Demo 语言，下一步按 Android `RedesignParts.kt` / `DiscoverScreens.kt` / `PlaylistScreen.kt` 逐页重排。
+## 页面级 Android 对齐 · 第 1 轮：发现页 + 正在播放页
+
+依据 Android 源码逐项核对：`DiscoverScreens.kt`（LandscapeDiscover / LandscapeHeroCard / LandscapeQuickTile / LandscapeRailPanel）、`SearchDiscoverParts.kt`（SongRailCard / RailAlbumCard / ArtistBubble）、`PlayingParts.kt`（LandscapeNowPlaying）、`PlayingScreen.kt`、`CatClawTheme.kt`。
+
+### DiscoverPage（发现）重写
+
+- 头部窄栏：`发现` 21 Bold + 1×15 竖线 + 问候语 12 secondary + 38px 圆形玻璃搜索钮。
+- 左栏「每日推荐」满高主卡：封面铺满 + 竖向黑色渐变；左上玻璃药丸「每日推荐 · 按你的口味挑的」；左下 19 Bold 白字歌名 / 11.5 歌手 / 白色「播放全部」+ 半透明「换一批」胶囊按钮。
+- 右栏第一排 4 个等宽 64 高**色相渐变快捷块**（Android 横屏 QUICK_* 色）：
+  问问 Yuki（蓝 #7C9BE8 / spark）、随便听听（青 #5FBEAE / shuffle）、最多播放（紫 #9A8DD6 / rank）、我的收藏（琥珀 #D8AA6A / favorite）。
+  34%→5% 线性渐变 + ink16% 边框 + r18；图标置于 24×24 r8 深色小方块内（14px）。
+- 下方通栏货架：`推荐歌曲`（132→144 方卡、右下 26px 播放圆点）、`推荐专辑`、`推荐艺人`（圆形头像 + 首字占位），段头 16 Bold + `查看全部 ›`，固定卡宽横向滚动（不再用 UniformGridLayout 拉伸网格）。
+- 搜索模式保留既有能力（历史 / 歌手 / 专辑 / 在线音乐 / 在线歌单 / 本地歌曲），仅同步配色与圆角。
+- 旧的高饱和紫蓝 Hero 横幅、4 宫格拉伸卡全部移除。
+
+### NowPlayingPage（正在播放）重写
+
+- 采用 Android `LandscapeNowPlaying` 双栏：`Grid Padding=48,16,48,20 ColumnSpacing=32`，`1* : 1.15*`。
+- 左栏：封面方形（上限 460，r28，0.5px 白 19% 描边、无投影），居中。
+- 右栏自上而下：标题 28 SemiBold + 歌手 14；工具排（队列 playlist / 定时 timer / 收起 collapse，22px 图形 / 44 命中）；整首歌词列表（去玻璃卡，无边框；当前行 17 Bold、邻句 14@.75、其余 13@.35，沿用既有逐字卡拉 OK）；进度条（3px 轨、5px 圆点、11.5 时间）；控制行（高 72，顺序对齐 Android 横屏）：**收藏 | 上一首 | 播放/暂停（64 命中区 / 36 图形，无圆底）| 下一首 | 模式 | 更多**。
+- 删除「接下来播放」卡片与歌词玻璃卡；播放键由主色圆底改为白色/墨色纯图标（浅色主题用 ink，适配当前全局浅色）。
+- 页面背景改为 Android light 渐变（#F7F8FC → #EFF2F9 → #E6EAF4，带透明度让实时毛玻璃透出）；修复 skip_previous 路径在 WinUI 的解析（绝对坐标重写）。
+- 队列/睡眠定时/更多菜单/分享等覆盖层保持原实现。
+
+### 验证
+
+- build 0 警告 0 错误；测试 1261/1261 通过。
+- 截图：`artifacts/discover-v3.png`、`artifacts/nowplaying-v3.png`。
+
+### 下一轮
+
+- `PlaylistPage` → Android `PlaylistHomeV3`（统计行 / 云端入口 / 推荐货架 / 全部歌单行 + 筛选）；`PlaylistDetailPage` → `SongCollectionScreen` 宽屏 240 左信息列 + 右列表。
+- `LibraryPage` → `LibraryScreen` 枢纽（4 统计格 + 4 入口格 + 资料库/工具分组 + 最近添加）；`LibraryDetailPage` 列表行改玻璃卡 + 40px 封面。
+## 页面级 Android 对齐 · 第 2 轮：歌单页 + 音乐库列表
+
+依据：`PlaylistHomeV3.kt`、`PlaylistLandscape.kt`、`PlaylistShelf.kt`、`PlaylistParts.kt`、`LibraryScreen.kt`、`LibraryListPage.kt`、`SongRowList.kt`、`SongCollectionScreen.kt`。
+
+### PlaylistPage（我的歌单）重写
+
+- 头部窄栏：`我的歌单` 21 Bold + 1×15 竖线 + 副标题 + 38px 玻璃圆钮（刷新 / 新建 `add`）。
+- 新建行：玻璃 r18 输入框 + 主色「新建歌单」按钮（保留原有新建逻辑，`CreateGlyph` 在 add/close 间切换）。
+- 四格入口（Android 统计格样式，ink@4.5% 底 + ink@8.5% 边、r16、高 58）：收藏（favorite → OpenFavorites）、最近播放（history → OpenRecent）、在线音乐（cloud → 新增 OpenOnline）、音乐库（library → 新增 OpenSongs）。
+- `全部歌单 N 个歌单` 段头 + 右侧「点 ⋯ 管理歌单」提示。
+- 歌单行：玻璃卡 r17、高 63、43px 圆角 12 首字封面（primary@16% 底）、标题 12.5 Medium、`我的创建` 徽标 + 首数、尾部 ⋯（原改名/删除菜单保留）。
+- 空态玻璃卡 + 新建按钮；状态/错误提示保留。
+- `PlaylistViewModel` 新增 `OpenOnline` / `OpenSongs` 命令。
+
+### LibraryPage（音乐库列表）重写
+
+- 头部改为 Android 窄栏：`音乐库` 21 Bold + 竖线 + 一行统计（首歌曲/首收藏/张专辑/位艺人）+ 38 玻璃刷新钮。
+- 左筛选栏改为墨色玻璃 r20；图标对齐 Android：全部歌曲 `nav_lyrics`、我的收藏 `favorite`、最近播放 `history`、专辑 `nav_appearance`、艺人 `artist`。
+- 歌曲行 → Android `SongList` 玻璃卡：r22、h≈60、40×40 r13 封面（primary@22% 底 + 首字）、标题 14 SemiBold、副标题 12 secondary；去掉专辑列和时长列；保留收藏（favorite/favorite_border）与加入歌单（add）两个桌面快捷按钮。
+- 专辑/艺人行 → Android `InfoList` 玻璃卡：r20、44×44 r13/圆形封面、标题 14/14.5、尾部数量 + `arrow_forward`。
+- 列表容器由 `AppSurfaceSolidBrush` 卡片改为透明（玻璃卡在行上）；空态、搜索、排序、来源切换逻辑未动。
+
+### 验证
+
+- build 0 警告 0 错误；测试 1261/1261 通过。
+- 截图：`artifacts/playlist-v2.png`、`artifacts/library-v2.png`。
+- 辅助脚本：`artifacts/ui-capture.ps1`（启动 + UIA 导航 + PrintWindow 截图）。
+
+### 待继续
+
+- `PlaylistDetailPage`、`LibraryDetailPage`（宽屏 240 左信息列 + 右列表 + `PlaylistSongRowUi` / 玻璃歌曲行）。
+- `LibraryHubPage` / 音乐库首页枢纽（统计格 + 入口格 + 资料库/工具分组 + 最近添加）。
+- 发现页专辑占位图改图标占位（当前首字占位）；NowPlaying 封面氛围底。
+## 页面级 Android 对齐 · 第 3 轮：详情页 + 音乐库枢纽入口
+
+依据：`SongCollectionScreen.kt`（宽屏 240 左信息列 + 右列表）、`PlaylistSongRowUi`、`LibraryScreen.kt`（枢纽）、`SongRowList.kt`。
+
+### PlaylistDetailPage（歌单详情）重写
+
+- 宽屏双栏：左 240 信息列 + 右列表。
+- 左列：44 BackTile（玻璃 r14）+ 主色「播放全部」compact 胶囊；52 圆角 14 首字封面（primary@16% 底）+ 20 Bold 歌单名 + 首数；说明文字；状态/错误。
+- 右列：Android `PlaylistSongRowUi`（透明行 r14、h 内边距 8/6、46 圆角 8 封面、14 标题、`歌手 · 专辑` 11 副标题、时长 11）；保留收藏（favorite）与移除（close）两个桌面操作；空态玻璃卡（icon `add` + 「这个歌单还没有歌」）。
+
+### LibraryDetailPage（专辑 / 艺人详情）重写
+
+- 宽屏双栏：左 240 信息列 + 右列表。
+- 左列：BackTile + 播放全部 / 加入歌单 compact 胶囊；52 封面 + 20 Bold 标题 + 副标题（`By2 · 2008`）；查看艺人；艺人页的 歌曲/专辑 切换 chip。
+- 右列：歌曲 → 玻璃卡 r22 行（40 封面、14/12 文本、收藏/加歌按钮）；专辑 → InfoList 玻璃行（44 封面、14.5 标题、首数 + arrow_forward）。
+- 修复空态叠加：空态改为「Tab 匹配 + Count==0」双重条件，不再盖住已有歌曲行。
+
+### 音乐库枢纽重新接入
+
+- `ShellViewModel.OpenLibrary` 改为导航 `AppRoute.Library` → `LibraryHubPage`（原 Android LibraryScreen 横屏枢纽：统计格 613 歌曲 / 375 歌手 / 569 专辑 / 42.7 小时、入口格 全部歌曲/专辑/歌手/我喜欢的、音质分布、资料库分组、工具分组）。
+- 音乐库列表 `LibraryPage` 头部新增 44 玻璃返回块（`OnBack` → `Frame.GoBack()`），从枢纽进入列表后可返回。
+- 发现页专辑无封面时的首字占位改为 56px `album` 图标占位。
+
+### 验证
+
+- build 0 警告 0 错误；测试 1261/1261 通过。
+- 截图：`artifacts/playlist-detail-v2.png`、`artifacts/library-detail-v3.png`、`artifacts/library-hub-v2.png`、`artifacts/library-list-v3.png`。
+
+### 仍可继续
+
+- 二级页面（Queue / FullLyrics / Downloads / Netease / Stats / Settings / Assistant / Remote / Batch / SongTools / SongDetail / Backup / DesktopLyrics）目前只换过图标与调色板，布局仍是旧版；可逐页按 Android 对齐。
+- NowPlaying 的封面氛围底（Android CoverFlow 动态背景）与发现页视觉动效。
+## 页面级 Android 对齐 · 第 4 轮：队列页 + 全屏歌词
+
+依据：`QueueScreen.kt`、`FullLyricsScreen.kt`（Android 队列底部弹层 / 全屏歌词；Windows 以独立页面承载同样结构）。
+
+### QueuePage（播放队列）重写
+
+- 头部窄栏：`播放队列` 21 Bold + 竖线 + 共 N 首提示 + danger 清空队列。
+- 当前播放 / 历史播放两 tab（17 Bold，选中由代码给背景）；历史 tab 隐藏清空/模式。
+- 队列行 → Android 队列玻璃行：r16、高 60、38 r11 封面（无图为 1 起序号，当前行叠 play 徽标）、14 标题（当前行加粗）、12 歌手、时长 11；保留移除（close）与上移/下移（chevron 旋转 ±90°）。
+- 底部新增 52 高玻璃模式条（r18）：模式图标 + 文案 + 「点击切换」→ 原 QueueModeButton。
+- 空态改用玻璃卡（`playlist` / `history` 图标），去外层大卡片容器。
+
+### FullLyricsPage（全屏歌词）重写
+
+- 改为 Android 横屏版式：左 380px 方封面（r28、0.5px 白边、无图首字占位）+ 右整词列。
+- 右列：标题 28 SemiBold + 歌手 14 白 80% + 44 玻璃圆钮（播放/暂停、返回）；整首歌词（当前行 1.25× 概念：24 SemiBold，`BoolToOpacity` 保留 Android 的 1 / 0.35 层级）；罗马音/翻译次级行；底部时间 00:00 / 04:44 + 「点歌词跳转」。
+- 保留 `KaraokeTextBlock` 逐字填充与点击 seek、自动滚动到当前句。
+- 说明：部分本地封面 JPG 自带上下白边（如 `song-89.jpg` 3000×3000 内含白边），属资源本身；页面按 1:1 展示，不做额外裁切。
+
+### 验证
+
+- build 0 警告 0 错误；测试 1261/1261 通过。
+- 截图：`artifacts/queue-v2.png`、`artifacts/full-lyrics-final.png`（实际运行：更多 → 播放队列 / 全屏歌词）。
+
+### 仍可继续
+
+- Downloads / Netease / Stats / Remote / Batch / SongTools / SongDetail / Assistant / Settings / Backup / DesktopLyrics 的布局仍为旧版（仅图标/调色板已统一）。
+## 页面级 Android 对齐 · 第 5 轮：下载管理 + 听歌统计 + 远程音乐服务
+
+### DownloadsPage（下载管理）
+
+依据 `DownloadsScreen.kt`（Windows 侧只有"已完成文件"数据，按现有数据做无伪造的降级映射）：
+
+- 头部窄栏：`下载管理` 21 Bold + 竖线 + 副标题 + 「打开下载目录」ghost 按钮 + 38 圆玻璃刷新钮。
+- 3 个统计格（全部任务 / 进行中 / 已完成）：ink@4.5% 底 + ink@8.5% 边，r16，数值 20 Bold / 标签 11。
+- 下载设置玻璃卡 r22：下载位置（DirectoryPath）、已用空间（TotalBytesText）、下载限速、并发任务（点击切换，保留 OnCycleSpeedLimit / OnCycleConcurrency）。
+- 「已完成任务」段头 + 玻璃任务行 r16/h60：38 r11 下载图标座、标题 14 SemiBold、大小 12、「已完成」胶囊、打开文件 / 删除。
+- 空态玻璃卡（download 图标 + 说明），保留 OnOpenFile / OnDelete / OnOpenFolder / OnRefresh。
+
+### StatsPage（听歌统计）
+
+依据 `ListeningStatsScreen.kt`：
+
+- 固定头部：44 BackTile（arrow_back，Frame.GoBack）+ `听歌统计` 20 Bold + 近 7 天 / 近 30 天 / 全部时间三枚 Toggle 胶囊（选中 AppAccent 实心，由代码随 State 同步）+ 刷新圆钮。
+- 空态玻璃卡（library 图标 + 「还没有听歌记录，放一首歌开始吧」），无数据时隐藏全部卡片。
+- 2×2 数字格 r20：总播放次数 / 听过歌曲 / 听歌天数 / 陪伴天数（数值上、标签下）。
+- 听歌时长卡（累计 / 日均 / 深夜占比）；听歌趋势卡（按时长切换、柱图、range·metric 脚注）。
+- 时段分布卡改为 6 行 ValueRow（label 13 sec / value 14 Medium），去掉旧 ProgressBar；补「🌙 深夜和凌晨共占 N%」评语。
+- 连续听歌行；常听歌曲 / 常听歌手榜：名次 + 标题/歌手 + 播放数 + 3px 比例条（`StatsSongRow` 新增 Rank / Ratio，`StatsArtistRow` 新增 Rank）。
+- 「最近在听」卡首次上屏（原 VM 已有 RecentSongs 未使用）：行可点 → 新增 `StatsViewModel.PlayRecentAsync`，按最近顺序起播。
+- 新增 VM 属性 `IsWeek/IsMonth/IsAll`；`PlayRecentAsync`；`TopSongs` 仍可点播放（保留桌面便利）。
+
+### RemotePage（远程音乐服务）
+
+依据 `RemoteSourcesScreen.kt`：
+
+- 头部 BackTile + `远程音乐服务` 22 Bold + 副标（去掉旧页头「新建连接」按钮，新建移入连接卡右上）。
+- 信息条（Message，primary@14% 底 r14）/ 错误条 / 导入进度玻璃卡。
+- 左列 460 玻璃卡 r26「已配置的连接」+ 右上「＋ 新建连接」+ 连接行（44 r14 协议徽章显示 ProtocolText、名称 14.5 SemiBold、地址/状态 10.5、行内 测试 / 导入 / 补全元数据 / 编辑 / 删除 胶囊按钮 + 启用切换）；空态玻璃卡（library 图标 + 引导文案）。
+- 右列玻璃卡 r26 表单（保留全部字段 ProtocolBox/NameBox/HostBox/PortBox/BasePathBox/UserBox/PasswordBox/HttpsToggle/FormTitle 及所有既有事件），按钮改胶囊风格。
+- 新增 `OnBack` → Frame.GoBack。
+- 与 Android 差异（数据层不具备）：缓存清理卡、批量补全全部/封面、目录浏览 Sheet、删除确认、启用即导入等仍按 Windows 现有命令工作。
+
+### 验证
+
+- 全量 build（CatClawMusic.Windows.slnx）0 错误；测试 1261/1261 通过。
+- 截图：`artifacts/downloads-v2.png`、`artifacts/stats-v3.png`、`artifacts/remote-v2.png`（实际运行：更多 → 下载管理 / 聆听统计 / 远程源）。
+- 辅助脚本新增 `artifacts/ui-menu-capture.ps1`（更多菜单导航，偶发需重试）。
+
+### 仍可继续
+
+- NeteasePage（6-tab Hub，数据缺口较大：推荐/榜单/歌手/热搜等 VM 未接）、BatchPage、SongToolsPage、SongDetailPage、AssistantPage、SettingsPage/SettingsSectionPage、BackupPage、DesktopLyricsWindow。
+## 页面级 Android 对齐 · 第 6 轮：歌曲详情 + 设置枢纽 / 分组页 + 备份恢复
+
+### SongDetailPage（歌曲详情 · Android 横屏三栏）
+
+依据 `SongDetailScreen.kt` 横屏分支：
+
+- 左栏 262：44 BackTile（ink10% 底 + ink16% 边、r14、arrow_back 22）+ `歌曲详情` 16 Bold + 36 更多；封面 152 r18（外圈 176 r30 primary 20% 光晕），无图首字占位；歌名 17 Georgia SemiBold；歌手 11；来源 / 格式 / 时长三颗透明胶囊（11sp、ink8% 底 + ink16% 边）。
+- 中栏 286：歌词卡改 r18 玻璃（ink10%/ink16%），标题 `歌词` 12 SemiBold + 滚动预览 + 行数；保留独立滚动。
+- 右栏：歌曲信息卡改 r18 玻璃；标题行 3 个 34×34 r10 编辑按钮（`nav_lyrics` 歌词匹配 / `album` 封面匹配 / `edit` 编辑标签）——**修复此前三个按钮全部落到 `OpenBatch()` 的 bug**，现分别 `OpenTools(Lyrics/Cover/Tags)`。
+- 信息格改「标签上 / Monospace 值下」：专辑、艺术家整行，其余 3 列 × 3 行（流派 / 发行年份 / 曲目 / 时长 / 音质 / 文件格式 / 文件大小 / 来源 / 播放次数）+ 添加时间整行；格高 50 / 58，r12，ink6% 底 + ink10% 边；文案对齐 Android（年份→发行年份、音轨→曲目、码率→音质、格式→文件格式、大小→文件大小）。
+- 更多菜单精简为 Android 的「播放此曲」「复制文件路径」（编辑入口回到三个 icon 按钮）。
+
+### SettingsPage（设置枢纽）
+
+依据 `SettingsScreen.kt` 横屏双列分支：
+
+- 保留四组 13 入口与全部导航；组卡由 Acrylic 实底改为 Android 玻璃（`#1A4A3A44` 底 + `#294A3A44` 边，r22）。
+- 组标题改 Android `SettingsGroupLabel`（12 Medium、字符间距 1.4、secondary 80%、外边距 16,16,0,8）。
+- HubRow：图标座 38 r12 primary16% 底 + primary24% 边、图标 20；标题 13.5→15 SemiBold；副标题 11.5→12；chevron 14→16；分隔线左缩进 66、ink7%。
+- 页头改为 22 Bold + 13 副标；内容边距 20,8,20,20。
+- 平台差异保留：Windows 独有「歌词源插件」；「权限管理」不建空入口。
+
+### SettingsSectionPage（设置分组页，10 个 section）
+
+- 全页 26 张节卡统一换 Android 玻璃：`#1A4A3A44` 底 + `#294A3A44` 边，圆角 12→22；Back 按钮 34 r10 → 44 r14（ink10% 底 + ink16% 边、arrow_back 22）。
+- 保留全部 section key、55 个 `On*` 事件、7 个 x:Name、所有命令。
+- 修正「外观」节的过时说明：改列现有浅色调色板（#9FB4D9 / #7ED8C3 / #4A3A44、#F7F8FC→#EFF2F9→#E6EAF4）与「已移除深色主题、玻璃 r22–r26」；发现页背景说明更新为 Hero + 快捷块 + 三货架 + 实时 Mica/Acrylic。
+- 说明：桌面端保留的 EQ / 音效 / 远程缓存 / 歌词源插件等 Windows 独有能力仍在该页（Android 无对应），属功能保留差异。
+
+### BackupPage（备份与恢复）
+
+依据 `BackupRestoreScreen.kt`：
+
+- 页头：44 BackTile + `备份与恢复` 22 Bold + 13 副标「将应用数据备份到本地，或从备份恢复。」；全宽内容（去掉旧 900 MaxWidth 的左对齐）。
+- 三张 r22 玻璃卡（填充 16）：`备份数据`（进度 / Message / Error / 创建备份 filled 胶囊 / 备份目录）、`选择备份内容`（全选 outline 胶囊 + 5 行「标签左 / ToggleSwitch 右」GlassSwitch 行 + 未勾选提示）、`恢复数据`（空态玻璃内卡 library 图标 + `选择备份文件`；文件行 = 文件名 13 Medium + 大小 11 + outline `恢复数据` 胶囊）。
+- 数据仍为 Windows 5 项（歌单 / 播放记录 / 收藏 / 艺人资料 / 艺人封面），未伪造 AI/模型/聊天 3 项；提示文案改为「AI 配置 / 聊天记录 / 记忆等备份位只保留文件结构，不写入实际数据」。
+- VM 新增 `CanCreate` / `CanSelectAll` / `CanRestore`（随 State 通知），按钮正确置灰；`OnItemToggle` 改处理 ToggleSwitch，全选联动经实测（首项 Off 后状态同步）。
+- 保留 Windows 恢复确认框（标题「恢复备份」、默认取消、说明恢复后果）。
+
+### 验证
+
+- 全量 build（CatClawMusic.Windows.slnx）0 错误；测试 1261/1261 通过。
+- 截图：`artifacts/songdetail-v2.png`、`artifacts/settings-v2.png`、`artifacts/settings-section-v2.png`、`artifacts/backup-v4.png`；交互实测 `artifacts/backup-toggle-test.png`。
+- 运行路径：播放页 → 歌曲菜单 → 查看歌曲信息；侧栏设置 → 外观；设置 → 备份与恢复。
+
+### 仍可继续
+
+- NeteasePage（6-tab Hub，VM 数据缺口最大）、BatchPage、SongToolsPage、AssistantPage（chat/ChatScreen.kt）、DesktopLyricsWindow；SettingsSectionPage 内个别控件（按钮/ToggleSwitch/Slider）仍为默认 WinUI 样式，可继续做 GlassSwitch/Pill 化。
+## 页面级 Android 对齐 · 第 7 轮：网易云 Hub（4 tab）+ 歌曲工具 / 批量处理 / AI 助手壳层 + 胶囊模板修复
+
+### NeteasePage（网易云音乐 Hub）重写
+
+依据 `NeteaseMusicScreen.kt` + HubParts；数据层缺口（每日推荐 / 排行榜 / 歌手 / 热搜 / 用户资料）不伪造，按 Windows 现有数据裁剪为 4 个 tab：
+
+- 顶栏：44 BackTile + `网易云音乐` 22 Bold + 音质胶囊（CycleQualityCommand，State.QualityText）+ 账号胶囊（新增 `NeteaseViewModel.AccountPillText`：已登录=昵称、未登录=登录，点击切「我的」tab）。
+- HubTabsBar：`推荐 / 搜索 / 歌单 / 我的`（ToggleButton 14sp、选中 Bold + 18×3 下划线 + 主文字色；代码 `SelectTab` 切面板）。
+- 状态条（Busy 进度 / Message / Error）；推荐 tab：3 张渐变 Hero 卡（私人漫游→FM、歌单广场→歌单 tab、在线搜索→搜索 tab；150×110 r16）、推荐/我的歌单横滚货架（118 封面 r10 卡 + 名称 + 首数，点击直接打开并切到搜索结果）、私人 FM 玻璃卡（模式 ComboBox、开始漫游、红心 / 下载当前歌曲、当前曲目标题）。
+- 搜索 tab：40 高圆角搜索框 + 搜歌曲 / 搜歌单胶囊；歌单链接框 + 打开歌单 / 导入到本地；`在线歌曲` 结果列表 = Android 行（46 r8 封面、14.5 SemiBold 标题、11 歌手、10 专辑、Badge、时长 + play 图标），整行可点播放；空态提示。
+- 歌单 tab：State.PlaylistTitle + 数量；54 r10 封面行（名称 14.5、描述 / 首数、导入 + 打开胶囊）；空态。
+- 我的 tab：已登录卡（56 圆头像 + 昵称 18 Bold + 退出登录）；未登录卡（手机号 + 密码 / 验证码 / Cookie 全套登录入口保留）；私人 FM 控制卡。
+- 交互打通：搜歌单有结果 → 切歌单 tab；打开歌单 / 歌单链接 / 私人 FM 有曲目 → 切搜索 tab；`OnFmModeChanged` 加 `_ready` 守卫避免初始化时自动拉 FM。
+- 实测：搜索 "Aimer" → 20 首结果正常渲染（封面 / 标题 / 歌手 / 专辑 / Badge / 时长）。
+
+### SongToolsPage（歌曲工具：歌词匹配 / 封面匹配 / 编辑标签）
+
+- 页面头改 Android 风：44 BackTile（ink10%/16%、r14、arrow_back 22）+ Header 22 Bold + Subtitle 13 secondary。
+- 2 张主卡改 r22 玻璃（ink10% 底 + ink16% 边），输入框 / 封面占位 / 内部底色统一 `#144A3A44`；保留全部字段、模式与命令。
+
+### BatchPage（批量处理）
+
+- 标题 22 Bold + 副标 13；3 张主卡改 r22 玻璃（ink10%/16%），内嵌底 `#144A3A44`；保留选歌列表 / 操作选择 / 任务列表全部逻辑与命令。
+
+### AssistantPage（Yuki）
+
+- 头部返回改 44 r14 玻璃 BackTile + arrow_back 22；聊天主体 / 输入条 / 全部命令不动（Windows 端 ChatScreen 与 Android 语义差异大，后续如需再单独调研对齐）。
+
+### 自定义胶囊模板修复（跨页）
+
+- 发现 Netease / Backup / Remote / Stats 的自定义 `ControlTemplate` 里 ContentPresenter 未消费 `Padding`，胶囊按钮宽度被压成"圆点"（如 搜歌曲 / 创建备份 / 全选 / 近 7 天）。
+- 已统一在 ContentPresenter 上加 `Margin="{TemplateBinding Padding}"`；备份 / 搜索页重新截图确认胶囊恢复正常宽度（`artifacts/backup-v5.png`、`artifacts/netease-search-v3.png`）；Remote / Stats 的胶囊同步修正（旧截图 `remote-v2.png`、`stats-v3.png` 为修复前，仅按钮宽度略有差异）。
+
+### 验证
+
+- 全量 build（CatClawMusic.Windows.slnx）0 错误；测试 1261/1261 通过。
+- 截图：`artifacts/netease-v2.png`（推荐）、`netease-search-v3.png`（搜索）、`netease-search-results-v2.png`（Aimer 搜索结果）、`netease-mine-v2.png`、`netease-playlist-v2.png`、`songtools-v2.png`、`batch-v2.png`、`backup-v5.png`。
+- 新增辅助脚本 `artifacts/ui-more-capture.ps1`（按 ControlType.Button 过滤 rail 的「更多」）。
+
+### 仍可继续
+
+- DesktopLyricsWindow（独立置顶歌词窗）、AssistantPage 气泡/输入条进一步 ChatScreen 化；NeteasePage 榜单 / 歌手 / 每日推荐需先补 VM/服务数据；SettingsSectionPage 控件级 GlassSwitch/Pill 化；BatchPage 列表行 / 复选框样式。
+## 页面级 Android 对齐 · 第 8 轮：设置分组页控件级对齐 + 全局强调色 + 助手头部复验
+
+### 全局：默认 WinUI 控件改用 Android 强调色
+
+- 在 `App.xaml` 覆盖系统强调色资源：`SystemAccentColor #6D80A8`（及 Light1–3 / Dark1–3 对应 Android 浅底加深链路）。
+- 效果：`Slider` 激活轨 / 滑块、`ToggleSwitch` 轨道、`CheckBox`、输入框聚焦下划线、`ComboBox` 焦点等默认 WinUI 控件不再发蓝，统一为 Android 的灰蓝强调色。
+- 仅影响默认模板控件；自绘 AppIcon / 胶囊 / 玻璃卡不变。
+
+### SettingsSectionPage（设置分组页）
+
+- 内容容器由 `MaxWidth=760 HorizontalAlignment=Left` 改为全宽（`HorizontalAlignment=Stretch`，去掉 MaxWidth），与 Downloads / Backup / Stats 等页一致，卡片铺满内容区；实测裁掉旧版只占左侧一半的问题。
+- 配合全局强调色，`通用设置` 中的 音量 Slider、5 段 EQ、低音增强、ToggleSwitch（音效开关）、ComboBox 全部转为 Android 强调色；Glass 卡 r22 与 ink10%/16% 配方保留。
+- 外观 / 桌面歌词 / 本地音乐 / 网络同步 / Yuki 与 AI / 插件 / 歌词规则 / 诊断 / 关于等 section 结构与事件未动（55 个 On*、7 个 x:Name 保留）。
+- 截图：`artifacts/settings-general-v3.png`（`settings-general-v1.png` 为对齐前对照：右侧空白 + 蓝色控件）。
+
+### AssistantPage（Yuki）
+
+- 上一轮头部改动复验：44 r14 玻璃 BackTile + arrow_back 22 + Yuki 20 Bold / 12 副标 + 34 圆头像，消息气泡与输入条布局未受影响。
+- 截图：`artifacts/assistant-v2.png`。
+
+### 验证
+
+- 全量 build（CatClawMusic.Windows.slnx）0 错误；测试 1261/1261 通过。
+- 截图：`artifacts/settings-general-v3.png`、`artifacts/assistant-v2.png`（另 `settings-general-v1.png` 为对照）。
+
+### 下一轮建议（收尾审计）
+
+- 逐一核对主要路由（发现→播放→歌单→音乐库→队列→全屏歌词→下载→统计→远程→歌曲详情→设置→备份→网易云→工具→批量→助手）无旧样式残留；核对暗色主题已完全移除、图标不再有 SymbolIcon/FontIcon（标题栏除外）。
+- DesktopLyricsWindow 保持 Windows 独立悬浮窗形态（Android 为悬浮球/歌词 overlay，非同一形态）；可选最后一次轻量配色统一。
+- 数据缺口项（网易云榜单/歌手/每日推荐、远程缓存卡、备份 8 项）保持如实降级，不伪造。
+## 页面级 Android 对齐 · 第 9 轮：收尾审计与残留修复
+
+### 静态审计（全 Views）
+
+- `FontIcon` / `SymbolIcon`：仅剩窗口标题栏的 3 个 caption 按钮（最小化 / 最大化 / 关闭，ShellWindow）。其余全部为 Android `AppIcon`。
+- `AppSurfaceSolidBrush`（旧 Acrylic 卡）：Views 中已清零；`AppSurfaceSunkenBrush` 仅作为 ink 4% 输入/占位底，符合浅色玻璃语言。
+- `AppPageTitleStyle` / 旧主色 `#8FA3CC`：Views 中已无残留。
+- 深色硬编码仅剩两处有意保留：`FullLyricsPage`（Android 全屏歌词为深色页）与 NowPlaying 分享海报预览（海报底色）；`DesktopLyricsWindow` 为独立悬浮歌词窗（Android 对应悬浮球/歌词 overlay，形态不同）。
+
+### 修复的暗色主题残留
+
+- **LibraryHubPage**：此前仍用 `#0BFFFFFF / #16FFFFFF / #0DFFFFFF / #1FFFFFFF` 等白色 alpha（深色主题遗留，放在浅底几乎不可见）→ 改为 ink 对应 alpha（`#0B4A3A44 / #164A3A44 / #0D4A3A44 / #1F4A3A44`）；图标座 `#0F8FA3CC/#128FA3CC` → `#299FB4D9`（20% 主色）+ `#3D9FB4D9` 边；音质分布卡由旧 Acrylic 改 r18 玻璃（ink10%/16%）。对齐后截图 `artifacts/library-hub-v3.png`：4 个统计格、4 个入口格、音质分布、资料库 4 项、工具 5 项清晰可见。
+- **SettingsSectionPage**：桌面歌词等处的白色分隔线 `#1AFFFFFF/#12FFFFFF`、进度条白底 `#1FFFFFFF` 改为 ink 对应（`#1A4A3A44/#124A3A44/#1F4A3A44`）；`artifacts/settings-desktop-lyric-v2.png` 确认玻璃卡 + 强调色 Slider/Toggle/单选框显示正常。
+
+### 路由冒烟（UIA 实测）
+
+- 设置枢纽 11 个入口逐一点击 + 返回：外观 / 桌面歌词 / 本地音乐 / 网络同步 / 歌词源插件 / 歌词规则 / Yuki 与 AI / 通用设置 → SettingsSectionPage；备份与恢复 → BackupPage；诊断日志 / 关于 → SettingsSectionPage；11/11 成功，无 `last-crash.log`。
+- 主要路由（前几轮已截图）：发现 → 正在播放（全屏，侧栏隐藏；「收起回音乐库」返回）→ 歌单 → 音乐库枢纽 → 队列 → 全屏歌词 → 下载 → 统计 → 远程 → 歌曲详情 → 设置 → 备份 → 网易云（4 tab / 搜索实测）→ 歌曲工具 → 批量 → 助手。
+- 全局强调色覆盖后回归：Discover（`discover-final.png`）、NowPlaying（`nowplaying-final.png`）、LibraryHub、Settings 各页视觉正常。
+
+### 结论
+
+- 主要页面（发现、正在播放、歌单 / 详情、音乐库 / 详情 / 枢纽、队列、全屏歌词、下载、统计、远程、歌曲详情、设置枢纽 / 分组、备份、网易云 Hub、歌曲工具、批量、助手）已按 Android 的图标、浅色调色板、玻璃配方（ink10%/16%、r22–r26）与布局语言完成重写并经截图验证；全量 build 0 错误、1261/1261 测试通过。
+- 保留的已知差异（如实降级，未伪造）：网易云榜单 / 歌手 / 每日推荐等需补 VM/服务数据；远程缓存卡 / 批量补全 / 目录浏览、备份 8 项 vs 5 项受数据层限制；DesktopLyricsWindow 为 Windows 独立窗；Android 运行时权限管理无 Windows 对应入口。

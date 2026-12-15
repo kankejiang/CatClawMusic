@@ -87,8 +87,14 @@ public sealed partial class NeteaseViewModel : ObservableObject
         {
             _state = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(AccountPillText));
         }
     }
+
+    /// <summary>顶栏账号胶囊：已登录显示昵称，未登录显示「登录」（点击去「我的」tab）。</summary>
+    public string AccountPillText => _state.LoggedIn && !string.IsNullOrWhiteSpace(_state.AccountName)
+        ? _state.AccountName
+        : "登录";
 
     public NeteaseViewModel(
         INeteaseService netease,

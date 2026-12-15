@@ -133,6 +133,14 @@ public sealed partial class DiscoverPage : Page
         }
     }
 
+    private void OnOpenSongs(object sender, RoutedEventArgs e)
+        => ViewModel.OpenSongsCommand.Execute(null);
+
+    private void OnOpenAlbums(object sender, RoutedEventArgs e)
+        => ViewModel.OpenAlbumsCommand.Execute(null);
+
+    private void OnOpenArtists(object sender, RoutedEventArgs e)
+        => ViewModel.OpenArtistsCommand.Execute(null);
     private void OnOpenAssistant(object sender, RoutedEventArgs e)
         => ViewModel.OpenAssistantCommand.Execute(null);
 

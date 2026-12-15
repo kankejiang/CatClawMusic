@@ -7,6 +7,8 @@ namespace CatClawMusic.WinUI.Views;
 
 public sealed partial class NeteasePage : Page
 {
+    private bool _ready;
+
     public NeteaseViewModel ViewModel { get; }
 
     public NeteasePage()
@@ -19,12 +21,45 @@ public sealed partial class NeteasePage : Page
     {
         base.OnNavigatedTo(e);
         await ViewModel.LoadAsync();
-        // 从全局搜索的「在线歌单」跳进来：参数是歌单 id，加载完顺手打开。
+        SelectTab(0);
+        // 从全局搜索的「在线歌单」跳进来：参数是歌单 id，加载完顺手打开并切到搜索结果。
         if (e.Parameter is string playlistId && playlistId.Length > 0)
         {
             await ViewModel.OpenPlaylistAsync(playlistId);
+            SelectTab(1);
         }
+        _ready = true;
     }
+
+    /// <summary>Android HubTabsBar：0 推荐 / 1 搜索 / 2 歌单 / 3 我的。</summary>
+    private void SelectTab(int index)
+    {
+        TabRecommend.IsChecked = index == 0;
+        TabSearch.IsChecked = index == 1;
+        TabPlaylist.IsChecked = index == 2;
+        TabMine.IsChecked = index == 3;
+        PanelRecommend.Visibility = index == 0 ? Visibility.Visible : Visibility.Collapsed;
+        PanelSearch.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
+        PanelPlaylist.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
+        PanelMine.Visibility = index == 3 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnTabClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string tag } && int.TryParse(tag, out int index))
+            SelectTab(index);
+    }
+
+    private void OnBack(object sender, RoutedEventArgs e)
+    {
+        if (Frame.CanGoBack) Frame.GoBack();
+    }
+
+    private void OnGoMineTab(object sender, RoutedEventArgs e) => SelectTab(3);
+
+    private void OnGoPlaylistTab(object sender, RoutedEventArgs e) => SelectTab(2);
+
+    private void OnGoSearchTab(object sender, RoutedEventArgs e) => SelectTab(1);
 
     private async void OnCookieLoginClick(object sender, RoutedEventArgs e)
         => await ViewModel.LoginCookieAsync(CookieBox.Text);
@@ -42,16 +77,28 @@ public sealed partial class NeteasePage : Page
         => await ViewModel.LogoutAsync();
 
     private async void OnSearchSongsClick(object sender, RoutedEventArgs e)
-        => await ViewModel.SearchSongsAsync(SearchBox.Text);
+    {
+        await ViewModel.SearchSongsAsync(SearchBox.Text);
+        SelectTab(1);
+    }
 
     private async void OnSearchPlaylistsClick(object sender, RoutedEventArgs e)
-        => await ViewModel.SearchPlaylistsAsync(SearchBox.Text);
+    {
+        await ViewModel.SearchPlaylistsAsync(SearchBox.Text);
+        if (ViewModel.State.Playlists.Count > 0) SelectTab(2);
+    }
 
     private async void OnFmClick(object sender, RoutedEventArgs e)
-        => await ViewModel.LoadPrivateFmAsync();
+    {
+        await ViewModel.LoadPrivateFmAsync();
+        if (ViewModel.State.Tracks.Count > 0) SelectTab(1);
+    }
 
     private async void OnOpenPlaylistLinkClick(object sender, RoutedEventArgs e)
-        => await ViewModel.OpenPlaylistLinkAsync(PlaylistLinkBox.Text);
+    {
+        await ViewModel.OpenPlaylistLinkAsync(PlaylistLinkBox.Text);
+        SelectTab(1);
+    }
 
     /// <summary>链接框 → 导入本地歌单（不先打开，直接导入并播放可离线/本地优先）。</summary>
     private async void OnImportPlaylistLinkClick(object sender, RoutedEventArgs e)
@@ -65,6 +112,7 @@ public sealed partial class NeteasePage : Page
 
     private async void OnFmModeChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (!_ready) return;
         if (e.AddedItems.Count > 0 && e.AddedItems[0] is FmModeChoice choice)
         {
             ViewModel.SelectedFmMode = choice;
@@ -75,7 +123,10 @@ public sealed partial class NeteasePage : Page
     private async void OnPlaylistClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string id })
+        {
             await ViewModel.OpenPlaylistAsync(id);
+            SelectTab(1);
+        }
     }
 
     private async void OnPlayTrackClick(object sender, RoutedEventArgs e)

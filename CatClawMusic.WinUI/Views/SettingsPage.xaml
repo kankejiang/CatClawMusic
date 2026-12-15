@@ -3,6 +3,7 @@
     x:Class="CatClawMusic.WinUI.Views.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CatClawMusic.WinUI.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
@@ -16,10 +17,18 @@
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         </Style>
         <Style x:Key="GroupCard" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource AppSurfaceSolidBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+            <Setter Property="Background" Value="#1A4A3A44" />
+            <Setter Property="BorderBrush" Value="#294A3A44" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="22" />
+        </Style>
+        <Style x:Key="SettingsGroupLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="CharacterSpacing" Value="140" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextSecondaryBrush}" />
+            <Setter Property="Opacity" Value="0.8" />
+            <Setter Property="Margin" Value="16,16,0,8" />
         </Style>
     </Page.Resources>
 
@@ -30,14 +39,14 @@
         </Grid.RowDefinitions>
 
         <!-- Android 横屏设置枢纽：左侧返回 + 30 Bold 标题，副标题 13 75% -->
-                <Grid Grid.Row="0" Padding="24,14,24,4">
+                <Grid Grid.Row="0" Padding="20,12,20,2">
             <StackPanel Spacing="4">
-                <TextBlock Text="设置" Style="{StaticResource AppPageTitleStyle}" />
+                <TextBlock Text="设置" FontSize="22" FontWeight="Bold" Foreground="{StaticResource AppTextPrimaryBrush}" />
                 <TextBlock Text="外观、音源、扩展与系统；每一项都是独立子页" Style="{StaticResource AppPageSubtitleStyle}" />
             </StackPanel>
         </Grid>
 <!-- 横屏双栏：左「外观 / 音源」，右「扩展 / 系统」 -->
-        <Grid Grid.Row="1" Padding="24,6,24,20" ColumnSpacing="14">
+        <Grid Grid.Row="1" Padding="20,8,20,20" ColumnSpacing="14">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
@@ -45,7 +54,7 @@
 
             <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Padding="0,0,2,16">
                 <StackPanel>
-                    <TextBlock Text="外观" Style="{StaticResource AppNavLabelStyle}" Margin="8,14,0,6" />
+                    <TextBlock Text="外观" Style="{StaticResource SettingsGroupLabel}" />
                     <Border Style="{StaticResource GroupCard}">
                         <StackPanel>
                             <Button Style="{StaticResource HubRowButton}" AutomationProperties.Name="外观" Click="OnAppearanceClick">
@@ -56,20 +65,20 @@
                                         <ColumnDefinition Width="16" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="38" Height="38" CornerRadius="12"
-                                            Background="{StaticResource AppAccentWeakBrush}">
-                                        <FontIcon Glyph="&#xE790;" FontSize="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                                            Background="#299FB4D9" BorderBrush="#3D9FB4D9" BorderThickness="1">
+                                        <controls:AppIcon  Icon="nav_appearance" Foreground="{StaticResource AppTextPrimaryBrush}"  Width="20" Height="20"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                        <TextBlock Text="外观" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                                        <TextBlock Text="主题、调色板与发现页背景" FontSize="11.5"
+                                        <TextBlock Text="外观" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="主题、调色板与发现页背景" FontSize="12"
                                                    Foreground="{StaticResource AppTextTertiaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                              Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                    <controls:AppIcon Grid.Column="2"  Icon="nav_chevron" Opacity="0.55"
+                                              Foreground="{StaticResource AppTextTertiaryBrush}"  Width="16" Height="16"/>
                                 </Grid>
                             </Button>
-                            <Rectangle Height="1" Fill="{StaticResource AppDividerBrush}" Margin="62,0,0,0" />
+                            <Rectangle Height="1" Fill="#124A3A44" Margin="66,0,0,0" />
                             <Button Style="{StaticResource HubRowButton}" AutomationProperties.Name="桌面歌词" Click="OnDesktopLyricClick">
                                 <Grid Padding="14,12" ColumnSpacing="14">
                                     <Grid.ColumnDefinitions>
@@ -78,23 +87,23 @@
                                         <ColumnDefinition Width="16" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="38" Height="38" CornerRadius="12"
-                                            Background="{StaticResource AppAccentWeakBrush}">
-                                        <FontIcon Glyph="&#xE8D6;" FontSize="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                                            Background="#299FB4D9" BorderBrush="#3D9FB4D9" BorderThickness="1">
+                                        <controls:AppIcon  Icon="nav_lyrics" Foreground="{StaticResource AppTextPrimaryBrush}"  Width="20" Height="20"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                        <TextBlock Text="桌面歌词" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                                        <TextBlock Text="显示/隐藏、字号与背景不透明度" FontSize="11.5"
+                                        <TextBlock Text="桌面歌词" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="显示/隐藏、字号与背景不透明度" FontSize="12"
                                                    Foreground="{StaticResource AppTextTertiaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                              Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                    <controls:AppIcon Grid.Column="2"  Icon="nav_chevron" Opacity="0.55"
+                                              Foreground="{StaticResource AppTextTertiaryBrush}"  Width="16" Height="16"/>
                                 </Grid>
                             </Button>
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="音源" Style="{StaticResource AppNavLabelStyle}" Margin="8,14,0,6" />
+                    <TextBlock Text="音源" Style="{StaticResource SettingsGroupLabel}" />
                     <Border Style="{StaticResource GroupCard}">
                         <StackPanel>
                             <Button Style="{StaticResource HubRowButton}" AutomationProperties.Name="本地音乐" Click="OnLocalMusicClick">
@@ -105,20 +114,20 @@
                                         <ColumnDefinition Width="16" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="38" Height="38" CornerRadius="12"
-                                            Background="{StaticResource AppAccentWeakBrush}">
-                                        <FontIcon Glyph="&#xE8B7;" FontSize="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                                            Background="#299FB4D9" BorderBrush="#3D9FB4D9" BorderThickness="1">
+                                        <controls:AppIcon  Icon="nav_folder" Foreground="{StaticResource AppTextPrimaryBrush}"  Width="20" Height="20"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                        <TextBlock Text="本地音乐" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                                        <TextBlock Text="扫描目录、重新扫描与曲库统计" FontSize="11.5"
+                                        <TextBlock Text="本地音乐" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="扫描目录、重新扫描与曲库统计" FontSize="12"
                                                    Foreground="{StaticResource AppTextTertiaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                              Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                    <controls:AppIcon Grid.Column="2"  Icon="nav_chevron" Opacity="0.55"
+                                              Foreground="{StaticResource AppTextTertiaryBrush}"  Width="16" Height="16"/>
                                 </Grid>
                             </Button>
-                            <Rectangle Height="1" Fill="{StaticResource AppDividerBrush}" Margin="62,0,0,0" />
+                            <Rectangle Height="1" Fill="#124A3A44" Margin="66,0,0,0" />
                             <Button Style="{StaticResource HubRowButton}" AutomationProperties.Name="远程音乐" Command="{x:Bind ViewModel.OpenRemoteCommand}">
                                 <Grid Padding="14,12" ColumnSpacing="14">
                                     <Grid.ColumnDefinitions>
@@ -127,20 +136,20 @@
                                         <ColumnDefinition Width="16" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="38" Height="38" CornerRadius="12"
-                                            Background="{StaticResource AppAccentWeakBrush}">
-                                        <FontIcon Glyph="&#xE968;" FontSize="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                                            Background="#299FB4D9" BorderBrush="#3D9FB4D9" BorderThickness="1">
+                                        <controls:AppIcon  Icon="nav_server" Foreground="{StaticResource AppTextPrimaryBrush}"  Width="20" Height="20"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                        <TextBlock Text="远程音乐" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                                        <TextBlock Text="WebDAV、Navidrome 与 SMB 连接" FontSize="11.5"
+                                        <TextBlock Text="远程音乐" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="WebDAV、Navidrome 与 SMB 连接" FontSize="12"
                                                    Foreground="{StaticResource AppTextTertiaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                              Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                    <controls:AppIcon Grid.Column="2"  Icon="nav_chevron" Opacity="0.55"
+                                              Foreground="{StaticResource AppTextTertiaryBrush}"  Width="16" Height="16"/>
                                 </Grid>
                             </Button>
-                            <Rectangle Height="1" Fill="{StaticResource AppDividerBrush}" Margin="62,0,0,0" />
+                            <Rectangle Height="1" Fill="#124A3A44" Margin="66,0,0,0" />
                             <Button Style="{StaticResource HubRowButton}" AutomationProperties.Name="网络同步" Click="OnNetworkSyncClick">
                                 <Grid Padding="14,12" ColumnSpacing="14">
                                     <Grid.ColumnDefinitions>
@@ -149,20 +158,20 @@
                                         <ColumnDefinition Width="16" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="38" Height="38" CornerRadius="12"
-                                            Background="{StaticResource AppAccentWeakBrush}">
-                                        <FontIcon Glyph="&#xE895;" FontSize="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                                            Background="#299FB4D9" BorderBrush="#3D9FB4D9" BorderThickness="1">
+                                        <controls:AppIcon  Icon="nav_sync" Foreground="{StaticResource AppTextPrimaryBrush}"  Width="20" Height="20"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                        <TextBlock Text="网络同步" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                                        <TextBlock Text="CatClaw Server 地址、密钥与同步" FontSize="11.5"
+                                        <TextBlock Text="网络同步" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="CatClaw Server 地址、密钥与同步" FontSize="12"
                                                    Foreground="{StaticResource AppTextTertiaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                              Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                    <controls:AppIcon Grid.Column="2"  Icon="nav_chevron" Opacity="0.55"
+                                              Foreground="{StaticResource AppTextTertiaryBrush}"  Width="16" Height="16"/>
                                 </Grid>
                             </Button>
-                            <Rectangle Height="1" Fill="{StaticResource AppDividerBrush}" Margin="62,0,0,0" />
+                            <Rectangle Height="1" Fill="#124A3A44" Margin="66,0,0,0" />
                             <Button Style="{StaticResource HubRowButton}" AutomationProperties.Name="下载管理" Command="{x:Bind ViewModel.OpenDownloadsCommand}">
                                 <Grid Padding="14,12" ColumnSpacing="14">
                                     <Grid.ColumnDefinitions>
@@ -171,17 +180,17 @@
                                         <ColumnDefinition Width="16" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="38" Height="38" CornerRadius="12"
-                                            Background="{StaticResource AppAccentWeakBrush}">
-                                        <FontIcon Glyph="&#xE896;" FontSize="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                                            Background="#299FB4D9" BorderBrush="#3D9FB4D9" BorderThickness="1">
+                                        <controls:AppIcon  Icon="download" Foreground="{StaticResource AppTextPrimaryBrush}"  Width="20" Height="20"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                        <TextBlock Text="下载管理" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                                        <TextBlock Text="离线歌曲文件、占用与清理" FontSize="11.5"
+                                        <TextBlock Text="下载管理" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="离线歌曲文件、占用与清理" FontSize="12"
                                                    Foreground="{StaticResource AppTextTertiaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                              Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                    <controls:AppIcon Grid.Column="2"  Icon="nav_chevron" Opacity="0.55"
+                                              Foreground="{StaticResource AppTextTertiaryBrush}"  Width="16" Height="16"/>
                                 </Grid>
                             </Button>
                         </StackPanel>
@@ -191,7 +200,7 @@
 
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="2,0,0,16">
                 <StackPanel>
-                    <TextBlock Text="扩展" Style="{StaticResource AppNavLabelStyle}" Margin="8,14,0,6" />
+                    <TextBlock Text="扩展" Style="{StaticResource SettingsGroupLabel}" />
                     <Border Style="{StaticResource GroupCard}">
                         <StackPanel>
                             <Button Style="{StaticResource HubRowButton}" AutomationProperties.Name="歌词源插件" Click="OnPluginsClick">
@@ -202,20 +211,20 @@
                                         <ColumnDefinition Width="16" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="38" Height="38" CornerRadius="12"
-                                            Background="{StaticResource AppAccentWeakBrush}">
-                                        <FontIcon Glyph="&#xE74C;" FontSize="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                                            Background="#299FB4D9" BorderBrush="#3D9FB4D9" BorderThickness="1">
+                                        <controls:AppIcon  Icon="nav_plugin" Foreground="{StaticResource AppTextPrimaryBrush}"  Width="20" Height="20"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                        <TextBlock Text="歌词源插件" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                                        <TextBlock Text="插件目录扫描与订阅源" FontSize="11.5"
+                                        <TextBlock Text="歌词源插件" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="插件目录扫描与订阅源" FontSize="12"
                                                    Foreground="{StaticResource AppTextTertiaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                              Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                    <controls:AppIcon Grid.Column="2"  Icon="nav_chevron" Opacity="0.55"
+                                              Foreground="{StaticResource AppTextTertiaryBrush}"  Width="16" Height="16"/>
                                 </Grid>
                             </Button>
-                            <Rectangle Height="1" Fill="{StaticResource AppDividerBrush}" Margin="62,0,0,0" />
+                            <Rectangle Height="1" Fill="#124A3A44" Margin="66,0,0,0" />
                             <Button Style="{StaticResource HubRowButton}" AutomationProperties.Name="歌词规则" Click="OnLyricRulesClick">
                                 <Grid Padding="14,12" ColumnSpacing="14">
                                     <Grid.ColumnDefinitions>
@@ -224,20 +233,20 @@
                                         <ColumnDefinition Width="16" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="38" Height="38" CornerRadius="12"
-                                            Background="{StaticResource AppAccentWeakBrush}">
-                                        <FontIcon Glyph="&#xE8E9;" FontSize="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                                            Background="#299FB4D9" BorderBrush="#3D9FB4D9" BorderThickness="1">
+                                        <controls:AppIcon  Icon="nav_general" Foreground="{StaticResource AppTextPrimaryBrush}"  Width="20" Height="20"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                        <TextBlock Text="歌词规则" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                                        <TextBlock Text="批量转换、匹配与写词共用的规则" FontSize="11.5"
+                                        <TextBlock Text="歌词规则" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="批量转换、匹配与写词共用的规则" FontSize="12"
                                                    Foreground="{StaticResource AppTextTertiaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                              Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                    <controls:AppIcon Grid.Column="2"  Icon="nav_chevron" Opacity="0.55"
+                                              Foreground="{StaticResource AppTextTertiaryBrush}"  Width="16" Height="16"/>
                                 </Grid>
                             </Button>
-                            <Rectangle Height="1" Fill="{StaticResource AppDividerBrush}" Margin="62,0,0,0" />
+                            <Rectangle Height="1" Fill="#124A3A44" Margin="66,0,0,0" />
                             <Button Style="{StaticResource HubRowButton}" AutomationProperties.Name="Yuki 与 AI" Click="OnAiClick">
                                 <Grid Padding="14,12" ColumnSpacing="14">
                                     <Grid.ColumnDefinitions>
@@ -246,23 +255,23 @@
                                         <ColumnDefinition Width="16" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="38" Height="38" CornerRadius="12"
-                                            Background="{StaticResource AppAccentWeakBrush}">
-                                        <FontIcon Glyph="&#xE99A;" FontSize="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                                            Background="#299FB4D9" BorderBrush="#3D9FB4D9" BorderThickness="1">
+                                        <controls:AppIcon  Icon="nav_ai" Foreground="{StaticResource AppTextPrimaryBrush}"  Width="20" Height="20"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                        <TextBlock Text="Yuki 与 AI" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                                        <TextBlock Text="接口地址、密钥与模型" FontSize="11.5"
+                                        <TextBlock Text="Yuki 与 AI" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="接口地址、密钥与模型" FontSize="12"
                                                    Foreground="{StaticResource AppTextTertiaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                              Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                    <controls:AppIcon Grid.Column="2"  Icon="nav_chevron" Opacity="0.55"
+                                              Foreground="{StaticResource AppTextTertiaryBrush}"  Width="16" Height="16"/>
                                 </Grid>
                             </Button>
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="系统" Style="{StaticResource AppNavLabelStyle}" Margin="8,14,0,6" />
+                    <TextBlock Text="系统" Style="{StaticResource SettingsGroupLabel}" />
                     <Border Style="{StaticResource GroupCard}">
                         <StackPanel>
                             <Button Style="{StaticResource HubRowButton}" AutomationProperties.Name="通用设置" Click="OnGeneralClick">
@@ -273,20 +282,20 @@
                                         <ColumnDefinition Width="16" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="38" Height="38" CornerRadius="12"
-                                            Background="{StaticResource AppAccentWeakBrush}">
-                                        <FontIcon Glyph="&#xE713;" FontSize="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                                            Background="#299FB4D9" BorderBrush="#3D9FB4D9" BorderThickness="1">
+                                        <controls:AppIcon  Icon="settings" Foreground="{StaticResource AppTextPrimaryBrush}"  Width="20" Height="20"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                        <TextBlock Text="通用设置" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                                        <TextBlock Text="音量、均衡器、缓存与存储" FontSize="11.5"
+                                        <TextBlock Text="通用设置" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="音量、均衡器、缓存与存储" FontSize="12"
                                                    Foreground="{StaticResource AppTextTertiaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                              Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                    <controls:AppIcon Grid.Column="2"  Icon="nav_chevron" Opacity="0.55"
+                                              Foreground="{StaticResource AppTextTertiaryBrush}"  Width="16" Height="16"/>
                                 </Grid>
                             </Button>
-                            <Rectangle Height="1" Fill="{StaticResource AppDividerBrush}" Margin="62,0,0,0" />
+                            <Rectangle Height="1" Fill="#124A3A44" Margin="66,0,0,0" />
                             <Button Style="{StaticResource HubRowButton}" AutomationProperties.Name="备份与恢复" Command="{x:Bind ViewModel.OpenBackupCommand}">
                                 <Grid Padding="14,12" ColumnSpacing="14">
                                     <Grid.ColumnDefinitions>
@@ -295,20 +304,20 @@
                                         <ColumnDefinition Width="16" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="38" Height="38" CornerRadius="12"
-                                            Background="{StaticResource AppAccentWeakBrush}">
-                                        <FontIcon Glyph="&#xE8F1;" FontSize="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                                            Background="#299FB4D9" BorderBrush="#3D9FB4D9" BorderThickness="1">
+                                        <controls:AppIcon  Icon="nav_sync" Foreground="{StaticResource AppTextPrimaryBrush}"  Width="20" Height="20"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                        <TextBlock Text="备份与恢复" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                                        <TextBlock Text="导出/导入曲库、设置与歌单" FontSize="11.5"
+                                        <TextBlock Text="备份与恢复" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="导出/导入曲库、设置与歌单" FontSize="12"
                                                    Foreground="{StaticResource AppTextTertiaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                              Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                    <controls:AppIcon Grid.Column="2"  Icon="nav_chevron" Opacity="0.55"
+                                              Foreground="{StaticResource AppTextTertiaryBrush}"  Width="16" Height="16"/>
                                 </Grid>
                             </Button>
-                            <Rectangle Height="1" Fill="{StaticResource AppDividerBrush}" Margin="62,0,0,0" />
+                            <Rectangle Height="1" Fill="#124A3A44" Margin="66,0,0,0" />
                             <Button Style="{StaticResource HubRowButton}" AutomationProperties.Name="诊断日志" Click="OnDiagnosticClick">
                                 <Grid Padding="14,12" ColumnSpacing="14">
                                     <Grid.ColumnDefinitions>
@@ -317,20 +326,20 @@
                                         <ColumnDefinition Width="16" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="38" Height="38" CornerRadius="12"
-                                            Background="{StaticResource AppAccentWeakBrush}">
-                                        <FontIcon Glyph="&#xE9D2;" FontSize="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                                            Background="#299FB4D9" BorderBrush="#3D9FB4D9" BorderThickness="1">
+                                        <controls:AppIcon  Icon="nav_log" Foreground="{StaticResource AppTextPrimaryBrush}"  Width="20" Height="20"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                        <TextBlock Text="诊断日志" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                                        <TextBlock Text="日志目录与诊断包导出" FontSize="11.5"
+                                        <TextBlock Text="诊断日志" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="日志目录与诊断包导出" FontSize="12"
                                                    Foreground="{StaticResource AppTextTertiaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                              Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                    <controls:AppIcon Grid.Column="2"  Icon="nav_chevron" Opacity="0.55"
+                                              Foreground="{StaticResource AppTextTertiaryBrush}"  Width="16" Height="16"/>
                                 </Grid>
                             </Button>
-                            <Rectangle Height="1" Fill="{StaticResource AppDividerBrush}" Margin="62,0,0,0" />
+                            <Rectangle Height="1" Fill="#124A3A44" Margin="66,0,0,0" />
                             <Button Style="{StaticResource HubRowButton}" AutomationProperties.Name="关于" Click="OnAboutClick">
                                 <Grid Padding="14,12" ColumnSpacing="14">
                                     <Grid.ColumnDefinitions>
@@ -339,17 +348,17 @@
                                         <ColumnDefinition Width="16" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="38" Height="38" CornerRadius="12"
-                                            Background="{StaticResource AppAccentWeakBrush}">
-                                        <FontIcon Glyph="&#xE946;" FontSize="18" Foreground="{StaticResource AppAccentStrongBrush}" />
+                                            Background="#299FB4D9" BorderBrush="#3D9FB4D9" BorderThickness="1">
+                                        <controls:AppIcon  Icon="info" Foreground="{StaticResource AppTextPrimaryBrush}"  Width="20" Height="20"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                        <TextBlock Text="关于" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                                        <TextBlock Text="版本、许可与项目信息" FontSize="11.5"
+                                        <TextBlock Text="关于" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                                        <TextBlock Text="版本、许可与项目信息" FontSize="12"
                                                    Foreground="{StaticResource AppTextTertiaryBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="14" Opacity="0.55"
-                                              Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                    <controls:AppIcon Grid.Column="2"  Icon="nav_chevron" Opacity="0.55"
+                                              Foreground="{StaticResource AppTextTertiaryBrush}"  Width="16" Height="16"/>
                                 </Grid>
                             </Button>
                         </StackPanel>

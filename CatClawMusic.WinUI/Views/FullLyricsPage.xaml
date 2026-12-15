@@ -9,113 +9,138 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
     Background="#0B0C10">
+    <!-- Android FullLyricsScreen 横屏：左 28 圆角方封面 + 右整词（当前行 1.25× / 逐字填充 / 点行 seek） -->
     <Page.Resources>
         <Style x:Key="LyricsIconButton" TargetType="Button">
-            <Setter Property="Width" Value="40" />
-            <Setter Property="Height" Value="40" />
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="CornerRadius" Value="22" />
             <Setter Property="Background" Value="#1AFFFFFF" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Foreground" Value="White" />
         </Style>
     </Page.Resources>
 
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+    <Grid Padding="36,18,36,22" ColumnSpacing="32">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="0.9*" />
+            <ColumnDefinition Width="1.1*" />
+        </Grid.ColumnDefinitions>
 
-        <Grid Padding="32,24,32,12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <Button Style="{StaticResource LyricsIconButton}" Width="40" Height="40"
-                    Command="{x:Bind ViewModel.CloseCommand}" ToolTipService.ToolTip="返回">
-                <FontIcon Glyph="&#xE72B;" FontSize="17" />
-            </Button>
-            <Border Grid.Column="1" Width="64" Height="64" CornerRadius="16" Margin="14,0,14,0"
-                    Background="#26FFFFFF">
-                <Image Source="{x:Bind ViewModel.State.CoverPath, Mode=OneWay, Converter={StaticResource PathToImage}}"
-                       Stretch="UniformToFill" />
+        <!-- 左：方封面 r28（无图首字占位） -->
+        <Grid Grid.Column="0">
+            <Border Width="380" Height="380" CornerRadius="28" Background="#141A2430"
+                    BorderBrush="#30FFFFFF" BorderThickness="0.5"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid Width="380" Height="380">
+                    <Image Width="380" Height="380"
+                           Source="{x:Bind ViewModel.State.CoverPath, Mode=OneWay, Converter={StaticResource PathToImage}}"
+                           Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Bind ViewModel.State.Title, Mode=OneWay, Converter={StaticResource FirstChar}}"
+                               FontSize="72" FontWeight="SemiBold" Foreground="#80FFFFFF"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{x:Bind ViewModel.State.CoverPath, Mode=OneWay, Converter={StaticResource StringEmptyToVisibility}}" />
+                </Grid>
             </Border>
-            <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
-                <TextBlock Text="{x:Bind ViewModel.State.Title, Mode=OneWay}" FontSize="24"
-                           FontWeight="SemiBold" Foreground="White"
-                           TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{x:Bind ViewModel.State.Artist, Mode=OneWay}" FontSize="14"
-                           Foreground="#B3FFFFFF"
-                           TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-            <Button Grid.Column="3" Style="{StaticResource LyricsIconButton}" Width="42" Height="42"
-                    Command="{x:Bind ViewModel.TogglePlayPauseCommand}" ToolTipService.ToolTip="播放/暂停">
-                <FontIcon FontSize="20" Glyph="{x:Bind ViewModel.State.IsPlaying, Mode=OneWay, Converter={StaticResource BoolToPlayGlyph}}" />
-            </Button>
         </Grid>
 
-        <Grid Grid.Row="1" Padding="32,0,32,0">
-            <ListView x:Name="LyricsList" SelectionMode="None" IsItemClickEnabled="True"
-                      ItemClick="OnLyricClick"
-                      ItemsSource="{x:Bind ViewModel.State.Lines, Mode=OneWay}">
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="Padding" Value="0,4" />
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="Background" Value="Transparent" />
-                    </Style>
-                </ListView.ItemContainerStyle>
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="vm:LyricRow">
-                        <StackPanel Spacing="5" Padding="0,8"
-                                    Opacity="{x:Bind IsActive, Converter={StaticResource BoolToOpacity}}">
-                            <controls:KaraokeTextBlock Text="{x:Bind Text}"
-                                                       Progress="{x:Bind FillProgress, Mode=OneWay}"
-                                                       FontSize="24" TextAlignment="Center" />
-                            <TextBlock Text="{x:Bind Roma}" FontSize="12.5"
-                                       TextWrapping="Wrap" HorizontalAlignment="Center"
-                                       Foreground="#99FFFFFF"
-                                       Visibility="{x:Bind Roma, Converter={StaticResource StringToVisibility}}" />
-                            <TextBlock Text="{x:Bind Translation}" FontSize="13.5"
-                                       TextWrapping="Wrap" HorizontalAlignment="Center"
-                                       Foreground="#B3FFFFFF"
-                                       Visibility="{x:Bind Translation, Converter={StaticResource StringToVisibility}}" />
-                        </StackPanel>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
+        <!-- 右：标题 / 整词 / 进度 -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-            <TextBlock Text="{x:Bind ViewModel.State.Message, Mode=OneWay}" FontSize="14"
-                       Foreground="#99FFFFFF"
-                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                       IsHitTestVisible="False"
-                       Visibility="{x:Bind ViewModel.State.Message, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
-        </Grid>
-
-        <Grid Grid.Row="2" Padding="32,16,32,24">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <TextBlock Text="{x:Bind ViewModel.State.PositionSeconds, Mode=OneWay, Converter={StaticResource SecondsToText}}"
-                           FontSize="12" Foreground="#99FFFFFF" />
-                <TextBlock Text="/" FontSize="12" Foreground="#99FFFFFF" />
-                <TextBlock Text="{x:Bind ViewModel.State.DurationSeconds, Mode=OneWay, Converter={StaticResource SecondsToText}}"
-                           FontSize="12" Foreground="#99FFFFFF" />
-                <TextBlock Text="· 点歌词跳转" FontSize="11" Foreground="#99FFFFFF" />
-            </StackPanel>
-            <Button Grid.Column="1" Style="{StaticResource LyricsIconButton}" Width="Auto" Padding="14,7" CornerRadius="8"
-                    Command="{x:Bind ViewModel.CloseCommand}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon Glyph="&#xE72B;" FontSize="11" />
-                    <TextBlock Text="回到正在播放" FontSize="11.5" />
+            <Grid Grid.Row="0" ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="3" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind ViewModel.State.Title, Mode=OneWay}" FontSize="28"
+                               FontWeight="SemiBold" Foreground="White"
+                               TextTrimming="CharacterEllipsis" MaxLines="1" />
+                    <TextBlock Text="{x:Bind ViewModel.State.Artist, Mode=OneWay}" FontSize="14"
+                               Foreground="#CCFFFFFF"
+                               TextTrimming="CharacterEllipsis" MaxLines="1" />
                 </StackPanel>
-            </Button>
+                <Button Grid.Column="1" Style="{StaticResource LyricsIconButton}"
+                        Command="{x:Bind ViewModel.TogglePlayPauseCommand}" ToolTipService.ToolTip="播放/暂停"
+                        AutomationProperties.Name="播放或暂停">
+                    <controls:AppIcon Width="22" Height="22" Foreground="White"
+                                      Icon="{x:Bind ViewModel.State.IsPlaying, Mode=OneWay, Converter={StaticResource BoolToPlayGlyph}}" />
+                </Button>
+                <Button Grid.Column="2" Style="{StaticResource LyricsIconButton}"
+                        Command="{x:Bind ViewModel.CloseCommand}" ToolTipService.ToolTip="返回"
+                        AutomationProperties.Name="返回">
+                    <controls:AppIcon Icon="arrow_back" Width="22" Height="22" Foreground="White" />
+                </Button>
+            </Grid>
+
+            <Grid Grid.Row="1" Margin="0,8,0,0">
+                <ListView x:Name="LyricsList" SelectionMode="None" IsItemClickEnabled="True"
+                          ItemClick="OnLyricClick"
+                          Background="Transparent" BorderThickness="0"
+                          ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                          ItemsSource="{x:Bind ViewModel.State.Lines, Mode=OneWay}">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="0" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="IsTabStop" Value="False" />
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListViewItem">
+                                        <ContentPresenter Content="{TemplateBinding Content}"
+                                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LyricRow">
+                            <StackPanel Spacing="4" Padding="2,8"
+                                        Opacity="{x:Bind IsActive, Converter={StaticResource BoolToOpacity}}">
+                                <controls:KaraokeTextBlock Text="{x:Bind Text}"
+                                                           Progress="{x:Bind FillProgress, Mode=OneWay}"
+                                                           FontSize="24" FontWeight="SemiBold" TextAlignment="Left" />
+                                <TextBlock Text="{x:Bind Roma}" FontSize="12.5"
+                                           TextWrapping="Wrap" HorizontalAlignment="Left"
+                                           Foreground="#99FFFFFF"
+                                           Visibility="{x:Bind Roma, Converter={StaticResource StringToVisibility}}" />
+                                <TextBlock Text="{x:Bind Translation}" FontSize="13.5"
+                                           TextWrapping="Wrap" HorizontalAlignment="Left"
+                                           Foreground="#B3FFFFFF"
+                                           Visibility="{x:Bind Translation, Converter={StaticResource StringToVisibility}}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
+                <TextBlock Text="{x:Bind ViewModel.State.Message, Mode=OneWay}" FontSize="14"
+                           Foreground="#99FFFFFF"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           IsHitTestVisible="False"
+                           Visibility="{x:Bind ViewModel.State.Message, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
+            </Grid>
+
+            <Grid Grid.Row="2" Margin="0,8,0,0">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind ViewModel.State.PositionSeconds, Mode=OneWay, Converter={StaticResource SecondsToText}}"
+                               FontSize="12" Foreground="#CCFFFFFF" />
+                    <TextBlock Text="/" FontSize="12" Foreground="#80FFFFFF" />
+                    <TextBlock Text="{x:Bind ViewModel.State.DurationSeconds, Mode=OneWay, Converter={StaticResource SecondsToText}}"
+                               FontSize="12" Foreground="#CCFFFFFF" />
+                    <TextBlock Text="· 点歌词跳转" FontSize="11" Foreground="#80FFFFFF" />
+                </StackPanel>
+            </Grid>
         </Grid>
     </Grid>
 </Page>

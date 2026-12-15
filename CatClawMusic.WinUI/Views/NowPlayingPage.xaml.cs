@@ -894,7 +894,7 @@ public sealed partial class NowPlayingPage : Page
         bool online = state.IsOnlineSong;
 
         MoreFavoriteText.Text = state.IsFavorite ? "取消收藏" : "收藏";
-        MoreFavoriteIcon.Glyph = state.IsFavorite ? "\uEB52" : "\uEB51";
+        MoreFavoriteIcon.Icon = state.IsFavorite ? "favorite" : "favorite_border";
         MoreQuickFavorite.Background = state.IsFavorite
             ? (Brush)Application.Current.Resources["AppAccentWeakBrush"]
             : (Brush)Application.Current.Resources["AppSurfaceSunkenBrush"];

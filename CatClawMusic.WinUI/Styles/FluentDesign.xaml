@@ -7,40 +7,46 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- ===================== 颜色令牌（浅色默认） ===================== -->
-    <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="#141A26" />
-    <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="#4D5870" />
-    <SolidColorBrush x:Key="AppTextTertiaryBrush" Color="#7C879D" />
-    <SolidColorBrush x:Key="AppAccentBrush" Color="#5B6CFF" />
-    <SolidColorBrush x:Key="AppAccentStrongBrush" Color="#4453E0" />
-    <SolidColorBrush x:Key="AppAccentWeakBrush" Color="#1F5B6CFF" />
-    <SolidColorBrush x:Key="AppAccentWeakStrongBrush" Color="#335B6CFF" />
-    <SolidColorBrush x:Key="AppSurfaceBrush" Color="#E0FFFFFF" />
-    <SolidColorBrush x:Key="AppSurfaceSolidBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="AppSurfaceHoverBrush" Color="#F5FFFFFF" />
-    <SolidColorBrush x:Key="AppSurfaceSunkenBrush" Color="#0A000000" />
+    <!-- ===================== 颜色令牌（浅色默认，对齐 Android CatClawTheme.light） ===================== -->
+    <SolidColorBrush x:Key="AppTextPrimaryBrush" Color="#4A3A44" />
+    <SolidColorBrush x:Key="AppTextSecondaryBrush" Color="#866B77" />
+    <SolidColorBrush x:Key="AppTextTertiaryBrush" Color="#A6949E" />
+    <SolidColorBrush x:Key="AppAccentBrush" Color="#9FB4D9" />
+    <SolidColorBrush x:Key="AppAccentStrongBrush" Color="#6D80A8" />
+    <SolidColorBrush x:Key="AppAccentWeakBrush" Color="#1F9FB4D9" />
+    <SolidColorBrush x:Key="AppAccentWeakStrongBrush" Color="#339FB4D9" />
+    <!-- 窗口底色：Android CatClawTheme.light 背景渐变 #F7F8FC → #EFF2F9 → #E6EAF4 -->
+    <LinearGradientBrush x:Key="AppShellBackgroundBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#F7F8FC" Offset="0" />
+        <GradientStop Color="#EFF2F9" Offset="0.55" />
+        <GradientStop Color="#E6EAF4" Offset="1" />
+    </LinearGradientBrush>
+    <AcrylicBrush x:Key="AppSurfaceBrush" TintColor="#FFFFFF" TintOpacity="0.22" TintLuminosityOpacity="0.35" FallbackColor="#80FFFFFF" />
+    <AcrylicBrush x:Key="AppSurfaceSolidBrush" TintColor="#FFFFFF" TintOpacity="0.18" TintLuminosityOpacity="0.30" FallbackColor="#80FFFFFF" />
+    <SolidColorBrush x:Key="AppSurfaceHoverBrush" Color="#D9FFFFFF" />
+    <SolidColorBrush x:Key="AppSurfaceSunkenBrush" Color="#0A4A3A44" />
     <!--
       亚克力（in-app acrylic）：文档建议 Mica 打底、Acrylic 只给侧栏/播放条这类支撑面。
       这里的 AcrylicBrush 模糊的是应用自身内容，透出的是窗口的 Mica 底板。
     -->
-    <AcrylicBrush x:Key="AppSidebarBrush" TintColor="#FFFFFF" TintOpacity="0.28" TintLuminosityOpacity="0.78" FallbackColor="#F3F5F9" />
-    <AcrylicBrush x:Key="AppPlayerBarBrush" TintColor="#FFFFFF" TintOpacity="0.35" TintLuminosityOpacity="0.85" FallbackColor="#F5F7FB" />
+    <AcrylicBrush x:Key="AppSidebarBrush" TintColor="#FFFFFF" TintOpacity="0.10" TintLuminosityOpacity="0.18" FallbackColor="#66F3F5F9" />
+    <AcrylicBrush x:Key="AppPlayerBarBrush" TintColor="#FFFFFF" TintOpacity="0.10" TintLuminosityOpacity="0.18" FallbackColor="#66F3F5F9" />
     <SolidColorBrush x:Key="AppTitleBarBrush" Color="Transparent" />
-    <SolidColorBrush x:Key="AppBorderBrush" Color="#1A000000" />
-    <SolidColorBrush x:Key="AppBorderStrongBrush" Color="#2E000000" />
-    <SolidColorBrush x:Key="AppDividerBrush" Color="#12000000" />
-    <SolidColorBrush x:Key="AppHoverOverlayBrush" Color="#0F000000" />
+    <SolidColorBrush x:Key="AppBorderBrush" Color="#1A4A3A44" />
+    <SolidColorBrush x:Key="AppBorderStrongBrush" Color="#2E4A3A44" />
+    <SolidColorBrush x:Key="AppDividerBrush" Color="#124A3A44" />
+    <SolidColorBrush x:Key="AppHoverOverlayBrush" Color="#0F4A3A44" />
     <SolidColorBrush x:Key="AppSuccessBrush" Color="#0D9488" />
     <SolidColorBrush x:Key="AppWarningBrush" Color="#B45309" />
     <SolidColorBrush x:Key="AppDangerBrush" Color="#BE123C" />
-    <SolidColorBrush x:Key="AppPlayFabBrush" Color="#5B6CFF" />
-    <SolidColorBrush x:Key="AppCoverFallbackBrush" Color="#1A000000" />
+    <SolidColorBrush x:Key="AppPlayFabBrush" Color="#9FB4D9" />
+    <SolidColorBrush x:Key="AppCoverFallbackBrush" Color="#1A4A3A44" />
     <SolidColorBrush x:Key="AppLyricsCardBrush" Color="#8CFFFFFF" />
     <SolidColorBrush x:Key="AppDialogBrush" Color="#F7FFFFFF" />
     <LinearGradientBrush x:Key="AppNowPlayingBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#8CFFFFFF" Offset="0" />
-        <GradientStop Color="#73FFFFFF" Offset="0.55" />
-        <GradientStop Color="#66FFFFFF" Offset="1" />
+        <GradientStop Color="#D9F7F8FC" Offset="0" />
+        <GradientStop Color="#D9EFF2F9" Offset="0.55" />
+        <GradientStop Color="#D9E6EAF4" Offset="1" />
     </LinearGradientBrush>
 
     <!-- ===================== 文本样式 ===================== -->
@@ -311,4 +317,49 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 
+    <!-- ===================== Android 图标栏按钮 ===================== -->
+    <Style x:Key="AppRailButtonStyle" TargetType="ToggleButton">
+        <Setter Property="Width" Value="64" />
+        <Setter Property="Height" Value="60" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" CornerRadius="16" />
+                        <Border x:Name="HoverBg" Background="{StaticResource AppHoverOverlayBrush}" CornerRadius="16" Opacity="0" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="AppRailButtonCommandStyle" TargetType="Button">
+        <Setter Property="Width" Value="64" />
+        <Setter Property="Height" Value="60" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" CornerRadius="16" />
+                        <Border x:Name="HoverBg" Background="{StaticResource AppHoverOverlayBrush}" CornerRadius="16" Opacity="0" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>

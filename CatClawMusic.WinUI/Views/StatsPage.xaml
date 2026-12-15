@@ -3,254 +3,373 @@
     x:Class="CatClawMusic.WinUI.Views.StatsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CatClawMusic.WinUI.Controls"
     xmlns:vm="using:CatClawMusic.WinUI.ViewModels"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
+    <!-- Android ListeningStatsScreen（桌面宽屏版）：窄头部 + range chips → 2×2 数字格 → 时长/趋势/时段 → 连续 → 常听歌曲/歌手/最近在听 -->
+    <Page.Resources>
+        <Style x:Key="BackTileStyle" TargetType="Button">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Background" Value="#1A4A3A44" />
+            <Setter Property="BorderBrush" Value="#294A3A44" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextPrimaryBrush}" />
+        </Style>
+        <Style x:Key="RangeChipStyle" TargetType="ToggleButton">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="14,5" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Background" Value="#144A3A44" />
+            <Setter Property="BorderBrush" Value="#294A3A44" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextPrimaryBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Grid Background="{TemplateBinding Background}" CornerRadius="999"
+                              BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Foreground="{TemplateBinding Foreground}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="GlassRoundButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="38" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="19" />
+            <Setter Property="Background" Value="#1A4A3A44" />
+            <Setter Property="BorderBrush" Value="#294A3A44" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextPrimaryBrush}" />
+        </Style>
+        <Style x:Key="GlassCardStyle" TargetType="Border">
+            <Setter Property="CornerRadius" Value="22" />
+            <Setter Property="Background" Value="#1A4A3A44" />
+            <Setter Property="BorderBrush" Value="#294A3A44" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="14,12" />
+        </Style>
+        <Style x:Key="MetricLabelStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="MetricValueStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextPrimaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+        </Style>
+        <Style x:Key="StatCellBorderStyle" TargetType="Border">
+            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="Background" Value="#1A4A3A44" />
+            <Setter Property="BorderBrush" Value="#294A3A44" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="14,12" />
+        </Style>
+    </Page.Resources>
+
     <ScrollViewer Padding="24,14,24,20">
-        <StackPanel Spacing="16" MaxWidth="1180" HorizontalAlignment="Left">
+        <StackPanel Spacing="12" MaxWidth="1180" HorizontalAlignment="Stretch">
 
-            <Grid>
-                <StackPanel Spacing="4">
-                    <TextBlock Text="听歌统计" Style="{StaticResource AppPageTitleStyle}"
-                               Foreground="{StaticResource AppTextPrimaryBrush}" />
-                    <TextBlock Text="{x:Bind ViewModel.State.RangeLabel, Mode=OneWay}" Style="{StaticResource AppPageSubtitleStyle}" />
+            <!-- 头部：BackTile + 听歌统计 20 Bold + range chips + 刷新 -->
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button Style="{StaticResource BackTileStyle}" Click="OnBack"
+                        ToolTipService.ToolTip="返回" AutomationProperties.Name="返回">
+                    <controls:AppIcon Icon="arrow_back" Width="22" Height="22"
+                                      Foreground="{StaticResource AppTextPrimaryBrush}" />
+                </Button>
+                <TextBlock Grid.Column="1" Text="听歌统计" FontSize="20" FontWeight="Bold"
+                           Foreground="{StaticResource AppTextPrimaryBrush}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <ToggleButton x:Name="RangeWeek" Style="{StaticResource RangeChipStyle}" Content="近 7 天"
+                                  Command="{x:Bind ViewModel.SetWeekCommand}" />
+                    <ToggleButton x:Name="RangeMonth" Style="{StaticResource RangeChipStyle}" Content="近 30 天"
+                                  Command="{x:Bind ViewModel.SetMonthCommand}" />
+                    <ToggleButton x:Name="RangeAll" Style="{StaticResource RangeChipStyle}" Content="全部时间"
+                                  Command="{x:Bind ViewModel.SetAllCommand}" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right"
-                            VerticalAlignment="Center">
-                    <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.SetWeekCommand}">
-                        <TextBlock Text="近 7 天" FontSize="11.5" />
-                    </Button>
-                    <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.SetMonthCommand}">
-                        <TextBlock Text="近 30 天" FontSize="11.5" />
-                    </Button>
-                    <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.SetAllCommand}">
-                        <TextBlock Text="全部" FontSize="11.5" />
-                    </Button>
-                    <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.RefreshCommand}">
-                        <FontIcon Glyph="&#xE72C;" FontSize="11" />
-                    </Button>
-                </StackPanel>
+                <Button Grid.Column="3" Style="{StaticResource GlassRoundButtonStyle}"
+                        Command="{x:Bind ViewModel.RefreshCommand}" ToolTipService.ToolTip="刷新"
+                        AutomationProperties.Name="刷新统计">
+                    <controls:AppIcon Icon="refresh" Width="17" Height="17"
+                                      Foreground="{StaticResource AppTextPrimaryBrush}" />
+                </Button>
             </Grid>
 
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <Border Background="{StaticResource AppSurfaceSolidBrush}" CornerRadius="12"
-                        BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="16,14">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="播放次数" FontSize="11" Foreground="{StaticResource AppTextTertiaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.State.TotalPlays, Mode=OneWay, Converter={StaticResource IntToText}}"
-                                   FontSize="25" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.State.CompareText, Mode=OneWay}" FontSize="10.5"
-                                   Foreground="{StaticResource AppTextTertiaryBrush}" />
-                    </StackPanel>
-                </Border>
-
-                <Border Grid.Column="1" Background="{StaticResource AppSurfaceSolidBrush}" CornerRadius="12"
-                        BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="16,14">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="累计时长" FontSize="11" Foreground="{StaticResource AppTextTertiaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.State.TotalTimeText, Mode=OneWay}"
-                                   FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.State.AvgDayText, Mode=OneWay, Converter={StaticResource StringConcat}, ConverterParameter='日均 '}"
-                                   FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" />
-                    </StackPanel>
-                </Border>
-
-                <Border Grid.Column="2" Background="{StaticResource AppSurfaceSolidBrush}" CornerRadius="12"
-                        BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="16,14">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="听过歌曲" FontSize="11" Foreground="{StaticResource AppTextTertiaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.State.SongsHeard, Mode=OneWay, Converter={StaticResource IntToText}}"
-                                   FontSize="25" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.State.ListeningDays, Mode=OneWay, Converter={StaticResource StringConcat}, ConverterParameter='有听歌的天数 '}"
-                                   FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" />
-                    </StackPanel>
-                </Border>
-
-                <Border Grid.Column="3" Background="{StaticResource AppSurfaceSolidBrush}" CornerRadius="12"
-                        BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="16,14">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="陪伴 / 连续" FontSize="11" Foreground="{StaticResource AppTextTertiaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.State.CompanionDays, Mode=OneWay, Converter={StaticResource IntToText}}"
-                                   FontSize="25" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.State.StreakText, Mode=OneWay}"
-                                   FontSize="10.5" Foreground="{StaticResource AppTextTertiaryBrush}" />
-                    </StackPanel>
-                </Border>
-            </Grid>
-
-            <Grid ColumnSpacing="16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="3*" />
-                    <ColumnDefinition Width="2*" />
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Spacing="16">
-                    <Border Background="{StaticResource AppSurfaceSolidBrush}" CornerRadius="12"
-                            BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="18,16">
-                        <StackPanel Spacing="12">
-                            <Grid>
-                                <TextBlock Text="听歌趋势" FontSize="15" FontWeight="SemiBold"
-                                           Foreground="{StaticResource AppTextPrimaryBrush}" />
-                                <Button Style="{StaticResource AppSecondaryButtonStyle}" HorizontalAlignment="Right"
-                                        Command="{x:Bind ViewModel.ToggleMetricCommand}">
-                                    <TextBlock Text="{x:Bind ViewModel.State.MetricLabel, Mode=OneWay}" FontSize="11" />
-                                </Button>
-                            </Grid>
-                            <Grid Height="128">
-                                <ItemsControl ItemsSource="{x:Bind ViewModel.State.Bars, Mode=OneWay}"
-                                              VerticalAlignment="Bottom">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" Spacing="3" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:StatsBarRow">
-                                            <StackPanel Width="{x:Bind Width}" Spacing="4" VerticalAlignment="Bottom">
-                                                <Grid Height="96" VerticalAlignment="Bottom">
-                                                    <Rectangle Width="{x:Bind Width}" Height="{x:Bind Height}"
-                                                               Fill="{StaticResource AppAccentBrush}" Opacity="0.75"
-                                                               RadiusX="3" RadiusY="3" VerticalAlignment="Bottom" />
-                                                </Grid>
-                                                <TextBlock Text="{x:Bind Label}" FontSize="9" HorizontalAlignment="Center"
-                                                           Foreground="{StaticResource AppTextTertiaryBrush}"
-                                                           Visibility="{x:Bind ShowLabel, Converter={StaticResource BoolToVisibility}}" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </Grid>
-                            <TextBlock Text="{x:Bind ViewModel.State.EmptyMessage, Mode=OneWay}" FontSize="11"
-                                       Foreground="{StaticResource AppTextTertiaryBrush}"
-                                       Visibility="{x:Bind ViewModel.State.EmptyMessage, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
-                        </StackPanel>
+            <!-- 空态 -->
+            <Border Style="{StaticResource GlassCardStyle}" Padding="18,24"
+                    Visibility="{x:Bind ViewModel.State.HasData, Mode=OneWay, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}">
+                <StackPanel Spacing="12" HorizontalAlignment="Center">
+                    <Border Width="44" Height="44" CornerRadius="15" Background="#1A4A3A44"
+                            BorderBrush="#294A3A44" BorderThickness="1" HorizontalAlignment="Center">
+                        <controls:AppIcon Icon="library" Width="22" Height="22" Foreground="{StaticResource AppTextSecondaryBrush}" />
                     </Border>
-
-                    <Border Background="{StaticResource AppSurfaceSolidBrush}" CornerRadius="12"
-                            BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="18,16">
-                        <StackPanel Spacing="10">
-                            <Grid>
-                                <TextBlock Text="时段分布" FontSize="15" FontWeight="SemiBold"
-                                           Foreground="{StaticResource AppTextPrimaryBrush}" />
-                                <TextBlock HorizontalAlignment="Right" FontSize="11"
-                                           Foreground="{StaticResource AppTextTertiaryBrush}">
-                                    <Run Text="深夜占比 " /><Run Text="{x:Bind ViewModel.State.NightPercent, Mode=OneWay}" /><Run Text="% · 深夜+凌晨 " /><Run Text="{x:Bind ViewModel.State.LateNightPercent, Mode=OneWay}" /><Run Text="%" />
-                                </TextBlock>
-                            </Grid>
-                            <ItemsControl ItemsSource="{x:Bind ViewModel.State.Slots, Mode=OneWay}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:StatsSlotRow">
-                                        <Grid Padding="0,3" ColumnSpacing="10">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="90" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="40" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{x:Bind Label}" FontSize="11"
-                                                       Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
-                                            <ProgressBar Grid.Column="1" Height="4" Minimum="0" Maximum="100"
-                                                         Value="{x:Bind Ratio, Converter={StaticResource RatioToPercent}}"
-                                                         Foreground="{StaticResource AppAccentStrongBrush}" Background="#18FFFFFF"
-                                                         VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="2" Text="{x:Bind Percent}" FontSize="10.5"
-                                                       HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                       Foreground="{StaticResource AppTextTertiaryBrush}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
+                    <TextBlock Text="还没有听歌记录，放一首歌开始吧" FontSize="13"
+                               Foreground="{StaticResource AppTextSecondaryBrush}" HorizontalAlignment="Center" />
                 </StackPanel>
+            </Border>
 
-                <StackPanel Grid.Column="1" Spacing="16">
-                    <Border Background="{StaticResource AppSurfaceSolidBrush}" CornerRadius="12"
-                            BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="18,16">
-                        <StackPanel Spacing="10">
-                            <TextBlock Text="常听歌曲" FontSize="15" FontWeight="SemiBold"
-                                       Foreground="{StaticResource AppTextPrimaryBrush}" />
-                            <ListView x:Name="TopSongsList" MaxHeight="260" SelectionMode="None"
-                                      IsItemClickEnabled="True" ItemClick="OnSongClick"
-                                      ItemsSource="{x:Bind ViewModel.State.TopSongs, Mode=OneWay}">
-                                <ListView.ItemContainerStyle>
-                                    <Style TargetType="ListViewItem">
-                                        <Setter Property="Padding" Value="0,2" />
-                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                        <Setter Property="Background" Value="Transparent" />
-                                    </Style>
-                                </ListView.ItemContainerStyle>
-                                <ListView.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:StatsSongRow">
-                                        <Grid Padding="2,5" ColumnSpacing="10">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="32" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <Border Width="30" Height="30" CornerRadius="8" Background="#18FFFFFF">
-                                                <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}"
-                                                       Stretch="UniformToFill" />
-                                            </Border>
-                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                                                <TextBlock Text="{x:Bind Title}" FontSize="12"
-                                                           Foreground="{StaticResource AppTextPrimaryBrush}"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{x:Bind Artist}" FontSize="10"
-                                                           Foreground="{StaticResource AppTextTertiaryBrush}"
-                                                           TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                            <TextBlock Grid.Column="2" Text="{x:Bind PlaysText}" FontSize="10.5"
-                                                       Foreground="{StaticResource AppTextTertiaryBrush}" VerticalAlignment="Center" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ListView.ItemTemplate>
-                            </ListView>
-                            <TextBlock Text="还没有播放记录" FontSize="11"
-                                       Foreground="{StaticResource AppTextTertiaryBrush}"
-                                       Visibility="{x:Bind ViewModel.State.HasData, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
+            <!-- 有数据 -->
+            <StackPanel Spacing="12"
+                        Visibility="{x:Bind ViewModel.State.HasData, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+
+                <!-- 2×2 数字格 -->
+                <Grid ColumnSpacing="8" RowSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource StatCellBorderStyle}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{x:Bind ViewModel.State.TotalPlays, Mode=OneWay, Converter={StaticResource IntToText}}"
+                                       FontSize="22" FontWeight="Bold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                            <TextBlock Text="总播放次数" FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" />
                         </StackPanel>
                     </Border>
+                    <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource StatCellBorderStyle}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{x:Bind ViewModel.State.SongsHeard, Mode=OneWay, Converter={StaticResource IntToText}}"
+                                       FontSize="22" FontWeight="Bold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                            <TextBlock Text="听过歌曲" FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource StatCellBorderStyle}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{x:Bind ViewModel.State.ListeningDays, Mode=OneWay, Converter={StaticResource IntToText}}"
+                                       FontSize="22" FontWeight="Bold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                            <TextBlock Text="听歌天数" FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource StatCellBorderStyle}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{x:Bind ViewModel.State.CompanionDays, Mode=OneWay, Converter={StaticResource IntToText}}"
+                                       FontSize="22" FontWeight="Bold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                            <TextBlock Text="陪伴天数" FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
 
-                    <Border Background="{StaticResource AppSurfaceSolidBrush}" CornerRadius="12"
-                            BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Padding="18,16">
-                        <StackPanel Spacing="10">
-                            <TextBlock Text="常听歌手" FontSize="15" FontWeight="SemiBold"
-                                       Foreground="{StaticResource AppTextPrimaryBrush}" />
-                            <ItemsControl ItemsSource="{x:Bind ViewModel.State.TopArtists, Mode=OneWay}">
+                <!-- 听歌时长 -->
+                <Border Style="{StaticResource GlassCardStyle}">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="听歌时长" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" Margin="0,0,0,4" />
+                        <Grid Padding="0,3">
+                            <TextBlock Text="累计时长" Style="{StaticResource MetricLabelStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.State.TotalTimeText, Mode=OneWay}" Style="{StaticResource MetricValueStyle}" />
+                        </Grid>
+                        <Grid Padding="0,3">
+                            <TextBlock Text="日均时长" Style="{StaticResource MetricLabelStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.State.AvgDayText, Mode=OneWay}" Style="{StaticResource MetricValueStyle}" />
+                        </Grid>
+                        <Grid Padding="0,3">
+                            <TextBlock Text="深夜占比" Style="{StaticResource MetricLabelStyle}" />
+                            <TextBlock Style="{StaticResource MetricValueStyle}">
+                                <Run Text="{x:Bind ViewModel.State.NightPercent, Mode=OneWay, Converter={StaticResource IntToText}}" /><Run Text="%" />
+                            </TextBlock>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 听歌趋势 -->
+                <Border Style="{StaticResource GlassCardStyle}">
+                    <StackPanel Spacing="8">
+                        <Grid>
+                            <TextBlock Text="听歌趋势" FontSize="14" FontWeight="SemiBold"
+                                       Foreground="{StaticResource AppTextPrimaryBrush}" VerticalAlignment="Center" />
+                            <Button HorizontalAlignment="Right" Style="{StaticResource AppGhostButtonStyle}" Height="28"
+                                    Command="{x:Bind ViewModel.ToggleMetricCommand}">
+                                <TextBlock Text="{x:Bind ViewModel.State.MetricLabel, Mode=OneWay}" FontSize="11" />
+                            </Button>
+                        </Grid>
+                        <Grid Height="128">
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.State.Bars, Mode=OneWay}"
+                                          VerticalAlignment="Bottom">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="2" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:StatsArtistRow">
-                                        <StackPanel Spacing="3" Padding="0,3">
-                                            <Grid>
-                                                <TextBlock Text="{x:Bind Name}" FontSize="11.5"
-                                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
-                                                <TextBlock Text="{x:Bind PlaysText}" FontSize="10.5"
-                                                           HorizontalAlignment="Right"
-                                                           Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                    <DataTemplate x:DataType="vm:StatsBarRow">
+                                        <StackPanel Width="{x:Bind Width}" Spacing="4" VerticalAlignment="Bottom">
+                                            <Grid Height="96" VerticalAlignment="Bottom">
+                                                <Rectangle Width="{x:Bind Width}" Height="{x:Bind Height}"
+                                                           Fill="{StaticResource AppAccentBrush}"
+                                                           RadiusX="3" RadiusY="3" VerticalAlignment="Bottom" />
                                             </Grid>
-                                            <ProgressBar Height="3" Minimum="0" Maximum="100"
-                                                         Value="{x:Bind Ratio, Converter={StaticResource RatioToPercent}}"
-                                                         Foreground="{StaticResource AppAccentStrongBrush}" Background="#18FFFFFF" />
+                                            <TextBlock Text="{x:Bind Label}" FontSize="9" HorizontalAlignment="Center"
+                                                       Foreground="{StaticResource AppTextSecondaryBrush}"
+                                                       Visibility="{x:Bind ShowLabel, Converter={StaticResource BoolToVisibility}}" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </Grid>
+                        </Grid>
+                        <TextBlock Text="{x:Bind ViewModel.State.EmptyMessage, Mode=OneWay}" FontSize="11"
+                                   Foreground="{StaticResource AppTextSecondaryBrush}"
+                                   Visibility="{x:Bind ViewModel.State.EmptyMessage, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
+                        <TextBlock FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}">
+                            <Run Text="{x:Bind ViewModel.State.RangeLabel, Mode=OneWay}" /><Run Text=" · " /><Run Text="{x:Bind ViewModel.State.MetricLabel, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
 
-            <TextBlock Text="{x:Bind ViewModel.State.Error, Mode=OneWay}" FontSize="11"
-                       Foreground="{StaticResource AppDangerBrush}"
-                       Visibility="{x:Bind ViewModel.State.Error, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
+                <!-- 时段分布（无进度条，ValueRow 样式） -->
+                <Border Style="{StaticResource GlassCardStyle}">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="时段分布" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" Margin="0,0,0,5" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.State.Slots, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:StatsSlotRow">
+                                    <Grid Padding="0,3">
+                                        <TextBlock Text="{x:Bind Label}" Style="{StaticResource MetricLabelStyle}" />
+                                        <TextBlock Style="{StaticResource MetricValueStyle}">
+                                            <Run Text="{x:Bind Percent, Converter={StaticResource IntToText}}" /><Run Text="%" />
+                                        </TextBlock>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Margin="0,6,0,0">
+                            <Run Text="🌙 深夜和凌晨共占 " /><Run Text="{x:Bind ViewModel.State.LateNightPercent, Mode=OneWay, Converter={StaticResource IntToText}}" /><Run Text="%" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <!-- 连续 -->
+                <Border Style="{StaticResource GlassCardStyle}">
+                    <Grid Padding="0,3">
+                        <TextBlock Text="连续听歌" Style="{StaticResource MetricLabelStyle}" />
+                        <TextBlock Text="{x:Bind ViewModel.State.StreakText, Mode=OneWay}" Style="{StaticResource MetricValueStyle}" />
+                    </Grid>
+                </Border>
+
+                <!-- 常听歌曲 -->
+                <Border Style="{StaticResource GlassCardStyle}">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="常听歌曲" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" Margin="0,0,0,4" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.State.TopSongs, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:StatsSongRow">
+                                    <StackPanel Padding="0,5">
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="20" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{x:Bind Rank, Converter={StaticResource IntToText}}" FontSize="12"
+                                                       Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{x:Bind Title}" FontSize="14"
+                                                           Foreground="{StaticResource AppTextPrimaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                                <TextBlock Text="{x:Bind Artist}" FontSize="11"
+                                                           Foreground="{StaticResource AppTextSecondaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Text="{x:Bind PlaysText}" FontSize="13" FontWeight="Medium"
+                                                       Foreground="{StaticResource AppTextPrimaryBrush}" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <ProgressBar Height="3" Minimum="0" Maximum="100" Margin="28,4,0,0"
+                                                     Value="{x:Bind Ratio, Converter={StaticResource RatioToPercent}}"
+                                                     Foreground="{StaticResource AppAccentBrush}" Background="#144A3A44" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- 常听歌手 -->
+                <Border Style="{StaticResource GlassCardStyle}">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="常听歌手" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" Margin="0,0,0,4" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.State.TopArtists, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:StatsArtistRow">
+                                    <StackPanel Padding="0,5">
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="20" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{x:Bind Rank, Converter={StaticResource IntToText}}" FontSize="12"
+                                                       Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Text="{x:Bind Name}" FontSize="14"
+                                                       Foreground="{StaticResource AppTextPrimaryBrush}"
+                                                       TextTrimming="CharacterEllipsis" MaxLines="1" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{x:Bind PlaysText}" FontSize="13" FontWeight="Medium"
+                                                       Foreground="{StaticResource AppTextPrimaryBrush}" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <ProgressBar Height="3" Minimum="0" Maximum="100" Margin="28,4,0,0"
+                                                     Value="{x:Bind Ratio, Converter={StaticResource RatioToPercent}}"
+                                                     Foreground="{StaticResource AppAccentBrush}" Background="#144A3A44" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- 最近在听（可点，按最近顺序起播） -->
+                <Border Style="{StaticResource GlassCardStyle}">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="最近在听" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" Margin="0,0,0,4" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.State.RecentSongs, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:StatsSongRow">
+                                    <Button Background="Transparent" BorderThickness="0" Padding="2,6"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                            Click="OnRecentClick" ToolTipService.ToolTip="播放这首">
+                                        <StackPanel>
+                                            <TextBlock Text="{x:Bind Title}" FontSize="14"
+                                                       Foreground="{StaticResource AppTextPrimaryBrush}"
+                                                       TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                            <TextBlock Text="{x:Bind Artist}" FontSize="11"
+                                                       Foreground="{StaticResource AppTextSecondaryBrush}"
+                                                       TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="{x:Bind ViewModel.State.Error, Mode=OneWay}" FontSize="11"
+                           Foreground="{StaticResource AppDangerBrush}"
+                           Visibility="{x:Bind ViewModel.State.Error, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>

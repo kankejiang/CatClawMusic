@@ -21,6 +21,11 @@ public sealed partial class RemotePage : Page
         InitializeComponent();
     }
 
+    private void OnBack(object sender, RoutedEventArgs e)
+    {
+        if (Frame.CanGoBack) Frame.GoBack();
+    }
+
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);

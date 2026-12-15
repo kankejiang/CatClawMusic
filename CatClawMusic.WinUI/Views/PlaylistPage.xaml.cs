@@ -31,7 +31,7 @@ public sealed partial class PlaylistPage : Page
     {
         bool show = CreateRow.Visibility != Visibility.Visible;
         CreateRow.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        CreateGlyph.Glyph = show ? "\uE711" : "\uE710";
+        CreateGlyph.Icon = show ? "close" : "add";
         if (show) NameBox.Focus(FocusState.Programmatic);
     }
 

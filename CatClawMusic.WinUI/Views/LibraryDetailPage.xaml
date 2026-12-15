@@ -3,228 +3,291 @@
     x:Class="CatClawMusic.WinUI.Views.LibraryDetailPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CatClawMusic.WinUI.Controls"
     xmlns:vm="using:CatClawMusic.WinUI.ViewModels"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
+    <!-- Android SongCollectionScreen 宽屏（专辑 / 艺人详情）：240 左信息列 + 右玻璃列表 -->
     <Page.Resources>
-        <Style x:Key="DetailTabButton" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource AppSurfaceSunkenBrush}" />
-            <Setter Property="BorderThickness" Value="0" />
+        <Style x:Key="BackTileStyle" TargetType="Button">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Padding" Value="0" />
             <Setter Property="CornerRadius" Value="14" />
-            <Setter Property="Padding" Value="14,7" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Background" Value="#1A4A3A44" />
+            <Setter Property="BorderBrush" Value="#294A3A44" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextPrimaryBrush}" />
+        </Style>
+        <Style x:Key="CompactPrimaryPill" TargetType="Button">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Background" Value="{StaticResource AppAccentBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextPrimaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="{TemplateBinding Background}" CornerRadius="10">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Foreground="{TemplateBinding Foreground}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CompactGhostPill" TargetType="Button">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="#294A3A44" />
+            <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Foreground" Value="{StaticResource AppTextSecondaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="{TemplateBinding Background}" CornerRadius="10"
+                              BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Foreground="{TemplateBinding Foreground}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="DetailTabButton" TargetType="Button">
+            <Setter Property="Background" Value="#144A3A44" />
+            <Setter Property="BorderBrush" Value="#294A3A44" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextSecondaryBrush}" />
+        </Style>
+        <Style x:Key="DetailRowContainer" TargetType="ListViewItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Page.Resources>
 
-    <Grid Padding="24,14,24,18">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+    <Grid Padding="24,14,24,14" ColumnSpacing="18">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="240" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
-        <Grid Grid.Row="0" Margin="0,0,0,16">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <Button Grid.Column="0" Style="{StaticResource AppIconButtonStyle}" Width="36" Height="36"
-                    Command="{x:Bind ViewModel.GoBackCommand}" ToolTipService.ToolTip="返回">
-                <FontIcon Glyph="&#xE72B;" FontSize="15" />
-            </Button>
-
-            <Border Grid.Column="1" Width="84" Height="84" CornerRadius="16" Margin="14,0,0,0"
-                    Background="{StaticResource AppSurfaceSunkenBrush}" VerticalAlignment="Center">
-                <Grid>
-                    <Image Source="{x:Bind ViewModel.State.CoverPath, Mode=OneWay, Converter={StaticResource PathToImage}}"
-                           Stretch="UniformToFill" />
-                    <TextBlock Text="{x:Bind ViewModel.State.Title, Mode=OneWay, Converter={StaticResource FirstChar}}"
-                               FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource AppTextTertiaryBrush}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                               Visibility="{x:Bind ViewModel.State.CoverPath, Mode=OneWay, Converter={StaticResource StringEmptyToVisibility}}" />
+        <!-- 左：信息列 -->
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="8" Padding="0,2,0,8">
+                <Grid ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button Style="{StaticResource BackTileStyle}" Command="{x:Bind ViewModel.GoBackCommand}"
+                            ToolTipService.ToolTip="返回" AutomationProperties.Name="返回">
+                        <controls:AppIcon Icon="arrow_back" Width="22" Height="22"
+                                          Foreground="{StaticResource AppTextPrimaryBrush}" />
+                    </Button>
+                    <Button Grid.Column="1" Style="{StaticResource CompactPrimaryPill}" VerticalAlignment="Center"
+                            Command="{x:Bind ViewModel.PlayAllCommand}" ToolTipService.ToolTip="从第一首开始播放">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <controls:AppIcon Icon="play" Width="12" Height="12" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                            <TextBlock Text="播放全部" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Grid.Column="2" Style="{StaticResource CompactGhostPill}" VerticalAlignment="Center"
+                            HorizontalAlignment="Left" Click="OnAddAllToPlaylist" ToolTipService.ToolTip="把当前列表加入歌单">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <controls:AppIcon Icon="add" Width="12" Height="12" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                            <TextBlock Text="加入歌单" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                        </StackPanel>
+                    </Button>
                 </Grid>
-            </Border>
 
-            <StackPanel Grid.Column="2" Margin="18,0" VerticalAlignment="Center" Spacing="4">
-                <TextBlock Text="{x:Bind ViewModel.State.Title, Mode=OneWay}" FontSize="26"
-                           FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}"
-                           TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{x:Bind ViewModel.State.Subtitle, Mode=OneWay}" FontSize="12"
-                           Foreground="{StaticResource AppTextSecondaryBrush}"
-                           TextTrimming="CharacterEllipsis" />
+                <Grid ColumnSpacing="10" Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="52" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="52" Height="52" CornerRadius="14" Background="#389FB4D9" VerticalAlignment="Top">
+                        <Grid>
+                            <Image Source="{x:Bind ViewModel.State.CoverPath, Mode=OneWay, Converter={StaticResource PathToImage}}"
+                                   Stretch="UniformToFill" />
+                            <TextBlock Text="{x:Bind ViewModel.State.Title, Mode=OneWay, Converter={StaticResource FirstChar}}"
+                                       FontSize="20" FontWeight="Bold" Foreground="{StaticResource AppTextPrimaryBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{x:Bind ViewModel.State.CoverPath, Mode=OneWay, Converter={StaticResource StringEmptyToVisibility}}" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{x:Bind ViewModel.State.Title, Mode=OneWay}" FontSize="20" FontWeight="Bold"
+                                   Foreground="{StaticResource AppTextPrimaryBrush}"
+                                   TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{x:Bind ViewModel.State.Subtitle, Mode=OneWay}" FontSize="10.5"
+                                   Foreground="{StaticResource AppTextSecondaryBrush}"
+                                   TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+
                 <Button Content="查看艺人" FontSize="11" Padding="0" Background="Transparent"
                         BorderThickness="0" Foreground="{StaticResource AppAccentStrongBrush}"
                         HorizontalAlignment="Left" Click="OnOpenArtist"
                         Visibility="{x:Bind ViewModel.State.CanOpenArtist, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+
+                <!-- 艺人页：歌曲 / 专辑 切换（compact GlassChip） -->
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0"
+                            Visibility="{x:Bind ViewModel.State.IsArtist, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                    <Button Style="{StaticResource DetailTabButton}" Click="OnShowSongs" Content="歌曲" />
+                    <Button Style="{StaticResource DetailTabButton}" Click="OnShowAlbums" Content="专辑" />
+                </StackPanel>
+
+                <TextBlock Text="{x:Bind ViewModel.State.StatusMessage, Mode=OneWay}" FontSize="11"
+                           Foreground="{StaticResource AppAccentStrongBrush}" TextWrapping="Wrap" />
+                <TextBlock Text="{x:Bind ViewModel.State.Error, Mode=OneWay}" FontSize="11"
+                           Foreground="{StaticResource AppDangerBrush}" TextWrapping="Wrap" />
             </StackPanel>
+        </ScrollViewer>
 
-            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Button Style="{StaticResource AppSecondaryButtonStyle}" Click="OnAddAllToPlaylist"
-                        ToolTipService.ToolTip="把当前列表加入歌单">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE710;" FontSize="12" />
-                        <TextBlock Text="加入歌单" />
-                    </StackPanel>
-                </Button>
-                <Button Style="{StaticResource AppSecondaryButtonStyle}" Command="{x:Bind ViewModel.PlayAllCommand}"
-                        Background="{StaticResource AppAccentWeakBrush}" Foreground="{StaticResource AppAccentStrongBrush}"
-                        ToolTipService.ToolTip="从第一首开始播放">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE768;" FontSize="12" />
-                        <TextBlock Text="播放全部" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
-        </Grid>
-
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="4" Margin="0,0,0,10"
-                    Visibility="{x:Bind ViewModel.State.IsArtist, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-            <Button Style="{StaticResource DetailTabButton}" Click="OnShowSongs" Content="歌曲" />
-            <Button Style="{StaticResource DetailTabButton}" Click="OnShowAlbums" Content="专辑" />
-        </StackPanel>
-
-        <Grid Grid.Row="2">
+        <!-- 右：歌曲 / 专辑列表 -->
+        <Grid Grid.Column="1">
             <ListView x:Name="SongsList" IsItemClickEnabled="True" SelectionMode="None"
-                      ItemClick="OnSongClick"
+                      ItemClick="OnSongClick" Background="Transparent" BorderThickness="0"
+                      ItemContainerStyle="{StaticResource DetailRowContainer}"
                       Visibility="{x:Bind ViewModel.State.Tab, Mode=OneWay, Converter={StaticResource EnumToVisibility}, ConverterParameter=Songs}"
                       ItemsSource="{x:Bind ViewModel.State.Songs, Mode=OneWay}">
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="Padding" Value="0" />
-                        <Setter Property="Margin" Value="0,1" />
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="CornerRadius" Value="8" />
-                    </Style>
-                </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:SongRow">
-                        <Grid Padding="8,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="46" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="64" />
-                                <ColumnDefinition Width="36" />
-                                <ColumnDefinition Width="36" />
-                            </Grid.ColumnDefinitions>
-                            <Border Width="36" Height="36" CornerRadius="8" Background="{StaticResource AppSurfaceSunkenBrush}"
-                                    VerticalAlignment="Center">
-                                <Grid>
-                                    <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}"
-                                           Stretch="UniformToFill" />
-                                    <TextBlock Text="{x:Bind Title, Converter={StaticResource FirstChar}}" FontSize="14" FontWeight="SemiBold"
-                                               Foreground="{StaticResource AppTextTertiaryBrush}"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                                               Visibility="{x:Bind CoverPath, Converter={StaticResource StringEmptyToVisibility}}" />
-                                </Grid>
-                            </Border>
-                            <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="{x:Bind Title}" FontSize="13.5" FontWeight="SemiBold"
-                                           Foreground="{StaticResource AppTextPrimaryBrush}"
-                                           TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{x:Bind Artist}" FontSize="11"
-                                           Foreground="{StaticResource AppTextSecondaryBrush}"
-                                           TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                            <TextBlock Grid.Column="2" Text="{x:Bind DurationSeconds, Converter={StaticResource SecondsToText}}"
-                                       FontSize="11.5" Foreground="{StaticResource AppTextTertiaryBrush}"
-                                       VerticalAlignment="Center" HorizontalAlignment="Right" />
-                            <Button Grid.Column="3" Width="32" Height="32" Padding="0"
-                                    Background="Transparent" BorderThickness="0" CornerRadius="16"
-                                    Click="OnFavoriteClick" ToolTipService.ToolTip="收藏 / 取消收藏">
-                                <FontIcon Glyph="{x:Bind IsFavorite, Converter={StaticResource FavoriteGlyph}}"
-                                          FontSize="14" Foreground="{StaticResource AppTextSecondaryBrush}" />
-                            </Button>
-                            <Button Grid.Column="4" Width="32" Height="32" Padding="0"
-                                    Background="Transparent" BorderThickness="0" CornerRadius="16"
-                                    Click="OnAddSongToPlaylist" ToolTipService.ToolTip="加入歌单">
-                                <FontIcon Glyph="&#xE710;" FontSize="13"
-                                          Foreground="{StaticResource AppTextSecondaryBrush}" />
-                            </Button>
-                        </Grid>
+                        <Border CornerRadius="22" Background="#1A4A3A44" BorderBrush="#294A3A44" BorderThickness="1"
+                                Padding="10" Margin="0,0,0,8">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="40" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="40" Height="40" CornerRadius="13" Background="#389FB4D9" VerticalAlignment="Center">
+                                    <Grid>
+                                        <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}" Stretch="UniformToFill" />
+                                        <TextBlock Text="{x:Bind Title, Converter={StaticResource FirstChar}}" FontSize="15" FontWeight="Bold"
+                                                   Foreground="{StaticResource AppTextPrimaryBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Visibility="{x:Bind CoverPath, Converter={StaticResource StringEmptyToVisibility}}" />
+                                    </Grid>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="{x:Bind Title}" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{StaticResource AppTextPrimaryBrush}"
+                                               TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                    <TextBlock Text="{x:Bind Artist}" FontSize="12"
+                                               Foreground="{StaticResource AppTextSecondaryBrush}"
+                                               TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{x:Bind DurationSeconds, Converter={StaticResource SecondsToText}}"
+                                           FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}"
+                                           VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="34" TextAlignment="Right" />
+                                <Button Grid.Column="3" Style="{StaticResource AppIconButtonStyle}" Width="30" Height="30"
+                                        Click="OnFavoriteClick" ToolTipService.ToolTip="收藏 / 取消收藏">
+                                    <controls:AppIcon Icon="{x:Bind IsFavorite, Converter={StaticResource FavoriteGlyph}}"
+                                                      Foreground="{StaticResource AppTextSecondaryBrush}" Width="17" Height="17" />
+                                </Button>
+                                <Button Grid.Column="4" Style="{StaticResource AppIconButtonStyle}" Width="30" Height="30"
+                                        Click="OnAddSongToPlaylist" ToolTipService.ToolTip="加入歌单">
+                                    <controls:AppIcon Icon="add" Foreground="{StaticResource AppTextSecondaryBrush}" Width="16" Height="16" />
+                                </Button>
+                            </Grid>
+                        </Border>
                     </DataTemplate>
                 </ListView.ItemTemplate>
             </ListView>
 
             <ListView x:Name="AlbumsList" IsItemClickEnabled="True" SelectionMode="None"
-                      ItemClick="OnAlbumClick"
+                      ItemClick="OnAlbumClick" Background="Transparent" BorderThickness="0"
+                      ItemContainerStyle="{StaticResource DetailRowContainer}"
                       Visibility="{x:Bind ViewModel.State.Tab, Mode=OneWay, Converter={StaticResource EnumToVisibility}, ConverterParameter=Albums}"
                       ItemsSource="{x:Bind ViewModel.State.Albums, Mode=OneWay}">
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="Padding" Value="0" />
-                        <Setter Property="Margin" Value="0,1" />
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="CornerRadius" Value="8" />
-                    </Style>
-                </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:AlbumRow">
-                        <Grid Padding="8,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="48" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="80" />
-                            </Grid.ColumnDefinitions>
-                            <Border Width="38" Height="38" CornerRadius="8" Background="{StaticResource AppSurfaceSunkenBrush}"
-                                    VerticalAlignment="Center">
-                                <Grid>
-                                    <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}"
-                                           Stretch="UniformToFill" />
-                                    <TextBlock Text="{x:Bind Title, Converter={StaticResource FirstChar}}" FontSize="14" FontWeight="SemiBold"
-                                               Foreground="{StaticResource AppTextTertiaryBrush}"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                                               Visibility="{x:Bind CoverPath, Converter={StaticResource StringEmptyToVisibility}}" />
-                                </Grid>
-                            </Border>
-                            <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="{x:Bind Title}" FontSize="13.5" FontWeight="SemiBold"
-                                           Foreground="{StaticResource AppTextPrimaryBrush}"
-                                           TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{x:Bind Year, Converter={StaticResource IntToText}}" FontSize="11"
-                                           Foreground="{StaticResource AppTextSecondaryBrush}" />
-                            </StackPanel>
-                            <TextBlock Grid.Column="2" FontSize="11.5" Foreground="{StaticResource AppTextTertiaryBrush}"
-                                       VerticalAlignment="Center" HorizontalAlignment="Right">
-                                <Run Text="{x:Bind SongCount, Converter={StaticResource IntToText}}" />
-                                <Run Text="首" />
-                            </TextBlock>
-                        </Grid>
+                        <Border CornerRadius="20" Background="#1A4A3A44" BorderBrush="#294A3A44" BorderThickness="1"
+                                Padding="10,8" Margin="0,0,0,8">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="44" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="44" Height="44" CornerRadius="13" Background="#389FB4D9" VerticalAlignment="Center">
+                                    <Grid>
+                                        <Image Source="{x:Bind CoverPath, Converter={StaticResource PathToImage}}" Stretch="UniformToFill" />
+                                        <TextBlock Text="{x:Bind Title, Converter={StaticResource FirstChar}}" FontSize="16" FontWeight="Bold"
+                                                   Foreground="{StaticResource AppTextPrimaryBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Visibility="{x:Bind CoverPath, Converter={StaticResource StringEmptyToVisibility}}" />
+                                    </Grid>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="{x:Bind Title}" FontSize="14.5" FontWeight="SemiBold"
+                                               Foreground="{StaticResource AppTextPrimaryBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Orientation="Horizontal" Spacing="3">
+                                        <TextBlock Text="{x:Bind SongCount, Converter={StaticResource IntToText}}" FontSize="11.5"
+                                                   Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                        <TextBlock Text="首" FontSize="11.5" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <controls:AppIcon Grid.Column="2" Icon="arrow_forward" Width="14" Height="14"
+                                                  Foreground="{StaticResource AppTextTertiaryBrush}" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
                     </DataTemplate>
                 </ListView.ItemTemplate>
             </ListView>
 
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
-                        Visibility="{x:Bind ViewModel.State.Tab, Mode=OneWay, Converter={StaticResource EnumToVisibility}, ConverterParameter=Songs}">
-                <StackPanel Spacing="8"
-                            Visibility="{x:Bind ViewModel.State.SongCount, Mode=OneWay, Converter={StaticResource CountToVisibility}, ConverterParameter=empty}">
-                    <FontIcon Glyph="&#xE8F5;" FontSize="32" Foreground="{StaticResource AppTextTertiaryBrush}" />
-                    <TextBlock Text="这里还没有歌曲" FontSize="14" Foreground="{StaticResource AppTextSecondaryBrush}"
-                               HorizontalAlignment="Center" />
-                </StackPanel>
-            </StackPanel>
-
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
-                        Visibility="{x:Bind ViewModel.State.Tab, Mode=OneWay, Converter={StaticResource EnumToVisibility}, ConverterParameter=Albums}">
-                <StackPanel Spacing="8"
-                            Visibility="{x:Bind ViewModel.State.AlbumCount, Mode=OneWay, Converter={StaticResource CountToVisibility}, ConverterParameter=empty}">
-                    <FontIcon Glyph="&#xE93C;" FontSize="32" Foreground="{StaticResource AppTextTertiaryBrush}" />
-                    <TextBlock Text="还没有专辑" FontSize="14" Foreground="{StaticResource AppTextSecondaryBrush}"
-                               HorizontalAlignment="Center" />
-                </StackPanel>
-            </StackPanel>
-
-            <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Spacing="2">
-                <TextBlock Text="{x:Bind ViewModel.State.StatusMessage, Mode=OneWay}" FontSize="11"
-                           Foreground="{StaticResource AppAccentStrongBrush}" HorizontalAlignment="Right" />
-                <TextBlock Text="{x:Bind ViewModel.State.Error, Mode=OneWay}" FontSize="11"
-                           Foreground="{StaticResource AppDangerBrush}" HorizontalAlignment="Right" />
-            </StackPanel>
+            <!-- 空态：先按 Tab 显示区域，再按数量判断是否为空 -->
+            <Grid Visibility="{x:Bind ViewModel.State.Tab, Mode=OneWay, Converter={StaticResource EnumToVisibility}, ConverterParameter=Songs}">
+                <Border CornerRadius="22" Background="#1A4A3A44" BorderBrush="#294A3A44" BorderThickness="1"
+                        Padding="18,24" VerticalAlignment="Center" Margin="0,0,0,40"
+                        Visibility="{x:Bind ViewModel.State.SongCount, Mode=OneWay, Converter={StaticResource CountToVisibility}, ConverterParameter=empty}">
+                    <StackPanel Spacing="12" HorizontalAlignment="Center">
+                        <Border Width="44" Height="44" CornerRadius="15" Background="#1A4A3A44"
+                                BorderBrush="#294A3A44" BorderThickness="1" HorizontalAlignment="Center">
+                            <controls:AppIcon Icon="album" Width="22" Height="22" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                        </Border>
+                        <TextBlock Text="这里还没有歌曲" FontSize="13" Foreground="{StaticResource AppTextSecondaryBrush}"
+                                   HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+            <Grid Visibility="{x:Bind ViewModel.State.Tab, Mode=OneWay, Converter={StaticResource EnumToVisibility}, ConverterParameter=Albums}">
+                <Border CornerRadius="22" Background="#1A4A3A44" BorderBrush="#294A3A44" BorderThickness="1"
+                        Padding="18,24" VerticalAlignment="Center" Margin="0,0,0,40"
+                        Visibility="{x:Bind ViewModel.State.AlbumCount, Mode=OneWay, Converter={StaticResource CountToVisibility}, ConverterParameter=empty}">
+                    <StackPanel Spacing="12" HorizontalAlignment="Center">
+                        <Border Width="44" Height="44" CornerRadius="15" Background="#1A4A3A44"
+                                BorderBrush="#294A3A44" BorderThickness="1" HorizontalAlignment="Center">
+                            <controls:AppIcon Icon="album" Width="22" Height="22" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                        </Border>
+                        <TextBlock Text="还没有专辑" FontSize="13" Foreground="{StaticResource AppTextSecondaryBrush}"
+                                   HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Grid>
     </Grid>
 </Page>

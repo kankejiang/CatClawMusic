@@ -19,7 +19,7 @@ public sealed record DesktopLyricsUiState
     public bool HasLine { get; init; }
     public bool HasSong { get; init; }
     public bool IsPlaying { get; init; }
-    public string PlayGlyph { get; init; } = "\uE768";
+    public string PlayGlyph { get; init; } = "play";
 
     public double FontSize { get; init; } = DesktopLyricSettings.DefaultFontSize;
     public string TextColor { get; init; } = DesktopLyricSettings.DefaultTextColor;
@@ -164,7 +164,7 @@ public sealed partial class DesktopLyricsWindowViewModel : ObservableObject
             HasLine = display.HasLine,
             HasSong = song is not null,
             IsPlaying = snapshot.IsPlaying,
-            PlayGlyph = snapshot.IsPlaying ? "\uE769" : "\uE768",
+            PlayGlyph = snapshot.IsPlaying ? "pause" : "play",
             FontSize = display.FontSize,
             TextColor = display.TextColor,
             HighlightColor = display.HighlightColor,

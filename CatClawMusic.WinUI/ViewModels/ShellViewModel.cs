@@ -82,7 +82,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private void OpenDiscover() => _navigation.Navigate(AppRoute.Discover);
 
     [RelayCommand]
-    private void OpenLibrary() => _navigation.Navigate(AppRoute.LibraryList, LibraryTab.Songs);
+    private void OpenLibrary() => _navigation.Navigate(AppRoute.Library);
 
     [RelayCommand]
     private void OpenPlaylists() => _navigation.Navigate(AppRoute.Playlists);

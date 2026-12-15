@@ -3,6 +3,7 @@
     x:Class="CatClawMusic.WinUI.Views.DesktopLyricsWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CatClawMusic.WinUI.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
@@ -30,7 +31,7 @@
             <Button Width="28" Height="22" Padding="0" Background="Transparent" BorderThickness="0"
                     HorizontalAlignment="Right" Click="OnCloseClick"
                     ToolTipService.ToolTip="关闭桌面歌词">
-                <FontIcon x:Name="CloseIcon" Glyph="&#xE8BB;" FontSize="10" Foreground="White" />
+                <controls:AppIcon x:Name="CloseIcon"  Icon="close" Foreground="White"  Width="10" Height="10"/>
             </Button>
         </Grid>
 
@@ -47,16 +48,16 @@
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="14">
             <Button Width="34" Height="30" Padding="0" Background="Transparent" BorderThickness="0"
                     Command="{x:Bind ViewModel.PreviousCommand}" ToolTipService.ToolTip="上一首">
-                <FontIcon x:Name="PrevIcon" Glyph="&#xE892;" FontSize="14" Foreground="White" />
+                <controls:AppIcon x:Name="PrevIcon"  Icon="skip_previous" Foreground="White"  Width="14" Height="14"/>
             </Button>
             <Button x:Name="PlayButton" Width="38" Height="30" Padding="0" Background="#33FFFFFF" BorderThickness="0"
                     CornerRadius="15"
                     Command="{x:Bind ViewModel.TogglePlayPauseCommand}" ToolTipService.ToolTip="播放/暂停">
-                <FontIcon x:Name="PlayIcon" Glyph="{x:Bind ViewModel.State.PlayGlyph, Mode=OneWay}" FontSize="16" Foreground="White" />
+                <controls:AppIcon x:Name="PlayIcon" Icon="{x:Bind ViewModel.State.PlayGlyph, Mode=OneWay}" Width="16" Height="16" Foreground="White" />
             </Button>
             <Button Width="34" Height="30" Padding="0" Background="Transparent" BorderThickness="0"
                     Command="{x:Bind ViewModel.NextCommand}" ToolTipService.ToolTip="下一首">
-                <FontIcon x:Name="NextIcon" Glyph="&#xE893;" FontSize="14" Foreground="White" />
+                <controls:AppIcon x:Name="NextIcon"  Icon="skip_next" Foreground="White"  Width="14" Height="14"/>
             </Button>
         </StackPanel>
     </Grid>

@@ -26,7 +26,7 @@ public sealed partial class BackupPage : Page
 
     private void OnItemToggle(object sender, RoutedEventArgs e)
     {
-        if (sender is not CheckBox { Tag: string tag } check) return;
+        if (sender is not ToggleSwitch { Tag: string tag } toggle) return;
         BackupItems flag = tag switch
         {
             "playlists" => BackupItems.Playlists,
@@ -37,7 +37,7 @@ public sealed partial class BackupPage : Page
             _ => BackupItems.None,
         };
         if (flag == BackupItems.None) return;
-        ViewModel.Toggle(flag, check.IsChecked == true);
+        ViewModel.Toggle(flag, toggle.IsOn);
     }
 
     private async void OnRestoreClick(object sender, RoutedEventArgs e)

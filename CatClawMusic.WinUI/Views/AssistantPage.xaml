@@ -19,14 +19,14 @@
         <!-- Android ChatHeader：返回块 + 20 Bold 标题 + 12 副标题 + 34 圆头像 -->
         <Grid Grid.Row="0" Padding="12,8" ColumnSpacing="10">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="34" />
+                <ColumnDefinition Width="44" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="34" />
             </Grid.ColumnDefinitions>
-            <Button Width="34" Height="34" Padding="0" CornerRadius="10"
-                    Background="{StaticResource AppSurfaceSunkenBrush}" BorderThickness="0"
-                    Command="{x:Bind ViewModel.GoBackCommand}" ToolTipService.ToolTip="返回">
-                <FontIcon Glyph="&#xE72B;" FontSize="14" />
+            <Button Width="44" Height="44" Padding="0" CornerRadius="14"
+                    Background="#1A4A3A44" BorderBrush="#294A3A44" BorderThickness="1"
+                    Command="{x:Bind ViewModel.GoBackCommand}" ToolTipService.ToolTip="返回" AutomationProperties.Name="返回">
+                <controls:AppIcon Icon="arrow_back" Width="22" Height="22" Foreground="{StaticResource AppTextPrimaryBrush}" />
             </Button>
             <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                 <TextBlock Text="Yuki" FontSize="20" FontWeight="Bold"
@@ -86,18 +86,18 @@
                                                 <StackPanel Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right">
                                                     <Button Padding="6,2" Background="Transparent" BorderThickness="0"
                                                             Click="OnSpeakClick" ToolTipService.ToolTip="朗读这条回复">
-                                                        <FontIcon Glyph="&#xE767;" FontSize="13"
-                                                                  Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                                        <controls:AppIcon  Icon="voice_wave"
+                                                                  Foreground="{StaticResource AppTextSecondaryBrush}"  Width="13" Height="13"/>
                                                     </Button>
                                                     <Button Padding="6,2" Background="Transparent" BorderThickness="0"
                                                             Click="OnCopyMessageClick" ToolTipService.ToolTip="复制这条回复">
-                                                        <FontIcon Glyph="&#xE8C8;" FontSize="13"
-                                                                  Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                                        <controls:AppIcon  Icon="nav_log"
+                                                                  Foreground="{StaticResource AppTextSecondaryBrush}"  Width="13" Height="13"/>
                                                     </Button>
                                                     <Button Padding="6,2" Background="Transparent" BorderThickness="0"
                                                             Click="OnRegenerateClick" ToolTipService.ToolTip="重新生成">
-                                                        <FontIcon Glyph="&#xE72C;" FontSize="13"
-                                                                  Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                                        <controls:AppIcon  Icon="refresh"
+                                                                  Foreground="{StaticResource AppTextSecondaryBrush}"  Width="13" Height="13"/>
                                                     </Button>
                                                 </StackPanel>
                                                 <TextBlock Text="{x:Bind Reasoning}" FontSize="10.5" Opacity="0.6"
@@ -170,15 +170,15 @@
                     <DataTemplate x:DataType="vm:ChatAttachmentRow">
                         <Border Background="{StaticResource AppSurfaceSunkenBrush}" CornerRadius="14" Padding="10,4">
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE8A5;" FontSize="11"
-                                          Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                <controls:AppIcon  Icon="lyrics"
+                                          Foreground="{StaticResource AppTextSecondaryBrush}"  Width="11" Height="11"/>
                                 <TextBlock Text="{x:Bind Name}" FontSize="11" VerticalAlignment="Center"
                                            Foreground="{StaticResource AppTextSecondaryBrush}" />
                                 <Button Width="20" Height="20" Padding="0" Background="Transparent"
                                         BorderThickness="0" Click="OnRemoveAttachmentClick" Tag="{x:Bind}"
                                         ToolTipService.ToolTip="移除附件">
-                                    <FontIcon Glyph="&#xE711;" FontSize="9"
-                                              Foreground="{StaticResource AppTextSecondaryBrush}" />
+                                    <controls:AppIcon  Icon="close"
+                                              Foreground="{StaticResource AppTextSecondaryBrush}"  Width="9" Height="9"/>
                                 </Button>
                             </StackPanel>
                         </Border>
@@ -193,7 +193,7 @@
                 </Grid.ColumnDefinitions>
                 <Button Width="42" Height="42" CornerRadius="21" Background="{StaticResource AppSurfaceSunkenBrush}" BorderThickness="1" BorderBrush="{StaticResource AppBorderBrush}"
                         Command="{x:Bind ViewModel.AttachCommand}" ToolTipService.ToolTip="添加文本附件（txt/md/log 等）">
-                    <FontIcon Glyph="&#xE8A5;" FontSize="15" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                    <controls:AppIcon  Icon="lyrics" Foreground="{StaticResource AppTextSecondaryBrush}"  Width="15" Height="15"/>
                 </Button>
                 <TextBox x:Name="InputBox" Grid.Column="1" MinHeight="46" MaxHeight="120"
                          PlaceholderText="问问 Yuki：播放谁、找什么、建什么歌单…"

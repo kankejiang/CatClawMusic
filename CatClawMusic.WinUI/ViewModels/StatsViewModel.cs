@@ -8,8 +8,8 @@ namespace CatClawMusic.WinUI.ViewModels;
 
 public sealed record StatsBarRow(string Label, double Height, int Plays, long TotalMs, bool ShowLabel, double Width);
 public sealed record StatsSlotRow(string Label, int Percent, double Ratio, int Plays);
-public sealed record StatsSongRow(int Id, string Title, string Artist, string PlaysText, string? CoverPath);
-public sealed record StatsArtistRow(string Name, string PlaysText, double Ratio);
+public sealed record StatsSongRow(int Id, string Title, string Artist, string PlaysText, string? CoverPath, int Rank = 0, double Ratio = 0);
+public sealed record StatsArtistRow(string Name, string PlaysText, double Ratio, int Rank = 0);
 
 public sealed record StatsUiState
 {
@@ -61,8 +61,15 @@ public sealed partial class StatsViewModel : ObservableObject
         {
             _state = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(IsWeek));
+            OnPropertyChanged(nameof(IsMonth));
+            OnPropertyChanged(nameof(IsAll));
         }
     }
+
+    public bool IsWeek => _state.Range == StatsRange.Week;
+    public bool IsMonth => _state.Range == StatsRange.Month;
+    public bool IsAll => _state.Range == StatsRange.All;
 
     public StatsViewModel(IStatsRepository stats, IPlaybackService playback)
     {
@@ -134,6 +141,16 @@ public sealed partial class StatsViewModel : ObservableObject
         await _playback.PlayAsync(songs, index).ConfigureAwait(true);
     }
 
+    /// <summary>点击「最近在听」的行：按最近列表的连续顺序起播（Android PlayableRow 行为）。</summary>
+    public async Task PlayRecentAsync(int songId)
+    {
+        if (_dataset is null || _dataset.RecentSongs.Count == 0) return;
+        var songs = _dataset.RecentSongs.ToList();
+        int index = songs.FindIndex(s => s.Id == songId);
+        if (index < 0) return;
+        await _playback.PlayAsync(songs, index).ConfigureAwait(true);
+    }
+
     private StatsUiState BuildState(
         ListeningStatsRules.Summary result,
         ListeningStatsDataset dataset,
@@ -141,20 +158,21 @@ public sealed partial class StatsViewModel : ObservableObject
         bool byDuration,
         string? error)
     {
+        double topPlays = dataset.TopSongs.Count > 0 ? Math.Max(1, dataset.TopSongs[0].Plays) : 1;
         var topSongs = dataset.TopSongs
-            .Select(s => new StatsSongRow(
+            .Select((s, i) => new StatsSongRow(
                 s.Song.Id, s.Song.Title, s.Song.Artist,
-                $"{s.Plays} 次", s.Song.CoverArtPath ?? s.Song.RemoteCoverPath))
+                $"{s.Plays} 次", s.Song.CoverArtPath ?? s.Song.RemoteCoverPath, i + 1, s.Plays / topPlays))
             .ToList();
         var recent = dataset.RecentSongs
             .Select(s => new StatsSongRow(
                 s.Id, s.Title, s.Artist, "", s.CoverArtPath ?? s.RemoteCoverPath))
             .ToList();
         var artists = dataset.TopArtists
-            .Select(a => new StatsArtistRow(
+            .Select((a, i) => new StatsArtistRow(
                 string.IsNullOrWhiteSpace(a.Name) ? "未知歌手" : a.Name,
                 $"{a.Plays} 次",
-                dataset.TopArtists.Count > 0 ? a.Plays / (double)dataset.TopArtists[0].Plays : 0))
+                dataset.TopArtists.Count > 0 ? a.Plays / (double)dataset.TopArtists[0].Plays : 0, i + 1))
             .ToList();
 
         return new StatsUiState

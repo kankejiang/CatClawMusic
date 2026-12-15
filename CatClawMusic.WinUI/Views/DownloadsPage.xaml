@@ -3,194 +3,263 @@
     x:Class="CatClawMusic.WinUI.Views.DownloadsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CatClawMusic.WinUI.Controls"
     xmlns:vm="using:CatClawMusic.WinUI.ViewModels"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
+    <!-- Android DownloadsScreen（Windows 简化数据版）：窄头部 → 3 统计格 → 设置玻璃卡 → 已完成任务玻璃行 -->
     <Page.Resources>
         <Style x:Key="DownloadRowContainer" TargetType="ListViewItem">
             <Setter Property="Padding" Value="0" />
-            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="Margin" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="GlassRoundButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="38" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="19" />
+            <Setter Property="Background" Value="#1A4A3A44" />
+            <Setter Property="BorderBrush" Value="#294A3A44" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextPrimaryBrush}" />
         </Style>
 
         <DataTemplate x:Key="DownloadRowTemplate" x:DataType="vm:DownloadFileRow">
-            <Grid Padding="12,9" ColumnSpacing="10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="40" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="28" />
-                    <ColumnDefinition Width="28" />
-                </Grid.ColumnDefinitions>
-                <Border Width="36" Height="36" CornerRadius="9"
-                        Background="{StaticResource AppSurfaceSunkenBrush}">
-                    <SymbolIcon Symbol="Download" Width="16" Height="16"
-                                Foreground="{StaticResource AppAccentStrongBrush}" />
-                </Border>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Text="{x:Bind Name}" FontSize="12.5" FontWeight="SemiBold"
-                               Foreground="{StaticResource AppTextPrimaryBrush}"
-                               TextTrimming="CharacterEllipsis" MaxLines="1" />
-                    <TextBlock Text="{x:Bind SizeText}" FontSize="11"
-                               Foreground="{StaticResource AppTextTertiaryBrush}" />
-                </StackPanel>
-                <Border Grid.Column="2" Padding="7,2" CornerRadius="5" VerticalAlignment="Center"
-                        Background="{StaticResource AppAccentWeakBrush}">
-                    <TextBlock Text="已完成" FontSize="10" FontWeight="SemiBold"
-                               Foreground="{StaticResource AppAccentStrongBrush}" />
-                </Border>
-                <Button Grid.Column="3" Style="{StaticResource AppIconButtonStyle}" Width="26" Height="26"
-                        Click="OnOpenFile" ToolTipService.ToolTip="打开文件">
-                    <SymbolIcon Symbol="OpenFile" Width="12" Height="12"
-                                Foreground="{StaticResource AppTextSecondaryBrush}" />
-                </Button>
-                <Button Grid.Column="4" Style="{StaticResource AppIconButtonStyle}" Width="26" Height="26"
-                        Click="OnDelete" ToolTipService.ToolTip="删除">
-                    <SymbolIcon Symbol="Delete" Width="12" Height="12"
-                                Foreground="{StaticResource AppTextSecondaryBrush}" />
-                </Button>
-            </Grid>
+            <Border CornerRadius="16" Background="#1A4A3A44" BorderBrush="#294A3A44" BorderThickness="1"
+                    Padding="9" Margin="0,0,0,6" Height="60">
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="38" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="38" Height="38" CornerRadius="11" Background="#299FB4D9" VerticalAlignment="Center">
+                        <controls:AppIcon Icon="download" Width="18" Height="18"
+                                          Foreground="{StaticResource AppTextPrimaryBrush}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{x:Bind Name}" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{StaticResource AppTextPrimaryBrush}"
+                                   TextTrimming="CharacterEllipsis" MaxLines="1" />
+                        <TextBlock Text="{x:Bind SizeText}" FontSize="12"
+                                   Foreground="{StaticResource AppTextSecondaryBrush}" />
+                    </StackPanel>
+                    <Border Grid.Column="2" Padding="8,3" CornerRadius="999" VerticalAlignment="Center"
+                            Background="#1F9FB4D9" BorderBrush="#334A3A44" BorderThickness="1">
+                        <TextBlock Text="已完成" FontSize="9.5" FontWeight="SemiBold"
+                                   Foreground="{StaticResource AppTextSecondaryBrush}" />
+                    </Border>
+                    <Button Grid.Column="3" Style="{StaticResource AppIconButtonStyle}" Width="30" Height="30"
+                            Click="OnOpenFile" ToolTipService.ToolTip="打开文件" AutomationProperties.Name="打开文件">
+                        <controls:AppIcon Icon="nav_folder" Width="16" Height="16"
+                                          Foreground="{StaticResource AppTextSecondaryBrush}" />
+                    </Button>
+                    <Button Grid.Column="4" Style="{StaticResource AppIconButtonStyle}" Width="30" Height="30"
+                            Click="OnDelete" ToolTipService.ToolTip="删除" AutomationProperties.Name="删除下载">
+                        <controls:AppIcon Icon="delete" Width="16" Height="16"
+                                          Foreground="{StaticResource AppTextSecondaryBrush}" />
+                    </Button>
+                </Grid>
+            </Border>
         </DataTemplate>
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="24,14,24,24" Spacing="16">
-            <!-- 标题 + 刷新 -->
-            <Grid>
+        <StackPanel Padding="24,14,24,24" Spacing="12">
+            <!-- 头部窄栏 -->
+            <Grid ColumnSpacing="10">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Spacing="4">
-                    <TextBlock Text="下载管理" Style="{StaticResource AppPageTitleStyle}" />
-                    <TextBlock Text="下载目录、限速与已完成任务" Style="{StaticResource AppPageSubtitleStyle}" />
-                </StackPanel>
-                <Button Grid.Column="1" Style="{StaticResource AppSecondaryButtonStyle}"
-                        Click="OnRefresh" ToolTipService.ToolTip="刷新">
-                    <StackPanel Orientation="Horizontal" Spacing="7">
-                        <SymbolIcon Symbol="Refresh" Width="13" Height="13" />
-                        <TextBlock Text="刷新" />
+                <TextBlock Text="下载管理" FontSize="21" FontWeight="Bold"
+                           Foreground="{StaticResource AppTextPrimaryBrush}" VerticalAlignment="Center" />
+                <Border Grid.Column="1" Width="1" Height="15" VerticalAlignment="Center" Background="#384A3A44" />
+                <TextBlock Grid.Column="2" Text="下载目录、限速与已完成任务"
+                           FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                <Button Grid.Column="3" Style="{StaticResource AppGhostButtonStyle}" Click="OnOpenFolder"
+                        ToolTipService.ToolTip="打开下载目录">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <controls:AppIcon Icon="nav_folder" Width="14" Height="14" />
+                        <TextBlock Text="打开下载目录" FontSize="11.5" />
                     </StackPanel>
+                </Button>
+                <Button Grid.Column="4" Style="{StaticResource GlassRoundButtonStyle}" Click="OnRefresh"
+                        ToolTipService.ToolTip="刷新" AutomationProperties.Name="刷新下载">
+                    <controls:AppIcon Icon="refresh" Width="17" Height="17"
+                                      Foreground="{StaticResource AppTextPrimaryBrush}" />
                 </Button>
             </Grid>
 
-            <!-- 统计卡片 -->
-            <Grid ColumnSpacing="12">
+            <!-- 3 个统计格（Android StatCell：ink@4.5% 底 + ink@8.5% 边，r16） -->
+            <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Border Grid.Column="0" Background="{StaticResource AppSurfaceSolidBrush}"
-                        BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1"
-                        CornerRadius="12" Padding="16,12">
+                <Border Grid.Column="0" CornerRadius="16" Background="#0B4A3A44" BorderBrush="#164A3A44" BorderThickness="1" Padding="12,10">
                     <StackPanel Spacing="2">
-                        <TextBlock Text="{x:Bind ViewModel.TaskCount, Mode=OneWay}" FontSize="24"
-                                   FontWeight="SemiBold" Foreground="{StaticResource AppAccentStrongBrush}" />
-                        <TextBlock Text="全部任务" FontSize="11.5" Foreground="{StaticResource AppTextTertiaryBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.TaskCount, Mode=OneWay}" FontSize="20" FontWeight="Bold"
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" />
+                        <TextBlock Text="全部任务" FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" />
                     </StackPanel>
                 </Border>
-                <Border Grid.Column="1" Background="{StaticResource AppSurfaceSolidBrush}"
-                        BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1"
-                        CornerRadius="12" Padding="16,12">
+                <Border Grid.Column="1" CornerRadius="16" Background="#0B4A3A44" BorderBrush="#164A3A44" BorderThickness="1" Padding="12,10">
                     <StackPanel Spacing="2">
-                        <TextBlock Text="{x:Bind ViewModel.RunningCount, Mode=OneWay}" FontSize="24"
-                                   FontWeight="SemiBold" Foreground="{StaticResource AppAccentStrongBrush}" />
-                        <TextBlock Text="进行中" FontSize="11.5" Foreground="{StaticResource AppTextTertiaryBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.RunningCount, Mode=OneWay}" FontSize="20" FontWeight="Bold"
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" />
+                        <TextBlock Text="进行中" FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" />
                     </StackPanel>
                 </Border>
-                <Border Grid.Column="2" Background="{StaticResource AppSurfaceSolidBrush}"
-                        BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1"
-                        CornerRadius="12" Padding="16,12">
+                <Border Grid.Column="2" CornerRadius="16" Background="#0B4A3A44" BorderBrush="#164A3A44" BorderThickness="1" Padding="12,10">
                     <StackPanel Spacing="2">
-                        <TextBlock Text="{x:Bind ViewModel.DoneCount, Mode=OneWay}" FontSize="24"
-                                   FontWeight="SemiBold" Foreground="{StaticResource AppAccentStrongBrush}" />
-                        <TextBlock Text="已完成" FontSize="11.5" Foreground="{StaticResource AppTextTertiaryBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.DoneCount, Mode=OneWay}" FontSize="20" FontWeight="Bold"
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" />
+                        <TextBlock Text="已完成" FontSize="11" Foreground="{StaticResource AppTextSecondaryBrush}" />
                     </StackPanel>
                 </Border>
             </Grid>
 
-            <!-- 设置卡片 -->
-            <Border Background="{StaticResource AppSurfaceSolidBrush}"
-                    BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="12">
+            <!-- 下载设置玻璃卡 r22 -->
+            <Border CornerRadius="22" Background="#1A4A3A44" BorderBrush="#294A3A44" BorderThickness="1" Padding="4,2">
                 <StackPanel>
-                    <StackPanel Padding="16,12" Spacing="3">
-                        <TextBlock Text="下载位置" FontSize="12.5" FontWeight="SemiBold"
-                                   Foreground="{StaticResource AppTextPrimaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.DirectoryPath}" FontSize="11.5"
-                                   Foreground="{StaticResource AppTextTertiaryBrush}"
-                                   TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                    <Border Height="1" Margin="16,0" Background="{StaticResource AppDividerBrush}" />
-                    <Grid Padding="16,12">
-                        <TextBlock Text="已用空间" FontSize="12.5" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.TotalBytesText, Mode=OneWay}" FontSize="12"
-                                   HorizontalAlignment="Right" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                    <Grid Padding="12,10" ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="30" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="30" Height="30" CornerRadius="9" Background="#144A3A44" VerticalAlignment="Center">
+                            <controls:AppIcon Icon="nav_folder" Width="16" Height="16" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="下载位置" FontSize="13.5" FontWeight="Medium"
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.DirectoryPath}" FontSize="11.5"
+                                   Foreground="{StaticResource AppTextSecondaryBrush}"
+                                   TextTrimming="CharacterEllipsis" HorizontalAlignment="Right"
+                                   VerticalAlignment="Center" Margin="12,0,0,0" />
                     </Grid>
-                    <Border Height="1" Margin="16,0" Background="{StaticResource AppDividerBrush}" />
-                    <Button Background="Transparent" BorderThickness="0" Padding="16,12"
+                    <Border Height="1" Margin="12,0" Background="#124A3A44" />
+                    <Grid Padding="12,10" ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="30" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="30" Height="30" CornerRadius="9" Background="#144A3A44" VerticalAlignment="Center">
+                            <controls:AppIcon Icon="nav_download" Width="16" Height="16" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="已用空间" FontSize="13.5" FontWeight="Medium"
+                                   Foreground="{StaticResource AppTextPrimaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.TotalBytesText, Mode=OneWay}" FontSize="12"
+                                   HorizontalAlignment="Right" Foreground="{StaticResource AppTextSecondaryBrush}"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                    <Border Height="1" Margin="12,0" Background="#124A3A44" />
+                    <Button Background="Transparent" BorderThickness="0" Padding="12,8" Margin="0"
                             HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch"
                             Click="OnCycleSpeedLimit" ToolTipService.ToolTip="切换下载限速档位">
-                        <Grid>
-                            <TextBlock Text="下载限速" FontSize="12.5" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="30" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="30" Height="30" CornerRadius="9" Background="#144A3A44" VerticalAlignment="Center">
+                                <controls:AppIcon Icon="timer" Width="16" Height="16" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="下载限速" FontSize="13.5"
+                                       Foreground="{StaticResource AppTextPrimaryBrush}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6" VerticalAlignment="Center">
                                 <TextBlock Text="{x:Bind ViewModel.SpeedLimitText, Mode=OneWay}" FontSize="12"
                                            Foreground="{StaticResource AppTextSecondaryBrush}" />
-                                <SymbolIcon Symbol="Forward" Width="11" Height="11"
-                                            Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                <controls:AppIcon Icon="nav_chevron" Width="12" Height="12"
+                                                  Foreground="{StaticResource AppTextTertiaryBrush}" />
                             </StackPanel>
                         </Grid>
                     </Button>
-                    <Border Height="1" Margin="16,0" Background="{StaticResource AppDividerBrush}" />
-                    <Button Background="Transparent" BorderThickness="0" Padding="16,12"
+                    <Border Height="1" Margin="12,0" Background="#124A3A44" />
+                    <Button Background="Transparent" BorderThickness="0" Padding="12,8" Margin="0"
                             HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch"
                             Click="OnCycleConcurrency" ToolTipService.ToolTip="切换并发上限（1..5）">
-                        <Grid>
-                            <TextBlock Text="并发任务" FontSize="12.5" Foreground="{StaticResource AppTextPrimaryBrush}" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="30" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="30" Height="30" CornerRadius="9" Background="#144A3A44" VerticalAlignment="Center">
+                                <controls:AppIcon Icon="nav_sync" Width="16" Height="16" Foreground="{StaticResource AppTextPrimaryBrush}" />
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="并发任务" FontSize="13.5"
+                                       Foreground="{StaticResource AppTextPrimaryBrush}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6" VerticalAlignment="Center">
                                 <TextBlock Text="{x:Bind ViewModel.ConcurrentText, Mode=OneWay}" FontSize="12"
                                            Foreground="{StaticResource AppTextSecondaryBrush}" />
-                                <SymbolIcon Symbol="Forward" Width="11" Height="11"
-                                            Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                <controls:AppIcon Icon="nav_chevron" Width="12" Height="12"
+                                                  Foreground="{StaticResource AppTextTertiaryBrush}" />
                             </StackPanel>
                         </Grid>
                     </Button>
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" FontSize="11.5"
-                       Foreground="{StaticResource AppTextTertiaryBrush}" />
+            <!-- 已完成任务段头 -->
+            <Grid Margin="2,2,2,0">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Text="已完成任务" FontSize="15" FontWeight="Bold"
+                               Foreground="{StaticResource AppTextPrimaryBrush}" />
+                    <TextBlock Text="{x:Bind ViewModel.DoneCount, Mode=OneWay}" FontSize="10.5"
+                               Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Bottom" Margin="0,0,0,2" />
+                </StackPanel>
+                <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" FontSize="11"
+                           HorizontalAlignment="Right" Foreground="{StaticResource AppTextSecondaryBrush}"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" TextAlignment="Right" />
+            </Grid>
 
-            <!-- 任务列表 -->
-            <Border Background="{StaticResource AppSurfaceSolidBrush}"
-                    BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="4">
-                <Grid>
-                    <ListView ItemsSource="{x:Bind ViewModel.Files, Mode=OneWay}"
-                              ItemTemplate="{StaticResource DownloadRowTemplate}"
-                              ItemContainerStyle="{StaticResource DownloadRowContainer}"
-                              Background="Transparent" BorderThickness="0" SelectionMode="None" />
+            <!-- 已完成文件玻璃行 -->
+            <Grid>
+                <ListView ItemsSource="{x:Bind ViewModel.Files, Mode=OneWay}"
+                          ItemTemplate="{StaticResource DownloadRowTemplate}"
+                          ItemContainerStyle="{StaticResource DownloadRowContainer}"
+                          Background="Transparent" BorderThickness="0" SelectionMode="None" />
 
-                    <StackPanel Padding="20,30" Spacing="8"
-                                Visibility="{x:Bind ViewModel.Files.Count, Mode=OneWay, Converter={StaticResource CountToVisibility}, ConverterParameter=empty}">
-                        <SymbolIcon Symbol="Download" Width="30" Height="30"
-                                    Foreground="{StaticResource AppTextTertiaryBrush}" HorizontalAlignment="Center" />
-                        <TextBlock Text="还没有下载任务" FontSize="14" HorizontalAlignment="Center"
+                <Border CornerRadius="22" Background="#1A4A3A44" BorderBrush="#294A3A44" BorderThickness="1"
+                        Padding="18,24" Margin="0,0,0,10"
+                        Visibility="{x:Bind ViewModel.Files.Count, Mode=OneWay, Converter={StaticResource CountToVisibility}, ConverterParameter=empty}">
+                    <StackPanel Spacing="12" HorizontalAlignment="Center">
+                        <Border Width="44" Height="44" CornerRadius="15" Background="#1A4A3A44"
+                                BorderBrush="#294A3A44" BorderThickness="1" HorizontalAlignment="Center">
+                            <controls:AppIcon Icon="download" Width="22" Height="22" Foreground="{StaticResource AppTextSecondaryBrush}" />
+                        </Border>
+                        <TextBlock Text="还没有下载任务" FontSize="13" HorizontalAlignment="Center"
                                    Foreground="{StaticResource AppTextSecondaryBrush}" />
                         <TextBlock Text="去「在线音乐」搜索并下载一首，完成后会出现在这里" FontSize="11.5"
-                                   HorizontalAlignment="Center" Foreground="{StaticResource AppTextTertiaryBrush}" />
+                                   HorizontalAlignment="Center" Foreground="{StaticResource AppTextSecondaryBrush}" />
                     </StackPanel>
-                </Grid>
-            </Border>
-
-            <Button HorizontalAlignment="Right" Style="{StaticResource AppSecondaryButtonStyle}" Click="OnOpenFolder">
-                <StackPanel Orientation="Horizontal" Spacing="7">
-                    <SymbolIcon Symbol="Folder" Width="13" Height="13" />
-                    <TextBlock Text="打开下载目录" />
-                </StackPanel>
-            </Button>
+                </Border>
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 </Page>

@@ -44,8 +44,15 @@ public sealed partial class BackupViewModel : ObservableObject
         {
             _state = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(CanCreate));
+            OnPropertyChanged(nameof(CanSelectAll));
+            OnPropertyChanged(nameof(CanRestore));
         }
     }
+
+    public bool CanCreate => !State.Busy && !State.NoneSelected;
+    public bool CanSelectAll => !State.Busy && !State.AllSelected;
+    public bool CanRestore => !State.Busy && !State.NoneSelected;
 
     public BackupViewModel(IBackupService service, IUiDispatcher ui, INavigationService navigation)
     {

@@ -149,6 +149,12 @@ public sealed partial class PlaylistViewModel : ObservableObject
     [RelayCommand]
     private void OpenRecent() => _navigation.Navigate(AppRoute.LibraryList, LibraryTab.Recent);
 
+    [RelayCommand]
+    private void OpenOnline() => _navigation.Navigate(AppRoute.Online);
+
+    [RelayCommand]
+    private void OpenSongs() => _navigation.Navigate(AppRoute.LibraryList, LibraryTab.Songs);
+
     private static IReadOnlyList<PlaylistRow> Map(IReadOnlyList<Playlist> playlists) =>
         playlists.Select(playlist =>
         {
