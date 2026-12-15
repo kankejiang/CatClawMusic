@@ -3,6 +3,7 @@ package com.catclaw.music.kt.data.sync
 import com.catclaw.music.kt.core.model.ConnectionProfile
 import com.catclaw.music.kt.core.model.ProtocolType
 import com.catclaw.music.kt.data.db.ConnectionDao
+import com.catclaw.music.kt.data.db.LibraryDao
 import com.catclaw.music.kt.data.db.sync.NetworkSyncDao
 import com.catclaw.music.kt.data.db.sync.SyncPairEntity
 import com.catclaw.music.kt.data.db.toModel
@@ -25,6 +26,7 @@ import kotlinx.coroutines.withContext
 class NetworkSyncRepository @Inject constructor(
     private val syncDao: NetworkSyncDao,
     private val connectionDao: ConnectionDao,
+    private val libraryDao: LibraryDao,
     private val runner: NetworkSyncRunner,
 ) {
 
@@ -37,14 +39,28 @@ class NetworkSyncRepository @Inject constructor(
 
     fun observePairs(): Flow<List<SyncPairEntity>> = syncDao.observePairs()
 
+    /** 音乐库（Source = 0）歌曲数，供「音乐库」来源展示。 */
+    fun observeLocalSongCount(): Flow<Int> = libraryDao.observeLocalSongCount()
+
+    /** 音乐库本地歌曲 Id 集合：UI 层监听「新增歌曲」用，不让 UI 直接依赖 DAO。 */
+    fun observeLocalSongIds(): Flow<Set<Int>> =
+        libraryDao.observeLocalSongs().map { songs -> songs.mapTo(HashSet(songs.size)) { it.id } }
+
     suspend fun save(pair: SyncPairEntity): SyncPairEntity {
-        val normalized = pair.withRootPaths(pair.rootPaths())
+        // 音乐库来源固定为「本机 → NAS」且不涉及本机文件夹；释放空间只在权威源=本机时才有意义。
+        val coerced = when {
+            pair.isLibrarySource -> pair.copy(authority = SyncPairEntity.AUTHORITY_LOCAL)
+            pair.authority != SyncPairEntity.AUTHORITY_LOCAL -> pair.copy(freeLocalSpace = false)
+            else -> pair
+        }
+        val normalized = coerced.withRootPaths(coerced.rootPaths())
         val previous = if (normalized.id > 0) syncDao.pair(normalized.id) else null
         val rootsChanged = previous != null && (
             previous.rootPaths() != normalized.rootPaths() ||
                 previous.remoteRootPath != normalized.remoteRootPath ||
                 previous.connectionId != normalized.connectionId ||
-                previous.layoutMode != normalized.layoutMode
+                previous.layoutMode != normalized.layoutMode ||
+                previous.sourceMode != normalized.sourceMode
             )
         if (rootsChanged) {
             // 换目录后旧基线全部失效；不清掉会让新目录里的文件被当成“远端删除”。

@@ -36,6 +36,16 @@ data class SyncPairEntity(
     @ColumnInfo(name = "Authority") val authority: Int = AUTHORITY_LOCAL,
     @ColumnInfo(name = "IntervalMinutes") val intervalMinutes: Int = 60,
     @ColumnInfo(name = "WifiOnly") val wifiOnly: Boolean = true,
+    /**
+     * 同步来源：[SOURCE_FOLDERS] = 手选的「本机文件夹」；[SOURCE_LIBRARY] = 应用「音乐库」
+     * （`Songs` 里 `Source = 0` 的全部本地歌曲）。两者二选一。
+     */
+    @ColumnInfo(name = "SourceMode") val sourceMode: Int = SOURCE_FOLDERS,
+    /**
+     * 权威源为本机时：上传成功后删除手机上的源文件，只在 NAS 保留副本（释放手机存储空间）。
+     * 只对「本机 → NAS」方向生效；开启后不会因为本机文件被释放而删除 NAS 上的文件。
+     */
+    @ColumnInfo(name = "FreeLocalSpace") val freeLocalSpace: Boolean = false,
     /** 首次同步只合并、不删除，成功后置 true */
     @ColumnInfo(name = "FirstSyncDone") val firstSyncDone: Boolean = false,
     @ColumnInfo(name = "LastSyncAt") val lastSyncAt: Long = 0,
@@ -44,6 +54,12 @@ data class SyncPairEntity(
     companion object {
         const val AUTHORITY_LOCAL = 0
         const val AUTHORITY_REMOTE = 1
+
+        const val SOURCE_FOLDERS = 0
+        const val SOURCE_LIBRARY = 1
+
+        /** 「同步间隔」的特殊值：不按时间，而是在「音乐库新增歌曲时」触发。 */
+        const val INTERVAL_ON_NEW_SONG = -1
     }
 }
 

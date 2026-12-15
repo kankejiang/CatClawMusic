@@ -73,6 +73,10 @@ class NetworkSyncViewModel @Inject constructor(
     val pairs: StateFlow<List<SyncPairEntity>> = repository.observePairs()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** 音乐库里的本地歌曲数（「音乐库」同步来源展示用）。 */
+    val localSongCount: StateFlow<Int> = repository.observeLocalSongCount()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
     init {
         // 打开设置页时把已有同步对重新登记一遍：设备重启 / 应用升级后 WorkManager 任务会丢。
         viewModelScope.launch {

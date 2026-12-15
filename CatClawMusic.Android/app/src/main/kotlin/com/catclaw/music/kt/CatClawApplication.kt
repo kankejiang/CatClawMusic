@@ -9,6 +9,7 @@ import com.catclaw.music.kt.data.db.sync.NetworkSyncDao
 import com.catclaw.music.kt.data.netease.NeteaseLoginClient
 import com.catclaw.music.kt.data.settings.CacheSettings
 import com.catclaw.music.kt.ui.screen.NetworkSyncScheduler
+import com.catclaw.music.kt.ui.screen.LibraryNewSongWatcher
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +41,9 @@ class CatClawApplication : Application() {
     @Inject
     lateinit var networkSyncScheduler: NetworkSyncScheduler
 
+    @Inject
+    lateinit var libraryNewSongWatcher: LibraryNewSongWatcher
+
     /** 会话续期定时器：只在进程存活期间跑，App 被杀就停（下次启动 30 秒后自动续上） */
     private val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -67,6 +71,8 @@ class CatClawApplication : Application() {
                 }
             }
         }
+        // 「音乐库新增歌曲时同步」：应用存活期间新歌入库即触发对应同步对。
+        libraryNewSongWatcher.start(sessionScope)
         sessionScope.launch {
             delay(30_000)
             while (true) {

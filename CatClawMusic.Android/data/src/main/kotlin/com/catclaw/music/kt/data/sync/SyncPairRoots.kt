@@ -12,6 +12,13 @@ import java.net.URLDecoder
  */
 private const val ROOT_SEPARATOR = "\n"
 
+/**
+ * 这个同步对的本机来源是「音乐库」（[SyncPairEntity.SOURCE_LIBRARY]）还是手选的「本机文件夹」。
+ * 二者互斥：音乐库模式下 [rootPaths] 不参与同步。
+ */
+val SyncPairEntity.isLibrarySource: Boolean
+    get() = sourceMode == SyncPairEntity.SOURCE_LIBRARY
+
 fun SyncPairEntity.rootPaths(): List<String> {
     val decoded = localRoots.split(ROOT_SEPARATOR)
         .map { it.trim() }

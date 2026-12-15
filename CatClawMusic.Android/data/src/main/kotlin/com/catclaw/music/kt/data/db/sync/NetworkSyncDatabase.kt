@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  */
 @Database(
     entities = [SyncPairEntity::class, SyncFileEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class NetworkSyncDatabase : RoomDatabase() {
@@ -27,7 +27,7 @@ abstract class NetworkSyncDatabase : RoomDatabase() {
 
         fun create(context: Context): NetworkSyncDatabase =
             Room.databaseBuilder(context.applicationContext, NetworkSyncDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
 
@@ -43,6 +43,17 @@ abstract class NetworkSyncDatabase : RoomDatabase() {
                     "UPDATE SyncPairs SET LocalRoots = LocalRootUri " +
                         "WHERE LocalRoots = '' AND LocalRootUri <> ''",
                 )
+            }
+        }
+
+        /**
+         * v3：同步来源二选一（[SyncPairEntity.SOURCE_FOLDERS] 本机文件夹 / [SyncPairEntity.SOURCE_LIBRARY] 音乐库）
+         * 与「释放手机存储空间」开关。默认值让旧同步对的行为完全不变（还是手选文件夹、不删本机文件）。
+         */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE SyncPairs ADD COLUMN SourceMode INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE SyncPairs ADD COLUMN FreeLocalSpace INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

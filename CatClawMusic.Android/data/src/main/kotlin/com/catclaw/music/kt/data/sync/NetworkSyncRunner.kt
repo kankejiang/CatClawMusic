@@ -7,6 +7,7 @@ import com.catclaw.music.kt.core.library.MediaScanRules
 import com.catclaw.music.kt.core.model.ProtocolType
 import com.catclaw.music.kt.core.model.ConnectionProfile
 import com.catclaw.music.kt.data.db.ConnectionDao
+import com.catclaw.music.kt.data.db.LibraryDao
 import com.catclaw.music.kt.data.library.LibraryScanner
 import com.catclaw.music.kt.data.db.sync.NetworkSyncDao
 import com.catclaw.music.kt.data.db.sync.SyncPairEntity
@@ -39,6 +40,7 @@ class NetworkSyncRunner @Inject constructor(
     @ApplicationContext private val context: Context,
     private val syncDao: NetworkSyncDao,
     private val connectionDao: ConnectionDao,
+    private val libraryDao: LibraryDao,
     private val libraryScanner: LibraryScanner,
     private val localScanSettings: LocalScanSettings,
 ) {
@@ -65,16 +67,28 @@ class NetworkSyncRunner @Inject constructor(
         }
         if (!profile.isEnabled) throw IOException("网络连接已停用")
 
-        val roots = pair.rootPaths()
-        if (roots.isEmpty()) throw IOException("还没有选择本机文件夹")
+        val librarySource = pair.isLibrarySource
+        val roots = if (librarySource) emptyList() else pair.rootPaths()
+        if (!librarySource && roots.isEmpty()) throw IOException("还没有选择本机文件夹")
 
         val actualDirection = direction ?: when (pair.authority) {
             SyncPairEntity.AUTHORITY_LOCAL -> SyncDirection.LOCAL_TO_REMOTE
             else -> SyncDirection.REMOTE_TO_LOCAL
         }
+        if (librarySource && actualDirection != SyncDirection.LOCAL_TO_REMOTE) {
+            throw IOException("音乐库来源只支持「本机 → NAS」方向")
+        }
         val firstSync = !pair.firstSyncDone
         val known = syncDao.files(pair.id).associateBy { it.relativePath }
-        val mounts = buildMounts(pair, profile, roots)
+        val mounts = if (librarySource) {
+            listOf(buildLibraryMount(pair, profile))
+        } else {
+            buildMounts(pair, profile, roots)
+        }
+        // 音乐库只做增量上传：不下载 NAS 上已有的文件，也不按镜像删 NAS 上的文件（避免误删）。
+        val effectiveFirstSync = firstSync && !librarySource
+        val effectiveDeletePolicy = if (librarySource) SyncDeletePolicy.KEEP else deletePolicy
+        val reclaimLocalSpace = pair.freeLocalSpace && actualDirection == SyncDirection.LOCAL_TO_REMOTE
 
         var lastProgress = SyncProgress(phase = SyncPhase.PREPARING)
         onProgress(SyncProgress(phase = SyncPhase.PREPARING, currentPath = pair.remoteRootPath))
@@ -91,8 +105,9 @@ class NetworkSyncRunner @Inject constructor(
             pairId = pair.id,
             mounts = mounts,
             direction = actualDirection,
-            deletePolicy = deletePolicy,
-            firstSync = firstSync,
+            deletePolicy = effectiveDeletePolicy,
+            firstSync = effectiveFirstSync,
+            freeLocalSpace = reclaimLocalSpace,
             known = known,
             conflictResolver = conflictResolver,
             onProgress = { progress ->
@@ -172,6 +187,21 @@ class NetworkSyncRunner @Inject constructor(
             }
         }
     }
+
+    /**
+     * 音乐库来源 → 单个挂载点：本机侧是曲库引擎 [LibrarySyncTree]（列全库本地歌曲），
+     * NAS 侧直接是 [pair.remoteRootPath]（不再有“本机文件夹”这一层）。
+     */
+    private fun buildLibraryMount(
+        pair: SyncPairEntity,
+        profile: com.catclaw.music.kt.core.model.ConnectionProfile,
+    ): SyncMount = SyncMount(
+        localRoot = "",
+        remoteRoot = pair.remoteRootPath,
+        local = LibrarySyncTree(context, libraryDao),
+        remote = WebDavSyncTree(profile, pair.remoteRootPath),
+        label = "音乐库",
+    )
 
     /**
      * 下载完成后把音频文件直接加入本地曲库。

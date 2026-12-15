@@ -91,6 +91,8 @@ data class SyncProgress(
     val skipped: Int = 0,
     val kept: Int = 0,
     val failed: Int = 0,
+    /** 本次为「释放手机存储空间」删掉的已上传本机文件数。 */
+    val freed: Int = 0,
     val bytesDone: Long = 0,
     val bytesTotal: Long = 0,
 ) {
@@ -165,6 +167,9 @@ data class SyncReport(
     /** 用户选择「保留目标」的文件数。 */
     val kept: Int = 0,
     val failed: Int = 0,
+    /** 「释放手机存储空间」：上传成功后删掉的本机源文件数 / 字节数。 */
+    val freedLocal: Int = 0,
+    val freedBytes: Long = 0,
     val ingested: Int = 0,
     val cancelled: Boolean = false,
     val downloadedFiles: List<LocalFileRef> = emptyList(),
@@ -188,6 +193,7 @@ data class SyncReport(
             if (kept > 0) appendPart("保留 $kept")
             if (skipped > 0) appendPart("跳过 $skipped")
             if (failed > 0) appendPart("失败 $failed")
+            if (freedLocal > 0) appendPart("释放本机 $freedLocal")
             if (warnings.isNotEmpty()) appendPart("警告 ${warnings.size}")
             if (ingested > 0) appendPart("入库 $ingested")
             if (isEmpty()) append("没有变化")

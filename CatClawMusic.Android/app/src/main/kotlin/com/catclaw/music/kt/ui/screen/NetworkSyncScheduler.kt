@@ -12,6 +12,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.catclaw.music.kt.data.db.sync.NetworkSyncDao
 import com.catclaw.music.kt.data.db.sync.SyncPairEntity
 import com.catclaw.music.kt.data.sync.NetworkSyncRunner
 import dagger.hilt.EntryPoint
@@ -33,10 +34,17 @@ import kotlinx.coroutines.CancellationException
 @Singleton
 class NetworkSyncScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val syncDao: NetworkSyncDao,
 ) {
 
     fun schedule(pair: SyncPairEntity) {
         if (!pair.autoEnabled || pair.id <= 0) {
+            cancel(pair.id)
+            return
+        }
+        // 「音乐库新增歌曲时同步」不是定时任务：不排周期 Work，等曲库新增歌曲时由
+        // [LibraryNewSongWatcher] 调 [syncOnNewLibrarySongs] 触发一次性同步。
+        if (pair.intervalMinutes == SyncPairEntity.INTERVAL_ON_NEW_SONG) {
             cancel(pair.id)
             return
         }
@@ -61,6 +69,17 @@ class NetworkSyncScheduler @Inject constructor(
     fun cancel(pairId: Long) {
         if (pairId <= 0) return
         WorkManager.getInstance(context).cancelUniqueWork(workName(pairId))
+    }
+
+    /**
+     * 音乐库发现新歌：把所有开启「自动同步」且间隔选了「音乐库新增歌曲时」的同步对各排一次立即同步。
+     * 用和「立即同步」同一个一次性 Work 名，重复触发会覆盖，不会堆一串任务。
+     */
+    suspend fun syncOnNewLibrarySongs() {
+        val pairs = runCatching { syncDao.pairs() }.getOrDefault(emptyList())
+        pairs.filter {
+            it.id > 0 && it.autoEnabled && it.intervalMinutes == SyncPairEntity.INTERVAL_ON_NEW_SONG
+        }.forEach { syncNow(it) }
     }
 
     /** 用户点「立即同步」时排一次前台可感知的一次性任务；目前由页面直接调 Runner。 */

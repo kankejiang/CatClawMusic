@@ -57,6 +57,7 @@ import com.catclaw.music.kt.data.sync.SyncDirection
 import com.catclaw.music.kt.data.sync.SyncLayout
 import com.catclaw.music.kt.data.sync.SyncPhase
 import com.catclaw.music.kt.data.sync.SyncProgress
+import com.catclaw.music.kt.data.sync.isLibrarySource
 import com.catclaw.music.kt.data.sync.joinRemotePath
 import com.catclaw.music.kt.data.sync.rootDisplayName
 import com.catclaw.music.kt.data.sync.rootPaths
@@ -93,6 +94,7 @@ fun NetworkSyncScreen(
     val context = LocalContext.current
     val profiles by viewModel.webDavProfiles.collectAsStateWithLifecycle()
     val pairs by viewModel.pairs.collectAsStateWithLifecycle()
+    val localSongCount by viewModel.localSongCount.collectAsStateWithLifecycle()
 
     var editing by remember { mutableStateOf(false) }
     // 旋转屏幕时 ViewModel 里的同步还在跑；弹层必须能重建，否则冲突询问没有界面可答。
@@ -126,7 +128,8 @@ fun NetworkSyncScreen(
             onDraft = { draft = it },
             onBack = { editing = false },
             onSave = {
-                if (draft.connectionId == 0 || draft.rootPaths().isEmpty() || draft.remoteRootPath.isBlank()) {
+                val missingSource = !draft.isLibrarySource && draft.rootPaths().isEmpty()
+                if (draft.connectionId == 0 || missingSource || draft.remoteRootPath.isBlank()) {
                     Toast.makeText(context, R.string.network_sync_incomplete, Toast.LENGTH_SHORT).show()
                 } else {
                     viewModel.save(draft.copy(remoteRootPath = normalizeRemotePath(draft.remoteRootPath))) {
@@ -138,6 +141,7 @@ fun NetworkSyncScreen(
             onDelete = if (draft.id > 0) {
                 { pendingDelete = draft }
             } else null,
+            localSongCount = localSongCount,
         )
     } else {
         NetworkSyncHome(
@@ -162,12 +166,12 @@ fun NetworkSyncScreen(
             onManual = { pair ->
                 viewModel.clearSyncState()
                 manualPairId = pair.id
-                manualDirection = if (pair.authority == SyncPairEntity.AUTHORITY_LOCAL) {
+                manualDirection = if (pair.isLibrarySource || pair.authority == SyncPairEntity.AUTHORITY_LOCAL) {
                     SyncDirection.LOCAL_TO_REMOTE
                 } else {
                     SyncDirection.REMOTE_TO_LOCAL
                 }
-                manualDelete = SyncDeletePolicy.MIRROR
+                manualDelete = if (pair.isLibrarySource) SyncDeletePolicy.KEEP else SyncDeletePolicy.MIRROR
                 manualConflictPolicy = SyncConflictPolicy.ASK
                 conflictApplyAll = false
             },
@@ -323,9 +327,12 @@ private fun ManualSyncConfigBody(
     val palette = LocalCatClawPalette.current
     val primary = Color(palette.textPrimary)
     val secondary = Color(palette.textSecondary)
+    val library = pair.isLibrarySource
     val roots = pair.rootPaths()
     val first = roots.firstOrNull()?.let { rootDisplayName(it).ifBlank { it } }.orEmpty()
-    val rootSummary = if (roots.size <= 1) {
+    val rootSummary = if (library) {
+        stringResource(R.string.network_sync_source_library)
+    } else if (roots.size <= 1) {
         first
     } else {
         stringResource(R.string.network_sync_folder_summary, first, roots.size)
@@ -366,25 +373,55 @@ private fun ManualSyncConfigBody(
                 selected = direction == SyncDirection.LOCAL_TO_REMOTE,
                 onClick = { onDirection(SyncDirection.LOCAL_TO_REMOTE) },
             )
-            GlassChip(
-                label = stringResource(R.string.network_sync_remote_to_local),
-                selected = direction == SyncDirection.REMOTE_TO_LOCAL,
-                onClick = { onDirection(SyncDirection.REMOTE_TO_LOCAL) },
+            if (!library) {
+                GlassChip(
+                    label = stringResource(R.string.network_sync_remote_to_local),
+                    selected = direction == SyncDirection.REMOTE_TO_LOCAL,
+                    onClick = { onDirection(SyncDirection.REMOTE_TO_LOCAL) },
+                )
+            }
+        }
+        if (library) {
+            Text(
+                text = stringResource(R.string.network_sync_library_manual_hint),
+                fontSize = 11.sp,
+                color = secondary,
+                lineHeight = 16.sp,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        if (pair.freeLocalSpace && direction == SyncDirection.LOCAL_TO_REMOTE) {
+            Text(
+                text = stringResource(R.string.network_sync_free_space_manual_hint),
+                fontSize = 11.sp,
+                color = Color(0xFFFFB86B),
+                lineHeight = 16.sp,
+                modifier = Modifier.padding(top = 6.dp),
             )
         }
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.network_sync_delete_policy), fontSize = 12.sp, color = secondary)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-            GlassChip(
-                label = stringResource(R.string.network_sync_delete_keep),
-                selected = deletePolicy == SyncDeletePolicy.KEEP,
-                onClick = { onDeletePolicy(SyncDeletePolicy.KEEP) },
+        if (library) {
+            Text(
+                text = stringResource(R.string.network_sync_library_delete_hint),
+                fontSize = 11.sp,
+                color = secondary,
+                lineHeight = 16.sp,
+                modifier = Modifier.padding(top = 6.dp),
             )
-            GlassChip(
-                label = stringResource(R.string.network_sync_delete_mirror),
-                selected = deletePolicy == SyncDeletePolicy.MIRROR,
-                onClick = { onDeletePolicy(SyncDeletePolicy.MIRROR) },
-            )
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                GlassChip(
+                    label = stringResource(R.string.network_sync_delete_keep),
+                    selected = deletePolicy == SyncDeletePolicy.KEEP,
+                    onClick = { onDeletePolicy(SyncDeletePolicy.KEEP) },
+                )
+                GlassChip(
+                    label = stringResource(R.string.network_sync_delete_mirror),
+                    selected = deletePolicy == SyncDeletePolicy.MIRROR,
+                    onClick = { onDeletePolicy(SyncDeletePolicy.MIRROR) },
+                )
+            }
         }
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.network_sync_conflict_policy), fontSize = 12.sp, color = secondary)
@@ -634,7 +671,7 @@ private fun SyncProgressLine(progress: SyncProgress?, compact: Boolean) {
             modifier = Modifier.padding(top = 2.dp),
         )
     }
-    if (!compact || value.uploaded + value.downloaded + value.skipped + value.kept + value.failed > 0) {
+    if (!compact || value.uploaded + value.downloaded + value.skipped + value.kept + value.failed + value.freed > 0) {
         Text(
             text = stringResource(
                 R.string.network_sync_progress_counts,
@@ -643,6 +680,7 @@ private fun SyncProgressLine(progress: SyncProgress?, compact: Boolean) {
                 value.skipped,
                 value.kept,
                 value.failed,
+                value.freed,
             ),
             fontSize = 10.sp,
             color = secondary,
@@ -775,10 +813,13 @@ private fun SyncPairCard(
         }
 
         Spacer(Modifier.height(10.dp))
+        val library = pair.isLibrarySource
         val first = roots.firstOrNull()?.let { rootDisplayName(it).ifBlank { it } }.orEmpty()
         PathLine(
             tag = "L",
-            text = if (roots.size <= 1) {
+            text = if (library) {
+                stringResource(R.string.network_sync_source_library)
+            } else if (roots.size <= 1) {
                 first
             } else {
                 stringResource(R.string.network_sync_folder_summary, first, roots.size)
@@ -788,7 +829,7 @@ private fun SyncPairCard(
         )
         Spacer(Modifier.height(5.dp))
         PathLine("R", pair.remoteRootPath.ifBlank { "/" }, primary, secondary)
-        if (roots.size > 1) {
+        if (!library && roots.size > 1) {
             Spacer(Modifier.height(4.dp))
             Text(
                 text = stringResource(
@@ -803,6 +844,26 @@ private fun SyncPairCard(
                 modifier = Modifier.padding(start = 25.dp),
             )
         }
+        Spacer(Modifier.height(4.dp))
+        val intervalText = when (pair.intervalMinutes) {
+            SyncPairEntity.INTERVAL_ON_NEW_SONG -> stringResource(R.string.network_sync_interval_new_song)
+            30 -> stringResource(R.string.network_sync_interval_30)
+            360 -> stringResource(R.string.network_sync_interval_360)
+            else -> stringResource(R.string.network_sync_interval_60)
+        }
+        var planText = if (pair.autoEnabled) {
+            stringResource(R.string.network_sync_plan_interval, intervalText)
+        } else {
+            stringResource(R.string.network_sync_plan_off)
+        }
+        if (pair.autoEnabled && pair.wifiOnly) planText += " · " + stringResource(R.string.network_sync_wifi_only)
+        if (pair.freeLocalSpace) planText += " · " + stringResource(R.string.network_sync_free_space_short)
+        Text(
+            text = planText,
+            fontSize = 10.sp,
+            color = secondary,
+            modifier = Modifier.padding(start = 25.dp, top = 2.dp),
+        )
 
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -869,11 +930,13 @@ private fun SyncPairEditor(
     onBack: () -> Unit,
     onSave: () -> Unit,
     onDelete: (() -> Unit)?,
+    localSongCount: Int = 0,
 ) {
     val palette = LocalCatClawPalette.current
     val primary = Color(palette.textPrimary)
     val secondary = Color(palette.textSecondary)
     val roots = draft.rootPaths()
+    val librarySource = draft.isLibrarySource
 
     var showLocalPicker by remember { mutableStateOf(false) }
     var showRemotePicker by remember { mutableStateOf(false) }
@@ -939,7 +1002,50 @@ private fun SyncPairEditor(
             )
         }
 
-        SectionCard(title = stringResource(R.string.network_sync_local_folders)) {
+        SectionCard(title = stringResource(R.string.network_sync_source)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassChip(
+                    label = stringResource(R.string.network_sync_source_library),
+                    selected = librarySource,
+                    onClick = {
+                        // 音乐库只做「本机 → NAS」，切到音乐库时权威源固定为本机。
+                        onDraft(
+                            draft.copy(
+                                sourceMode = SyncPairEntity.SOURCE_LIBRARY,
+                                authority = SyncPairEntity.AUTHORITY_LOCAL,
+                            ),
+                        )
+                    },
+                )
+                GlassChip(
+                    label = stringResource(R.string.network_sync_source_folders),
+                    selected = !librarySource,
+                    onClick = { onDraft(draft.copy(sourceMode = SyncPairEntity.SOURCE_FOLDERS)) },
+                )
+            }
+            Text(
+                text = if (librarySource) {
+                    stringResource(R.string.network_sync_source_library_hint, localSongCount)
+                } else {
+                    stringResource(R.string.network_sync_source_folders_hint)
+                },
+                fontSize = 11.sp,
+                color = secondary,
+                lineHeight = 16.sp,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            if (librarySource) {
+                Text(
+                    text = stringResource(R.string.network_sync_library_upload_only_hint),
+                    fontSize = 11.sp,
+                    color = secondary,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+
+        if (!librarySource) SectionCard(title = stringResource(R.string.network_sync_local_folders)) {
             if (roots.isEmpty()) {
                 Text(
                     text = stringResource(R.string.network_sync_not_picked),
@@ -1014,7 +1120,7 @@ private fun SyncPairEditor(
             }
         }
 
-        if (roots.size > 1) {
+        if (!librarySource && roots.size > 1) {
             SectionCard(title = stringResource(R.string.network_sync_layout)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassChip(
@@ -1077,26 +1183,75 @@ private fun SyncPairEditor(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                 GlassChip(
                     label = stringResource(R.string.network_sync_authority_local),
-                    selected = draft.authority == SyncPairEntity.AUTHORITY_LOCAL,
+                    selected = draft.authority == SyncPairEntity.AUTHORITY_LOCAL || librarySource,
                     onClick = { onDraft(draft.copy(authority = SyncPairEntity.AUTHORITY_LOCAL)) },
                 )
-                GlassChip(
-                    label = stringResource(R.string.network_sync_authority_remote),
-                    selected = draft.authority == SyncPairEntity.AUTHORITY_REMOTE,
-                    onClick = { onDraft(draft.copy(authority = SyncPairEntity.AUTHORITY_REMOTE)) },
+                if (!librarySource) {
+                    GlassChip(
+                        label = stringResource(R.string.network_sync_authority_remote),
+                        selected = draft.authority == SyncPairEntity.AUTHORITY_REMOTE,
+                        // 切到 NAS 权威源后「上传后释放本机空间」没有意义，顺手关掉避免留下隐性设置。
+                        onClick = {
+                            onDraft(draft.copy(authority = SyncPairEntity.AUTHORITY_REMOTE, freeLocalSpace = false))
+                        },
+                    )
+                }
+            }
+            if (librarySource) {
+                Text(
+                    text = stringResource(R.string.network_sync_library_authority_hint),
+                    fontSize = 11.sp,
+                    color = secondary,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(top = 6.dp),
                 )
+            }
+            if (draft.authority == SyncPairEntity.AUTHORITY_LOCAL || librarySource) {
+                Spacer(Modifier.height(8.dp))
+                GlassSwitch(
+                    label = stringResource(R.string.network_sync_free_space),
+                    subtitle = stringResource(R.string.network_sync_free_space_desc),
+                    checked = draft.freeLocalSpace,
+                    onChange = { onDraft(draft.copy(freeLocalSpace = it)) },
+                )
+                if (draft.freeLocalSpace) {
+                    Text(
+                        text = stringResource(R.string.network_sync_free_space_warning),
+                        fontSize = 11.sp,
+                        color = Color(0xFFFFB86B),
+                        lineHeight = 16.sp,
+                        modifier = Modifier.padding(top = 5.dp),
+                    )
+                }
             }
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.network_sync_interval), fontSize = 12.sp, color = secondary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                listOf(30 to R.string.network_sync_interval_30, 60 to R.string.network_sync_interval_60, 360 to R.string.network_sync_interval_360)
-                    .forEach { (minutes, label) ->
-                        GlassChip(
-                            label = stringResource(label),
-                            selected = draft.intervalMinutes == minutes,
-                            onClick = { onDraft(draft.copy(intervalMinutes = minutes)) },
-                        )
-                    }
+            FlowRow(
+                modifier = Modifier.padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    30 to R.string.network_sync_interval_30,
+                    60 to R.string.network_sync_interval_60,
+                    360 to R.string.network_sync_interval_360,
+                    SyncPairEntity.INTERVAL_ON_NEW_SONG to R.string.network_sync_interval_new_song,
+                ).forEach { (minutes, label) ->
+                    GlassChip(
+                        label = stringResource(label),
+                        selected = draft.intervalMinutes == minutes,
+                        onClick = { onDraft(draft.copy(intervalMinutes = minutes)) },
+                    )
+                }
+            }
+            if (draft.intervalMinutes == SyncPairEntity.INTERVAL_ON_NEW_SONG) {
+                Text(
+                    text = stringResource(R.string.network_sync_interval_new_song_hint),
+                    fontSize = 11.sp,
+                    color = secondary,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
             }
             GlassSwitch(
                 label = stringResource(R.string.network_sync_wifi_only),

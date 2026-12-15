@@ -48,6 +48,8 @@ object SyncEngine {
         direction: SyncDirection,
         deletePolicy: SyncDeletePolicy,
         firstSync: Boolean,
+        /** 「释放手机存储空间」：上传成功后删掉本机源文件；需与 LOCAL_TO_REMOTE 方向一起用。 */
+        freeLocalSpace: Boolean = false,
         known: Map<String, SyncFileEntity>,
         conflictResolver: ConflictResolver? = null,
         onProgress: (SyncProgress) -> Unit = {},
@@ -85,6 +87,7 @@ object SyncEngine {
                 direction = direction,
                 deletePolicy = deletePolicy,
                 firstSync = firstSync,
+                freeLocalSpace = freeLocalSpace,
                 known = known,
                 ops = ops,
                 states = states,
@@ -101,6 +104,8 @@ object SyncEngine {
         var deletedRemote = 0
         var kept = 0
         var failed = 0
+        var freedLocal = 0
+        var freedBytes = 0L
         var bytesDone = 0L
         var completed = 0
         var activePath: String? = null
@@ -109,6 +114,7 @@ object SyncEngine {
         val activeBytes = HashMap<Long, Long>()
         val downloadedFiles = ArrayList<LocalFileRef>()
         val errors = ArrayList<String>()
+        val extraWarnings = ArrayList<String>()
         var adaptive: AdaptiveConcurrencyController? = null
 
         fun snapshotLocked(phase: SyncPhase, path: String?): SyncProgress {
@@ -125,6 +131,7 @@ object SyncEngine {
                 skipped = skipped,
                 kept = kept,
                 failed = failed,
+                freed = freedLocal,
                 bytesDone = (bytesDone + activeTotal).coerceAtMost(bytesTotal),
                 bytesTotal = bytesTotal,
             )
@@ -235,6 +242,25 @@ object SyncEngine {
                                 } else {
                                     uploadedState(pairId, stateKey, op.localInfo)
                                 }
+                            }
+                        }
+                        // 「释放手机存储空间」：只有 OK 的 PUT 才删本机源文件（放在锁外，别持锁做 IO）。
+                        // 删除失败不改写上传结论，只记警告；基线保留（下次同步会把它当成“已同步过”跳过）。
+                        if (ok && freeLocalSpace) {
+                            val removed = try {
+                                op.mount.local.delete(op.relativePath)
+                                true
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                synchronized(progressLock) {
+                                    extraWarnings += "${op.relativePath}: 释放空间失败 ${e.message ?: e.javaClass.simpleName}"
+                                }
+                                false
+                            }
+                            if (removed) synchronized(progressLock) {
+                                freedLocal++
+                                freedBytes += op.size
                             }
                         }
                     }
@@ -398,10 +424,9 @@ object SyncEngine {
             emitLocked(SyncPhase.FINALIZING, null)
         }
 
-        val warnings = mounts
-            .flatMap { it.warnings() }
-            .distinct()
-            .take(10)
+        val warnings = synchronized(progressLock) { extraWarnings.toList() }
+        val mountWarnings = mounts.flatMap { it.warnings() }
+        val allWarnings = (mountWarnings + warnings).distinct().take(10)
 
         Outcome(
             report = SyncReport(
@@ -412,8 +437,10 @@ object SyncEngine {
                 skipped = skipped,
                 kept = kept,
                 failed = failed,
+                freedLocal = freedLocal,
+                freedBytes = freedBytes,
                 downloadedFiles = downloadedFiles,
-                warnings = warnings,
+                warnings = allWarnings,
                 errors = errors.take(20),
                 elapsedMs = System.currentTimeMillis() - startedAt,
             ),
@@ -427,6 +454,7 @@ object SyncEngine {
         direction: SyncDirection,
         deletePolicy: SyncDeletePolicy,
         firstSync: Boolean,
+        freeLocalSpace: Boolean,
         known: Map<String, SyncFileEntity>,
         ops: MutableList<Op>,
         states: MutableMap<String, SyncFileEntity>,
@@ -468,8 +496,14 @@ object SyncEngine {
                             mount, path, null, remote, known[key], sourceChanged = false, targetChanged = false,
                         )
 
-                        deletePolicy == SyncDeletePolicy.MIRROR -> ops += Op.DeleteRemote(mount, path, remote)
-                        else -> onSkipped()
+                        // 开了「释放手机存储空间」后本机文件已按设计删除：远端那份是唯一副本，不能按镜像删。
+                        deletePolicy == SyncDeletePolicy.MIRROR && !freeLocalSpace ->
+                            ops += Op.DeleteRemote(mount, path, remote)
+                        else -> {
+                            onSkipped()
+                            // 保留已同步基线，避免下次把“本机已释放”的远端文件当成新文件。
+                            known[key]?.let { states[key] = it }
+                        }
                     }
                 }
             }

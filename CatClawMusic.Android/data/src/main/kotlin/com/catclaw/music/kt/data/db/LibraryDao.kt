@@ -69,6 +69,10 @@ interface LibraryDao {
     )
     fun observeLocalSongs(): Flow<List<SongListItem>>
 
+    /** 「音乐库」来源（Source = 0）的歌曲数：同步设置页展示「音乐库（N 首）」用。 */
+    @Query("SELECT COUNT(*) FROM Songs WHERE Source = 0")
+    fun observeLocalSongCount(): Flow<Int>
+
     /**
      * 单曲按 id 取一行 —— 歌曲详情页的「播放此曲」用。
      *

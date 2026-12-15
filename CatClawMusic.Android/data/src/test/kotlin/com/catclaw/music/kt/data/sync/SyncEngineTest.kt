@@ -376,6 +376,69 @@ class SyncEngineTest {
         assertEquals("2", merged.openRead("only-second.mp3").use { it.readBytes().decodeToString() })
     }
 
+    @Test
+    fun freeLocalSpaceDeletesLocalAfterUpload() = runTest {
+        val local = FakeTree(mapOf("a.mp3" to "aaaa"))
+        val remote = FakeTree(emptyMap())
+
+        val result = SyncEngine.sync(
+            pairId = 1,
+            mounts = listOf(mount(local, remote)),
+            direction = SyncDirection.LOCAL_TO_REMOTE,
+            deletePolicy = SyncDeletePolicy.MIRROR,
+            firstSync = false,
+            freeLocalSpace = true,
+            known = emptyMap(),
+        )
+
+        assertEquals(1, result.report.uploaded)
+        assertEquals(1, result.report.freedLocal)
+        assertEquals(4L, result.report.freedBytes)
+        assertFalse("上传成功后本机源文件应被删除", local.files.containsKey("a.mp3"))
+        assertEquals("aaaa", remote.files["a.mp3"])
+    }
+
+    @Test
+    fun freeLocalSpaceDoesNotDeleteRemoteWhenLocalWasFreed() = runTest {
+        val local = FakeTree(emptyMap())
+        val remote = FakeTree(mapOf("a.mp3" to "aaaa"))
+        val baseline = state("a.mp3", local, remote)
+
+        val result = SyncEngine.sync(
+            pairId = 1,
+            mounts = listOf(mount(local, remote)),
+            direction = SyncDirection.LOCAL_TO_REMOTE,
+            deletePolicy = SyncDeletePolicy.MIRROR,
+            firstSync = false,
+            freeLocalSpace = true,
+            known = mapOf("a.mp3" to baseline),
+        )
+
+        assertEquals(0, result.report.uploaded)
+        assertEquals(0, result.report.deletedRemote)
+        assertTrue("本机已释放的文件不能在 NAS 上被镜像删除", remote.files.containsKey("a.mp3"))
+        // 基线保留，后续同步仍按“已同步”处理而不是当成新文件。
+        assertEquals(listOf("a.mp3"), result.files.map { it.relativePath })
+    }
+
+    @Test
+    fun withoutFreeLocalSpaceMirrorStillDeletesRemote() = runTest {
+        val local = FakeTree(emptyMap())
+        val remote = FakeTree(mapOf("a.mp3" to "aaaa"))
+
+        val result = SyncEngine.sync(
+            pairId = 1,
+            mounts = listOf(mount(local, remote)),
+            direction = SyncDirection.LOCAL_TO_REMOTE,
+            deletePolicy = SyncDeletePolicy.MIRROR,
+            firstSync = false,
+            known = mapOf("a.mp3" to state("a.mp3", local, remote)),
+        )
+
+        assertEquals(1, result.report.deletedRemote)
+        assertFalse(remote.files.containsKey("a.mp3"))
+    }
+
     private fun mount(
         local: FakeTree,
         remote: FakeTree,
