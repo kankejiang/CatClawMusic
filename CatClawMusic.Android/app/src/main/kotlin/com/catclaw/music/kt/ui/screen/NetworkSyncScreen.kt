@@ -65,6 +65,8 @@ import com.catclaw.music.kt.data.sync.withRootPaths
 import com.catclaw.music.kt.ui.components.FileBrowserDialog
 import com.catclaw.music.kt.ui.components.FileBrowserEntry
 import com.catclaw.music.kt.ui.components.LocalFileBrowser
+import com.catclaw.music.kt.ui.permission.LocalNetworkPermissionBanner
+import com.catclaw.music.kt.ui.permission.rememberLocalNetworkPermission
 import com.catclaw.music.kt.ui.theme.GlassChip
 import com.catclaw.music.kt.ui.theme.GlassSwitch
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
@@ -661,6 +663,8 @@ private fun NetworkSyncHome(
     onManual: (SyncPairEntity) -> Unit,
 ) {
     val secondary = Color(LocalCatClawPalette.current.textSecondary)
+    // 网络同步的远端就是 NAS 上的 WebDAV：Android 17 起没「本地网络」权限会一直连接超时
+    val localNetwork = rememberLocalNetworkPermission()
 
     Column(
         modifier = Modifier
@@ -677,6 +681,11 @@ private fun NetworkSyncHome(
             color = secondary,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
         )
+
+        if (localNetwork.needsPermission) {
+            LocalNetworkPermissionBanner(state = localNetwork)
+            Spacer(Modifier.height(12.dp))
+        }
 
         if (profiles.isEmpty()) {
             SectionCard(title = stringResource(R.string.network_sync_requires_webdav_title)) {

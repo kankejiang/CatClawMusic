@@ -43,6 +43,13 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Android 17（API 37）本地网络保护：targetSdk >= 37 的应用访问局域网地址（WebDAV /
+         Navidrome / Subsonic / SMB / 网络同步）必须持有该运行时权限。没声明时系统在 AppOps
+         层把 uid 的 ACCESS_LOCAL_NETWORK 置为 ignore 并静默丢包 —— 表现为 TCP 连接一直 SYN-SENT、
+         10 秒后 SocketTimeoutException，日志里没有任何「权限」字样（公网与 127.0.0.1 不受影响）。
+         只声明不够：运行时还要请求，见 ui/permission/LocalNetworkPermission.kt。 -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 

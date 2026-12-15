@@ -340,6 +340,12 @@
     <string name="perm_overlay_desc">Needed to show the desktop lyrics overlay</string>
     <string name="perm_notification_title">Notifications</string>
     <string name="perm_notification_desc">Needed for the playback control notification (Android 13+)</string>
+    <string name="perm_local_network_title">Local network</string>
+    <string name="perm_local_network_desc">Required on Android 17+ for NAS / LAN sources; connections time out without it</string>
+    <string name="local_network_perm_title">Local network permission needed</string>
+    <string name="local_network_perm_desc">Android 17+ requires the local network permission to reach NAS / LAN sources (WebDAV, Navidrome, Subsonic, SMB). Without it connections time out. Tap Grant and allow it in the system dialog. If no dialog appears, go to Settings → Apps → CatClawMusic → Permissions → Nearby devices and allow it there.</string>
+    <string name="local_network_perm_grant">Grant</string>
+    <string name="local_network_perm_settings">Settings</string>
     <string name="about_tagline">A cat paw that plays music — local, private and online, all sorted for you.</string>
     <string name="about_edition">Kotlin native edition</string>
     <string name="about_reward_title">Support the author</string>

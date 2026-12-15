@@ -75,6 +75,8 @@ import androidx.compose.ui.draw.scale
 import com.catclaw.music.kt.core.smb.SmbPath
 import com.catclaw.music.kt.ui.components.FileBrowserEntry
 import com.catclaw.music.kt.ui.components.FileBrowserSheet
+import com.catclaw.music.kt.ui.permission.LocalNetworkPermissionBanner
+import com.catclaw.music.kt.ui.permission.rememberLocalNetworkPermission
 
 /** 远程音源页 —— 内容不变，外观对齐本 App 的玻璃卡语言（Hero 头 + 分区玻璃卡 + 胶囊按钮） */
 @OptIn(ExperimentalLayoutApi::class)
@@ -91,6 +93,8 @@ fun RemoteSourcesScreen(onBack: () -> Unit, viewModel: RemoteViewModel = hiltVie
 
     val primary = Color(palette.textPrimary)
     val secondary = Color(palette.textSecondary)
+    // Android 17 起访问局域网（WebDAV / Navidrome / Subsonic / SMB）要单独授权：「本地网络」
+    val localNetwork = rememberLocalNetworkPermission()
 
     /** 等确认的补全目标：只在对话框期间有值，按完就清空 */
     var backfillTarget by remember { mutableStateOf<ConnectionProfile?>(null) }
@@ -241,6 +245,11 @@ fun RemoteSourcesScreen(onBack: () -> Unit, viewModel: RemoteViewModel = hiltVie
                         }
                         Spacer(Modifier.height(14.dp))
 
+                        if (localNetwork.needsPermission) {
+                            LocalNetworkPermissionBanner(state = localNetwork)
+                            Spacer(Modifier.height(10.dp))
+                        }
+
                         SectionCard(title = stringResource(R.string.remote_editor_section)) {
                             GlassField(value = name, onValue = { name = it }, label = stringResource(R.string.Name))
                             Spacer(Modifier.height(8.dp))
@@ -367,6 +376,11 @@ fun RemoteSourcesScreen(onBack: () -> Unit, viewModel: RemoteViewModel = hiltVie
                     }
                 }
                 Spacer(Modifier.height(14.dp))
+
+                if (localNetwork.needsPermission) {
+                    LocalNetworkPermissionBanner(state = localNetwork)
+                    Spacer(Modifier.height(10.dp))
+                }
 
                 message?.let {
                     Text(

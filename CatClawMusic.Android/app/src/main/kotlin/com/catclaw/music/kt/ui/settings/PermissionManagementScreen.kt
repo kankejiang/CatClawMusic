@@ -188,6 +188,7 @@ private fun titleOf(row: PermissionRow) = when (row.kind) {
     PermissionKind.ManageStorage -> R.string.perm_all_files_title
     PermissionKind.Overlay -> R.string.perm_overlay_title
     PermissionKind.Notification -> R.string.perm_notification_title
+    PermissionKind.LocalNetwork -> R.string.perm_local_network_title
 }
 
 @Composable
@@ -197,6 +198,7 @@ private fun descOf(row: PermissionRow) = when (row.kind) {
     PermissionKind.ManageStorage -> R.string.perm_all_files_desc
     PermissionKind.Overlay -> R.string.perm_overlay_desc
     PermissionKind.Notification -> R.string.perm_notification_desc
+    PermissionKind.LocalNetwork -> R.string.perm_local_network_desc
 }
 
 private fun iconOf(row: PermissionRow) = when (row.kind) {
@@ -205,4 +207,5 @@ private fun iconOf(row: PermissionRow) = when (row.kind) {
     PermissionKind.ManageStorage -> R.drawable.ic_settings
     PermissionKind.Overlay -> R.drawable.ic_equalizer
     PermissionKind.Notification -> R.drawable.ic_play
+    PermissionKind.LocalNetwork -> R.drawable.ic_network_library
 }

@@ -34,6 +34,7 @@ class AndroidPermissionProbe @Inject constructor(
         manageStorage = Environment.isExternalStorageManager(),
         overlay = OverlayPermission.granted(appContext),
         notification = granted(Manifest.permission.POST_NOTIFICATIONS),
+        localNetwork = localNetworkGranted(),
     )
 
     /**
@@ -51,12 +52,14 @@ class AndroidPermissionProbe @Inject constructor(
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         PermissionKind.Audio -> null
         PermissionKind.RecordAudio -> null
+        PermissionKind.LocalNetwork -> null
     }
 
     /** 需要走运行时弹窗的项（目前只有音频读取） */
     fun runtimePermissions(kind: PermissionKind): Array<String> = when (kind) {
         PermissionKind.RecordAudio -> arrayOf(Manifest.permission.RECORD_AUDIO)
         PermissionKind.Audio -> arrayOf(audioPermission())
+        PermissionKind.LocalNetwork -> arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK)
         else -> emptyArray()
     }
 
@@ -72,6 +75,18 @@ class AndroidPermissionProbe @Inject constructor(
     private fun audioPermission(): String =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO
         else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    /**
+     * Android 17（API 37）的「本地网络保护」：targetSdk >= 37 访问局域网必须持有该运行时权限，
+     * 缺失时连接会静默超时（见 AndroidManifest.xml 里 ACCESS_LOCAL_NETWORK 的注释）。
+     * Android 16 及以下仍是 INTERNET 隐式授予，不需要也不该报未授权。
+     */
+    private fun localNetworkGranted(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN ||
+            appContext.packageManager.checkPermission(
+                Manifest.permission.ACCESS_LOCAL_NETWORK,
+                appContext.packageName,
+            ) == PackageManager.PERMISSION_GRANTED
 
     /** MIUI 有时框架权限已授但 AppOps 还是 ignore；权限页要反映真正能不能录音 */
     private fun recordAudioAppOpAllowed(): Boolean {

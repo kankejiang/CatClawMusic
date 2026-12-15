@@ -340,6 +340,12 @@
     <string name="perm_overlay_desc">显示桌面歌词悬浮窗所需</string>
     <string name="perm_notification_title">通知权限</string>
     <string name="perm_notification_desc">显示播放控制通知所需（Android 13+）</string>
+    <string name="perm_local_network_title">本地网络</string>
+    <string name="perm_local_network_desc">Android 17 起访问 NAS / 局域网音源需要（未授权时连接会一直超时）</string>
+    <string name="local_network_perm_title">需要「本地网络」权限</string>
+    <string name="local_network_perm_desc">Android 17 起，访问 NAS / 局域网音源（WebDAV、Navidrome、Subsonic、SMB）需要「本地网络」权限，否则连接会一直超时。点「去授权」并在系统弹窗中允许；若没有弹窗，请到 系统设置 → 应用 → 猫爪音乐 → 权限管理 → 附近设备 里设为「始终允许」。</string>
+    <string name="local_network_perm_grant">去授权</string>
+    <string name="local_network_perm_settings">系统设置</string>
     <string name="about_tagline">一只会放音乐的猫爪喵——本地、私域、在线，都给你安排好啦</string>
     <string name="about_edition">Kotlin 原生版</string>
     <string name="about_reward_title">打赏作者</string>
