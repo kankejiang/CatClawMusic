@@ -70,6 +70,8 @@ object UrlHttpFetcher : HttpFetcher {
      * 此前这段 trust-all 是复制粘贴在这里的，结果侧车歌词与封面那两条链路各自漏写了一份。
      */
     private val client = RemoteHttp.builder()
+        // DNS/连接/读整体封顶：NAS 域名解析失败时不能让同步准备阶段无限等
+        .callTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .followRedirects(false)
         .followSslRedirects(false)

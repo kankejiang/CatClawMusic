@@ -1,8 +1,11 @@
 package com.catclaw.music.kt.data.sync
 
 import android.content.Context
+import android.net.Uri
+import android.os.Environment
 import com.catclaw.music.kt.core.library.MediaScanRules
 import com.catclaw.music.kt.core.model.ProtocolType
+import com.catclaw.music.kt.core.model.ConnectionProfile
 import com.catclaw.music.kt.data.db.ConnectionDao
 import com.catclaw.music.kt.data.library.LibraryScanner
 import com.catclaw.music.kt.data.db.sync.NetworkSyncDao
@@ -12,10 +15,16 @@ import com.catclaw.music.kt.data.settings.LocalScanSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 
 /**
  * 把「同步对配置」变成一次实际的 WebDAV 文件夹同步。
@@ -42,10 +51,15 @@ class NetworkSyncRunner @Inject constructor(
         deletePolicy: SyncDeletePolicy = SyncDeletePolicy.MIRROR,
         conflictResolver: ConflictResolver? = null,
         onProgress: (SyncProgress) -> Unit = {},
-    ): SyncReport = mutex.withLock {
+    ): SyncReport {
+        if (!mutex.tryLock()) {
+            throw IOException("已有同步任务正在运行，请稍后再试")
+        }
+        try {
         val pair = syncDao.pair(pairId) ?: throw IOException("同步文件夹不存在")
-        val profile = connectionDao.byId(pair.connectionId)?.toModel()
+        val baseProfile = connectionDao.byId(pair.connectionId)?.toModel()
             ?: throw IOException("网络连接不存在")
+        val profile = withContext(Dispatchers.IO) { resolveLanProfile(baseProfile) }
         if (profile.protocol != ProtocolType.WebDAV) {
             throw IOException("当前只支持 WebDAV 同步")
         }
@@ -65,7 +79,14 @@ class NetworkSyncRunner @Inject constructor(
         var lastProgress = SyncProgress(phase = SyncPhase.PREPARING)
         onProgress(SyncProgress(phase = SyncPhase.PREPARING, currentPath = pair.remoteRootPath))
         // 分子目录模式第一次同步时 NAS 上还没有这些子目录，先 MKCOL 再列目录。
-        mounts.forEach { (it.remote as? WebDavSyncTree)?.ensureDirectory() }
+        // 连接测试必须有上限：DNS/端口不通时不能永远停在“正在准备”。
+        try {
+            withTimeout(20_000) {
+                mounts.forEach { (it.remote as? WebDavSyncTree)?.ensureDirectory() }
+            }
+        } catch (e: TimeoutCancellationException) {
+            throw IOException("连接 NAS 超时（20 秒），请检查网络和 WebDAV 地址")
+        }
         val outcome = SyncEngine.sync(
             pairId = pair.id,
             mounts = mounts,
@@ -92,7 +113,10 @@ class NetworkSyncRunner @Inject constructor(
                 lastResult = report.summary,
             ),
         )
-        report
+        return report
+        } finally {
+            mutex.unlock()
+        }
     }
 
     /**
@@ -103,9 +127,7 @@ class NetworkSyncRunner @Inject constructor(
         profile: com.catclaw.music.kt.core.model.ConnectionProfile,
         roots: List<String>,
     ): List<SyncMount> {
-        val trees = roots.map { rootPath ->
-            if (rootPath.startsWith("/")) PathSyncTree(rootPath) else SafSyncTree(context, rootPath)
-        }
+        val trees = roots.map { rootPath -> localTree(rootPath) }
         return if (roots.size <= 1 || pair.layoutMode != SyncLayout.SUBFOLDERS) {
             val merged = if (trees.size == 1) {
                 trees.first()
@@ -179,5 +201,76 @@ class NetworkSyncRunner @Inject constructor(
     private fun resolveRoot(root: String): String? {
         if (root.startsWith("/")) return root.takeIf { File(it).isDirectory }
         return SafPathResolver.resolve(context, root)
+    }
+
+    /**
+     * 家宽常把 DDNS 解析到公网 IPv6，但 Wi-Fi 可能没有 IPv6 路由，于是公网域名只能走 5G，
+     * 同步就变成蜂窝上行速度。NAS 在局域网一般会通过 mDNS 广播（例如飞牛是 FNOS.local），
+     * 这里在默认域名之外尝试 `.local` 名字，确认解析到内网地址后就用它做同步连接。
+     * 不改用户的连接配置，也不要求用户手工改地址。
+     */
+    private fun resolveLanProfile(profile: ConnectionProfile): ConnectionProfile {
+        val host = profile.host
+        if (host.isBlank() || host.endsWith(".local", ignoreCase = true) || isIpLiteral(host)) {
+            return profile
+        }
+        val label = host.substringBefore('.')
+        val candidates = linkedSetOf<String>()
+        if (label.isNotBlank() && !label.equals("localhost", ignoreCase = true)) {
+            candidates += "$label.local"
+        }
+        candidates += "FNOS.local"
+        for (candidate in candidates) {
+            val addresses = runCatching { InetAddress.getAllByName(candidate) }.getOrNull() ?: continue
+            if (addresses.any { it.isPrivateLan() }) {
+                return profile.copy(host = candidate)
+            }
+        }
+        return profile
+    }
+
+    private fun isIpLiteral(host: String): Boolean =
+        host.contains(':') || host.all { it.isDigit() || it == '.' }
+
+    private fun InetAddress.isPrivateLan(): Boolean = when (this) {
+        is Inet4Address -> {
+            val a = address[0].toInt() and 0xFF
+            val b = address[1].toInt() and 0xFF
+            a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168) || (a == 169 && b == 254)
+        }
+        is Inet6Address -> {
+            val a = address[0].toInt() and 0xFF
+            val b = address[1].toInt() and 0xFF
+            (a == 0xFC || a == 0xFD) || (a == 0xFE && (b and 0xC0) == 0x80)
+        }
+        else -> false
+    }
+
+    /**
+     * 老版本同步对可能保存的是 SAF 的 tree URI。应用已有所有文件访问权限时，
+     * 直接走 PathSyncTree，避免每次上传都经过 DocumentFile/ContentResolver 的慢路径。
+     * 只转换 primary / 外置存储的 ExternalStorageProvider URI；云盘和其他 provider 保持 SAF。
+     */
+    private fun localTree(rootPath: String): SyncTree {
+        if (rootPath.startsWith("/")) return PathSyncTree(rootPath)
+        safToDirectPath(rootPath)?.let { return PathSyncTree(it) }
+        return SafSyncTree(context, rootPath)
+    }
+
+    private fun safToDirectPath(rootPath: String): String? {
+        if (!rootPath.startsWith("content://com.android.externalstorage.documents/tree/")) return null
+        val encoded = rootPath.substringAfter("/tree/", "")
+        if (encoded.isBlank()) return null
+        val decoded = runCatching { Uri.decode(encoded) }.getOrNull() ?: return null
+        val parts = decoded.split(':', limit = 2)
+        if (parts.size != 2) return null
+        val volume = parts[0].ifBlank { "primary" }
+        val relative = parts[1]
+        val base = when (volume) {
+            "primary" -> Environment.getExternalStorageDirectory()
+            else -> File("/storage", volume)
+        }
+        val dir = if (relative.isBlank()) base else File(base, relative)
+        return dir.takeIf { it.isDirectory && it.canRead() }?.absolutePath
     }
 }

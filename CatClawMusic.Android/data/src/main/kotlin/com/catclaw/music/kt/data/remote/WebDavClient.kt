@@ -109,6 +109,24 @@ class WebDavClient(
         return TestResult(false, "PROPFIND 与 OpenList 登录都不通", serverType, davPrefix)
     }
 
+    /**
+     * 同步前的快速连通性检查：只验证用户配置的 basePath，不再依次探测
+     * 空前缀 / /dav / /webdav。同步路径本来就是确定的，探测四个候选只会把
+     * 一次 DNS/连接失败放大成几十秒的“正在准备”。
+     */
+    fun testConfigured(): TestResult {
+        val candidate = profile.basePath.trimEnd('/')
+        davPrefix = candidate
+        serverType = ServerType.Standard
+        val ok = tryPropFind(buildUrl(candidate.ifEmpty { "/" }, isDirectory = true), depth = "0")
+        return TestResult(
+            ok = ok,
+            message = if (ok) "webdav $candidate" else "PROPFIND 失败",
+            serverType = serverType,
+            davPrefix = davPrefix,
+        )
+    }
+
     /** Depth 1：列当前目录的直接子项 */
     fun list(path: String): List<RemoteFile> = propFindEntries(buildUrl(path, isDirectory = true), depth = "1")
 

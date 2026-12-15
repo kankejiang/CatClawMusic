@@ -9,8 +9,12 @@ import java.io.InputStream
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.Dispatcher
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody
 import okio.BufferedSink
@@ -31,19 +35,34 @@ class WebDavSyncTree(
     private val http = RemoteHttp.builder()
         .readTimeout(10, TimeUnit.MINUTES)
         .writeTimeout(10, TimeUnit.MINUTES)
+        // OkHttp 默认 maxRequestsPerHost=5：并发同步即使窗口开大，实际也只会同时跑 5 个 PUT。
+        // 同步是同一 NAS 上的批量传输，必须把这个上限抬高。
+        .dispatcher(
+            Dispatcher().apply {
+                maxRequests = 64
+                maxRequestsPerHost = 32
+            },
+        )
         .build()
 
     @Volatile
     private var connected = false
+    private val connectMutex = Mutex()
+    private val dirLock = Any()
+    /** 本次同步已确认存在的远端目录，避免每个文件都把同一串目录再 MKCOL 一遍。 */
+    private val ensuredDirs = ConcurrentHashMap.newKeySet<String>()
 
     private suspend fun ensureConnected() = withContext(Dispatchers.IO) {
         if (connected) return@withContext
-        val result = client.test()
-        if (!result.ok) throw IOException("WebDAV 连接失败: ${result.message}")
-        if (result.serverType != WebDavClient.ServerType.Standard) {
-            throw IOException("当前同步只支持标准 WebDAV，OpenList 暂不支持写入")
+        connectMutex.withLock {
+            if (connected) return@withLock
+            val result = client.testConfigured()
+            if (!result.ok) throw IOException("WebDAV 连接失败: ${result.message}")
+            if (result.serverType != WebDavClient.ServerType.Standard) {
+                throw IOException("当前同步只支持标准 WebDAV，OpenList 暂不支持写入")
+            }
+            connected = true
         }
-        connected = true
     }
 
     override suspend fun list(): List<SyncFileInfo> = withContext(Dispatchers.IO) {
@@ -80,7 +99,7 @@ class WebDavSyncTree(
     suspend fun ensureDirectory() = withContext(Dispatchers.IO) {
         ensureConnected()
         val normalized = normalize(rootPath)
-        if (normalized != "/") mkcol(normalized)
+        if (normalized != "/") ensureRemoteDir(normalized)
     }
 
     override suspend fun openRead(relativePath: String): InputStream = withContext(Dispatchers.IO) {
@@ -150,7 +169,16 @@ class WebDavSyncTree(
         var current = normalize(rootPath).trimEnd('/')
         for (segment in segments) {
             current = "$current/$segment"
-            mkcol(current)
+            ensureRemoteDir(current)
+        }
+    }
+
+    /** 并发上传时同一目录只创建一次；创建期间其他 worker 等它完成，避免 404/409 竞态。 */
+    private fun ensureRemoteDir(path: String) {
+        synchronized(dirLock) {
+            if (path in ensuredDirs) return
+            mkcol(path)
+            ensuredDirs += path
         }
     }
 

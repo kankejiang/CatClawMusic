@@ -2,10 +2,17 @@ package com.catclaw.music.kt.data.sync
 
 import com.catclaw.music.kt.data.db.sync.SyncFileEntity
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 
 /**
@@ -24,6 +31,11 @@ import kotlinx.coroutines.withContext
  * [MergedSyncTree]），分子目录模式是多个远端目录互不重叠的挂载点。
  */
 object SyncEngine {
+
+    /** 纯安全上限，防止异常设备/超大目录开出几百个连接；实际窗口由控制器动态决定。 */
+    private const val MAX_SAFETY_CONCURRENCY = 32
+    private const val INITIAL_TRANSFER_CONCURRENCY = 6
+    private const val CONCURRENCY_SAMPLE_MS = 600L
 
     data class Outcome(
         val report: SyncReport,
@@ -63,7 +75,7 @@ object SyncEngine {
         }
 
         // 2. 对比并生成操作列表。没有传输的「已一致」文件在这里直接记基线。
-        val states = LinkedHashMap<String, SyncFileEntity>()
+        val states = ConcurrentHashMap<String, SyncFileEntity>()
         val ops = ArrayList<Op>()
         var skipped = 0
         for (mountFiles in listed) {
@@ -82,6 +94,7 @@ object SyncEngine {
 
         val total = ops.size
         val bytesTotal = ops.sumOf { it.size }
+        val progressLock = Any()
         var uploaded = 0
         var downloaded = 0
         var deletedLocal = 0
@@ -89,29 +102,46 @@ object SyncEngine {
         var kept = 0
         var failed = 0
         var bytesDone = 0L
-        var currentFileBytes = 0L
         var completed = 0
+        var activePath: String? = null
+        var lastEmitAt = 0L
+        /** 正在传输的各文件进度，key 是 op 下标；并发时进度取所有活跃文件之和。 */
+        val activeBytes = HashMap<Long, Long>()
         val downloadedFiles = ArrayList<LocalFileRef>()
         val errors = ArrayList<String>()
+        var adaptive: AdaptiveConcurrencyController? = null
 
-        fun emit(phase: SyncPhase = SyncPhase.TRANSFERRING, currentPath: String? = null) {
-            onProgress(
-                SyncProgress(
-                    phase = phase,
-                    completed = completed,
-                    total = total,
-                    currentPath = currentPath,
-                    uploaded = uploaded,
-                    downloaded = downloaded,
-                    deletedLocal = deletedLocal,
-                    deletedRemote = deletedRemote,
-                    skipped = skipped,
-                    kept = kept,
-                    failed = failed,
-                    bytesDone = (bytesDone + currentFileBytes).coerceAtMost(bytesTotal),
-                    bytesTotal = bytesTotal,
-                ),
+        fun snapshotLocked(phase: SyncPhase, path: String?): SyncProgress {
+            val activeTotal = activeBytes.values.sum()
+            return SyncProgress(
+                phase = phase,
+                completed = completed,
+                total = total,
+                currentPath = path,
+                uploaded = uploaded,
+                downloaded = downloaded,
+                deletedLocal = deletedLocal,
+                deletedRemote = deletedRemote,
+                skipped = skipped,
+                kept = kept,
+                failed = failed,
+                bytesDone = (bytesDone + activeTotal).coerceAtMost(bytesTotal),
+                bytesTotal = bytesTotal,
             )
+        }
+
+        fun emitLocked(phase: SyncPhase = SyncPhase.TRANSFERRING, path: String? = activePath) {
+            onProgress(snapshotLocked(phase, path))
+        }
+
+        fun emitIfDue(force: Boolean = false) {
+            synchronized(progressLock) {
+                val now = System.currentTimeMillis()
+                if (force || now - lastEmitAt >= 100L) {
+                    lastEmitAt = now
+                    emitLocked()
+                }
+            }
         }
 
         suspend fun runOp(path: String, block: suspend () -> Unit): Boolean = try {
@@ -122,14 +152,15 @@ object SyncEngine {
         } catch (e: Exception) {
             // OkHttp/Okio 可能把取消包装成普通 IOException；协程已取消时一律按取消处理。
             if (!syncContext.isActive) throw CancellationException("同步已取消")
-            failed++
-            errors += "$path: ${e.message ?: e.javaClass.simpleName}"
+            synchronized(progressLock) {
+                failed++
+                errors += "$path: ${e.message ?: e.javaClass.simpleName}"
+            }
+            adaptive?.onError()
             false
         }
 
-        emit(SyncPhase.PLANNING)
-
-        // 3. 执行。用户在询问弹层里选择「本次全部」后，后续同名文件不再暂停。
+        // 3. 先把所有冲突问完，再并发传输；否则多个 worker 同时弹窗会打乱「本次全部」语义。
         var appliedChoice: SyncConflictChoice? = null
 
         suspend fun decide(op: Op): SyncConflictChoice? {
@@ -152,35 +183,52 @@ object SyncEngine {
             return decision.choice
         }
 
-        for (op in ops) {
-            coroutineContext.ensureActive()
-            currentFileBytes = 0L
-            emit(SyncPhase.TRANSFERRING, displayPath(op))
+        synchronized(progressLock) { lastEmitAt = System.currentTimeMillis(); emitLocked(SyncPhase.PLANNING) }
+        val choices = arrayOfNulls<SyncConflictChoice>(ops.size)
+        for ((index, op) in ops.withIndex()) {
+            syncContext.ensureActive()
+            if (op is Op.Upload || op is Op.Download) {
+                synchronized(progressLock) { activePath = displayPath(op) }
+                emitIfDue(force = true)
+                choices[index] = decide(op) ?: SyncConflictChoice.OVERWRITE
+            }
+        }
 
+        suspend fun executeOp(index: Int, op: Op) {
             val stateKey = op.mount.baselineKey(op.relativePath)
+            val activeKey = index.toLong()
             when (op) {
-                is Op.Upload -> {
-                    val choice = decide(op) ?: SyncConflictChoice.OVERWRITE
-                    when (choice) {
-                        SyncConflictChoice.OVERWRITE -> {
-                            var written: SyncFileInfo? = null
-                            val ok = runOp(op.relativePath) {
-                                op.mount.local.openRead(op.relativePath).use { input ->
-                                    val counting = ProgressInputStream(
-                                        input = input,
-                                        totalBytes = op.size,
-                                        onProgress = { copied ->
-                                            currentFileBytes = copied.coerceAtMost(op.size)
-                                            emit(SyncPhase.TRANSFERRING, displayPath(op))
-                                        },
-                                        isActive = { syncContext.isActive },
-                                    )
-                                    written = op.mount.remote.write(op.relativePath, counting, op.localInfo.size)
-                                }
+                is Op.Upload -> when (choices[index] ?: SyncConflictChoice.OVERWRITE) {
+                    SyncConflictChoice.OVERWRITE -> {
+                        var written: SyncFileInfo? = null
+                        val ok = runOp(op.relativePath) {
+                            op.mount.local.openRead(op.relativePath).use { input ->
+                                val counting = ProgressInputStream(
+                                    input = input,
+                                    totalBytes = op.size,
+                                    onProgress = { copied ->
+                                        synchronized(progressLock) {
+                                            val safe = copied.coerceAtMost(op.size)
+                                            val previous = activeBytes.put(activeKey, safe) ?: 0L
+                                            adaptive?.onBytes((safe - previous).coerceAtLeast(0L))
+                                            val now = System.currentTimeMillis()
+                                            if (now - lastEmitAt >= 100L) {
+                                                lastEmitAt = now
+                                                emitLocked()
+                                            }
+                                        }
+                                    },
+                                    isActive = { syncContext.isActive },
+                                )
+                                written = op.mount.remote.write(op.relativePath, counting, op.localInfo.size)
                             }
+                        }
+                        synchronized(progressLock) {
+                            val last = activeBytes.remove(activeKey) ?: 0L
+                            if (ok && last < op.size) adaptive?.onBytes(op.size - last)
+                            bytesDone += op.size
                             if (ok) {
                                 uploaded++
-                                currentFileBytes = 0L
                                 val remote = written
                                 states[stateKey] = if (remote != null) {
                                     state(pairId, stateKey, op.localInfo, remote)
@@ -188,48 +236,54 @@ object SyncEngine {
                                     uploadedState(pairId, stateKey, op.localInfo)
                                 }
                             }
-                            currentFileBytes = 0L
-                            bytesDone += op.size
                         }
+                    }
 
-                        SyncConflictChoice.KEEP_TARGET -> {
-                            kept++
-                            bytesDone += op.size
-                            val remote = op.remoteInfo
-                            if (remote != null) {
-                                states[stateKey] = state(pairId, stateKey, op.localInfo, remote)
-                            }
+                    SyncConflictChoice.KEEP_TARGET -> synchronized(progressLock) {
+                        kept++
+                        bytesDone += op.size
+                        op.remoteInfo?.let { remote ->
+                            states[stateKey] = state(pairId, stateKey, op.localInfo, remote)
                         }
+                    }
 
-                        SyncConflictChoice.SKIP -> {
-                            skipped++
-                            bytesDone += op.size
-                        }
+                    SyncConflictChoice.SKIP -> synchronized(progressLock) {
+                        skipped++
+                        bytesDone += op.size
                     }
                 }
 
-                is Op.Download -> {
-                    val choice = decide(op) ?: SyncConflictChoice.OVERWRITE
-                    when (choice) {
-                        SyncConflictChoice.OVERWRITE -> {
-                            var written: SyncFileInfo? = null
-                            val ok = runOp(op.relativePath) {
-                                op.mount.remote.openRead(op.relativePath).use { input ->
-                                    val counting = ProgressInputStream(
-                                        input = input,
-                                        totalBytes = op.size,
-                                        onProgress = { copied ->
-                                            currentFileBytes = copied.coerceAtMost(op.size)
-                                            emit(SyncPhase.TRANSFERRING, displayPath(op))
-                                        },
-                                        isActive = { syncContext.isActive },
-                                    )
-                                    written = op.mount.local.write(op.relativePath, counting, op.remoteInfo.size)
-                                }
+                is Op.Download -> when (choices[index] ?: SyncConflictChoice.OVERWRITE) {
+                    SyncConflictChoice.OVERWRITE -> {
+                        var written: SyncFileInfo? = null
+                        val ok = runOp(op.relativePath) {
+                            op.mount.remote.openRead(op.relativePath).use { input ->
+                                val counting = ProgressInputStream(
+                                    input = input,
+                                    totalBytes = op.size,
+                                    onProgress = { copied ->
+                                        synchronized(progressLock) {
+                                            val safe = copied.coerceAtMost(op.size)
+                                            val previous = activeBytes.put(activeKey, safe) ?: 0L
+                                            adaptive?.onBytes((safe - previous).coerceAtLeast(0L))
+                                            val now = System.currentTimeMillis()
+                                            if (now - lastEmitAt >= 100L) {
+                                                lastEmitAt = now
+                                                emitLocked()
+                                            }
+                                        }
+                                    },
+                                    isActive = { syncContext.isActive },
+                                )
+                                written = op.mount.local.write(op.relativePath, counting, op.remoteInfo.size)
                             }
+                        }
+                        synchronized(progressLock) {
+                            val last = activeBytes.remove(activeKey) ?: 0L
+                            if (ok && last < op.size) adaptive?.onBytes(op.size - last)
+                            bytesDone += op.size
                             if (ok) {
                                 downloaded++
-                                currentFileBytes = 0L
                                 downloadedFiles += LocalFileRef(op.mount.localRoot, op.relativePath)
                                 val local = written
                                 states[stateKey] = if (local != null) {
@@ -238,49 +292,111 @@ object SyncEngine {
                                     downloadedState(pairId, stateKey, op.remoteInfo)
                                 }
                             }
-                            currentFileBytes = 0L
-                            bytesDone += op.size
                         }
+                    }
 
-                        SyncConflictChoice.KEEP_TARGET -> {
-                            kept++
-                            bytesDone += op.size
-                            val local = op.localInfo
-                            if (local != null) {
-                                states[stateKey] = state(pairId, stateKey, local, op.remoteInfo)
-                            }
+                    SyncConflictChoice.KEEP_TARGET -> synchronized(progressLock) {
+                        kept++
+                        bytesDone += op.size
+                        op.localInfo?.let { local ->
+                            states[stateKey] = state(pairId, stateKey, local, op.remoteInfo)
                         }
+                    }
 
-                        SyncConflictChoice.SKIP -> {
-                            skipped++
-                            bytesDone += op.size
-                        }
+                    SyncConflictChoice.SKIP -> synchronized(progressLock) {
+                        skipped++
+                        bytesDone += op.size
                     }
                 }
 
                 is Op.DeleteRemote -> {
                     val ok = runOp(op.relativePath) { op.mount.remote.delete(op.relativePath) }
-                    if (ok) {
-                        deletedRemote++
-                        states.remove(stateKey)
+                    synchronized(progressLock) {
+                        if (ok) {
+                            deletedRemote++
+                            states.remove(stateKey)
+                        }
                     }
                 }
 
                 is Op.DeleteLocal -> {
                     val ok = runOp(op.relativePath) { op.mount.local.delete(op.relativePath) }
-                    if (ok) {
-                        deletedLocal++
-                        states.remove(stateKey)
+                    synchronized(progressLock) {
+                        if (ok) {
+                            deletedLocal++
+                            states.remove(stateKey)
+                        }
                     }
                 }
             }
 
-            completed++
-            syncContext.ensureActive()
-            emit(SyncPhase.TRANSFERRING)
+            synchronized(progressLock) {
+                completed++
+                activePath = null
+                lastEmitAt = System.currentTimeMillis()
+                emitLocked()
+            }
         }
 
-        emit(SyncPhase.FINALIZING)
+        if (ops.isNotEmpty()) {
+            // 高配设备允许多一点，低配设备自然收窄；这不是固定并发数，只是上限。
+            val deviceCap = (Runtime.getRuntime().availableProcessors().coerceAtLeast(1) * 4)
+                .coerceIn(4, MAX_SAFETY_CONCURRENCY)
+            val maxWorkers = minOf(deviceCap, ops.size).coerceAtLeast(1)
+            val controller = AdaptiveConcurrencyController(
+                minLimit = 1,
+                maxLimit = maxWorkers,
+                initialLimit = minOf(INITIAL_TRANSFER_CONCURRENCY, maxWorkers).coerceAtLeast(1),
+            )
+            adaptive = controller
+            var current = controller.currentLimit
+            val semaphore = Semaphore(maxWorkers)
+            // 控制器先持有 (max-current) 个许可；worker 实际只能跑 current 个。
+            repeat(maxWorkers - current) { semaphore.acquire() }
+            val queue = Channel<IndexedValue<Op>>(ops.size)
+            ops.forEachIndexed { index, op -> queue.send(IndexedValue(index, op)) }
+            queue.close()
+
+            val adjustJob = launch {
+                while (isActive) {
+                    delay(CONCURRENCY_SAMPLE_MS)
+                    val target = controller.sample()
+                    if (target > current) {
+                        repeat(target - current) { semaphore.release() }
+                        current = target
+                    } else if (target < current) {
+                        repeat(current - target) { semaphore.acquire() }
+                        current = target
+                    }
+                }
+            }
+
+            try {
+                coroutineScope {
+                    repeat(maxWorkers) {
+                        launch {
+                            for ((index, op) in queue) {
+                                semaphore.acquire()
+                                try {
+                                    syncContext.ensureActive()
+                                    executeOp(index, op)
+                                } finally {
+                                    semaphore.release()
+                                }
+                            }
+                        }
+                    }
+                }
+            } finally {
+                adjustJob.cancelAndJoin()
+            }
+        }
+
+        synchronized(progressLock) {
+            activePath = null
+            lastEmitAt = System.currentTimeMillis()
+            emitLocked(SyncPhase.FINALIZING, null)
+        }
 
         val warnings = mounts
             .flatMap { it.warnings() }
