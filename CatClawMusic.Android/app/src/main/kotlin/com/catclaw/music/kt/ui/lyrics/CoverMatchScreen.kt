@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,14 +40,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.catclaw.music.kt.R
 import com.catclaw.music.kt.lyrico.ui.CoverMatchViewModel
 import com.catclaw.music.kt.lyrico.ui.LyricsMatchTarget
+import com.catclaw.music.kt.lyrico.write.StagedCover
 import com.catclaw.music.kt.ui.theme.BackTile
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.PillLabel
 import com.catclaw.music.kt.ui.theme.glassCard
 import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
+import kotlinx.coroutines.launch
 
 /**
- * 封面匹配页：按当前歌曲搜封面 → 选一张 → 写进音频内嵌封面。
+ * 封面匹配页：按当前歌曲搜封面 → 选一张 → 交回详情页暂存，保存时才写源文件。
  *
  * 与歌词匹配页同一套骨架（入口也挨着），只是把候选换成封面网格。
  */
@@ -54,6 +57,7 @@ import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
 fun CoverMatchScreen(
     target: LyricsMatchTarget,
     onBack: () -> Unit,
+    onApply: (StagedCover) -> Unit,
     viewModel: CoverMatchViewModel = hiltViewModel(),
 ) {
     val palette = LocalCatClawPalette.current
@@ -61,6 +65,7 @@ fun CoverMatchScreen(
     val ink = Color(palette.textPrimary)
     val dim = Color(palette.textSecondary)
     val accent = Color(highlightOnGlassCard(palette))
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(target.songId) { viewModel.prepare(target) }
 
@@ -109,7 +114,14 @@ fun CoverMatchScreen(
                     } else {
                         stringResource(R.string.cover_match_write)
                     },
-                    onClick = viewModel::write,
+                    onClick = {
+                        scope.launch {
+                            viewModel.resolveSelected()?.let {
+                                onApply(it)
+                                onBack()
+                            }
+                        }
+                    },
                     filled = true,
                     enabled = !state.writing && state.selectedUrl != null,
                 )

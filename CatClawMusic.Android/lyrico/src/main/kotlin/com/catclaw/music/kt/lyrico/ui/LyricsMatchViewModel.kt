@@ -2,7 +2,6 @@ package com.catclaw.music.kt.lyrico.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.catclaw.music.kt.core.model.Song
 import com.catclaw.music.kt.lyrico.lyrics.LyricoLyricsEncoder
 import com.catclaw.music.kt.lyrico.lyrics.LyricoLyricsFormat
 import com.catclaw.music.kt.lyrico.lyrics.LyricoToLyrics
@@ -12,8 +11,7 @@ import com.catclaw.music.kt.lyrico.settings.LyricsRuleEngine
 import com.catclaw.music.kt.lyrico.settings.LyricoSettings
 import com.catclaw.music.kt.lyrico.settings.LyricoSettingsStore
 import com.catclaw.music.kt.lyrico.search.LyricsTarget
-import com.catclaw.music.kt.lyrico.write.LyricsWriteOutcome
-import com.catclaw.music.kt.lyrico.write.LyricsWriter
+import com.catclaw.music.kt.lyrico.write.StagedLyrics
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,7 +78,6 @@ data class LyricsMatchUiState(
 @HiltViewModel
 class LyricsMatchViewModel @Inject constructor(
     private val searchService: LyricsSearchService,
-    private val writer: LyricsWriter,
     private val settingsStore: LyricoSettingsStore,
 ) : ViewModel() {
 
@@ -185,54 +182,45 @@ class LyricsMatchViewModel @Inject constructor(
         refreshPreview()
     }
 
-    /** 把选中的候选写入音频内嵌标签。 */
-    fun write() {
+    /**
+     * 把选中的候选编码成待保存内容，交给详情页暂存。
+     * 这里不碰源文件；详情页点「保存」时才和封面/标签一起写入。
+     */
+    fun buildSelected(): StagedLyrics? {
         val s = _state.value
-        // 这几处早退原本是静默 return —— 真机上点「写入歌词」没任何反应，
-        // 日志里也查不到任何线索。现在每一处都写日志，便于定位。
         val target = s.target ?: run {
-            com.catclaw.music.kt.core.diagnostic.AppLog.w("LyricoWrite", "write(): target 为空")
-            return
+            com.catclaw.music.kt.core.diagnostic.AppLog.w("LyricoWrite", "buildSelected(): target 为空")
+            return null
         }
         val candidate = rawCandidates.getOrNull(s.selectedIndex) ?: run {
             com.catclaw.music.kt.core.diagnostic.AppLog.w(
                 "LyricoWrite",
-                "write(): 选中项无效 selectedIndex=${s.selectedIndex} " +
+                "buildSelected(): 选中项无效 selectedIndex=${s.selectedIndex} " +
                     "rawCandidates=${rawCandidates.size} uiCandidates=${s.candidates.size}",
             )
             _state.update { it.copy(message = "请先在列表里选一个歌词来源") }
-            return
+            return null
         }
-        if (s.writing) return
         com.catclaw.music.kt.core.diagnostic.AppLog.d(
             "LyricoWrite",
-            "write(): 开始 文件=${target.filePath} 格式=${s.format}",
+            "buildSelected(): 开始 文件=${target.filePath} 格式=${s.format}",
         )
 
         val converted = LyricoToLyrics.convert(candidate.lyrics, fallbackTitle = target.title) ?: run {
             _state.update { it.copy(message = "该候选没有可用歌词") }
-            return
+            return null
         }
         val lyrics = LyricsRuleEngine.applyTo(converted, settingsStore.current())
-        val song = Song(
-            id = target.songId,
-            title = target.title,
-            artist = target.artist,
-            album = target.album,
-            durationSeconds = (target.durationMs / 1000).toInt(),
-            filePath = target.filePath,
-        )
-        viewModelScope.launch {
-            _state.update { it.copy(writing = true, message = null) }
-            val outcome = runCatching { writer.write(song, lyrics, s.format) }
-                .getOrElse { LyricsWriteOutcome.Failed(it.message ?: it.javaClass.simpleName) }
-            val message = when (outcome) {
-                is LyricsWriteOutcome.Success -> "已写入歌词（${outcome.format.label}）"
-                is LyricsWriteOutcome.Unsupported -> "无法写入：${outcome.reason}"
-                is LyricsWriteOutcome.Failed -> "写入失败：${outcome.message}"
-            }
-            _state.update { it.copy(writing = false, message = message) }
+        val text = LyricoLyricsEncoder.encode(lyrics, s.format)
+        if (text.isBlank()) {
+            _state.update { it.copy(message = "编码后的歌词为空") }
+            return null
         }
+        return StagedLyrics(
+            text = text,
+            previewLines = lyrics.lines.map { it.text }.filter { it.isNotBlank() },
+            format = s.format,
+        )
     }
 
     private fun refreshPreview() {

@@ -68,6 +68,9 @@ object MetadataBackfill {
     /** 值不值得再 Range 一次文件尾 —— 头部没解出来、且这一族的标签根本不在头部 */
     fun mayHaveMoovAtTail(pathOrUrl: String): Boolean = extensionOf(pathOrUrl) in MOOV_AT_TAIL_EXTENSIONS
 
+    /** WAV 的 ID3 块（`ID3 `）常被放在 data 之后、接近文件尾；头部窗口看不到 */
+    fun mayHaveId3AtTail(pathOrUrl: String): Boolean = extensionOf(pathOrUrl) in setOf("wav", "wave")
+
     /** 尾部窗口 = min(8 MB, 文件大小)。大小未知就回 0：不知道在哪结束，就不该去要 */
     fun tailBytes(fileSize: Long): Long = if (fileSize <= 0) 0L else minOf(TAG_TAIL_BYTES.toLong(), fileSize)
 
@@ -93,8 +96,10 @@ object MetadataBackfill {
         // MP3 裸帧同步：11 位全 1
         if (b[0] == 0xFF.toByte() && b[1].toInt() and 0xE0 == 0xE0) return true
         return ascii(0, "ID3") || ascii(0, "fLaC") || ascii(0, "OggS") || ascii(4, "ftyp") ||
-            (ascii(0, "RIFF") && ascii(8, "WAVE")) || ascii(0, "MAC ") || ascii(0, "wvpk") ||
-            (ascii(0, "FORM") && ascii(8, "AIFF")) || ascii(0, "DSD ") || ascii(0, "MPCK")
+            ((ascii(0, "RIFF") || ascii(0, "RF64") || ascii(0, "BW64")) && ascii(8, "WAVE")) ||
+            ascii(0, "MAC ") || ascii(0, "wvpk") ||
+            (ascii(0, "FORM") && (ascii(8, "AIFF") || ascii(8, "AIFC"))) ||
+            ascii(0, "DSD ") || ascii(0, "MPCK")
     }
 
     /**

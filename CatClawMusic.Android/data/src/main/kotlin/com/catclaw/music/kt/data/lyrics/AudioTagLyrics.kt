@@ -1,5 +1,6 @@
 package com.catclaw.music.kt.data.lyrics
 
+import com.catclaw.music.kt.data.media.RiffId3
 import java.io.RandomAccessFile
 
 /**
@@ -31,6 +32,10 @@ object AudioTagLyrics {
     fun readWindow(bytes: ByteArray): String? {
         if (bytes.size < 8) return null
         return runCatching {
+            if (RiffId3.containerOf(bytes) != null) {
+                // WAV/AIFF：歌词在额外插入的 ID3v2 chunk 里；头部窗口能覆盖整块时就能读。
+                return@runCatching RiffId3.id3InWindow(bytes)?.let { Id3v2Tag.lyrics(it) }
+            }
             when {
                 // ID3v2：帧表若整体落在窗口内就能解；`Id3v2Tag.lyrics` 吃的是 ByteArray 版本
                 TagBytes.startsWith(bytes, "ID3") -> Id3v2Tag.lyrics(bytes)
@@ -67,6 +72,10 @@ object AudioTagLyrics {
     private fun extract(raf: RandomAccessFile): String? {
         val length = raf.length()
         val head = TagBytes.readAt(raf, 0, minOf(length, 64L * 1024).toInt())
+        if (RiffId3.containerOf(head) != null) {
+            // Mp3tag / Foobar2000 / Picard 写的 WAV/AIFF 内嵌歌词就在 ID3 chunk 的 USLT 里。
+            return RiffId3.readFromFile(raf, length)?.let { Id3v2Tag.lyrics(it) }
+        }
         // ID3 走**流式**读：歌词帧常排在内嵌封面之后，64 KB 的头窗口装不下整个帧表
         if (TagBytes.startsWith(head, "ID3")) Id3v2Tag.lyrics(raf, length)?.let { return it }
         if (TagBytes.startsWith(head, "fLaC")) FlacTag.lyrics(raf, length)?.let { return it }

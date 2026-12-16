@@ -4,12 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.catclaw.music.kt.core.model.Song
 import com.catclaw.music.kt.lyrico.search.CoverCandidate
 import com.catclaw.music.kt.lyrico.search.CoverSearchService
-import com.catclaw.music.kt.lyrico.search.CoverWriteOutcome
-import com.catclaw.music.kt.lyrico.search.CoverWriter
 import com.catclaw.music.kt.lyrico.search.LyricsTarget
+import com.catclaw.music.kt.lyrico.write.StagedCover
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +33,6 @@ data class CoverMatchUiState(
 @HiltViewModel
 class CoverMatchViewModel @Inject constructor(
     private val coverSearch: CoverSearchService,
-    private val coverWriter: CoverWriter,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CoverMatchUiState())
@@ -87,35 +84,25 @@ class CoverMatchViewModel @Inject constructor(
 
     fun consumeMessage() = _state.update { it.copy(message = null) }
 
-    fun write() {
+    /** 下载选中的封面，交给详情页暂存；这里不碰音频源文件。 */
+    suspend fun resolveSelected(): StagedCover? {
         val s = _state.value
-        val target = s.target ?: return
         val cover = s.covers.firstOrNull { it.url == s.selectedUrl } ?: run {
             _state.update { it.copy(message = "请先选一张封面") }
-            return
+            return null
         }
-        if (s.writing) return
-        val song = Song(
-            id = target.songId,
-            title = target.title,
-            artist = target.artist,
-            album = target.album,
-            durationSeconds = (target.durationMs / 1000).toInt(),
-            filePath = target.filePath,
-        )
-        viewModelScope.launch {
-            _state.update { it.copy(writing = true, message = null) }
-            val outcome = runCatching { coverWriter.write(song, cover) }
-                .getOrElse { CoverWriteOutcome.Failed(it.message ?: it.javaClass.simpleName) }
-            val msg = when (outcome) {
-                is CoverWriteOutcome.Success -> "已写入封面（${outcome.bytes / 1024} KB）"
-                is CoverWriteOutcome.AppOnly ->
-                    "${outcome.reason}，已保存为应用内封面（${outcome.bytes / 1024} KB）"
-                is CoverWriteOutcome.Unsupported -> "无法写入：${outcome.reason}"
-                is CoverWriteOutcome.Failed -> "写入失败：${outcome.message}"
-            }
-            _state.update { it.copy(writing = false, message = msg) }
+        if (s.writing) return null
+        _state.update { it.copy(writing = true, message = null) }
+        val bytes = runCatching { coverSearch.download(cover.url) }.getOrNull()
+        val data = bytes?.takeIf { it.isNotEmpty() }
+        _state.update {
+            it.copy(
+                writing = false,
+                message = if (data == null) "封面下载失败" else null,
+            )
         }
+        if (data == null) return null
+        return StagedCover(bytes = data, mime = sniffCoverMime(data))
     }
 
     private fun loadThumb(url: String) {
@@ -137,4 +124,14 @@ class CoverMatchViewModel @Inject constructor(
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     }.getOrNull()
+
+    private fun sniffCoverMime(bytes: ByteArray): String {
+        if (bytes.size < 12) return "image/jpeg"
+        return when {
+            bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() -> "image/png"
+            bytes[0] == 'G'.code.toByte() && bytes[1] == 'I'.code.toByte() -> "image/gif"
+            bytes[0] == 'R'.code.toByte() && bytes[1] == 'I'.code.toByte() -> "image/webp"
+            else -> "image/jpeg"
+        }
+    }
 }

@@ -43,6 +43,13 @@ class LrcParserTest {
         assertTrue(l.lines.all { it.text == "副歌重复" })
     }
 
+    @Test
+    fun thinSpaceSeparatesInlineTranslation() {
+        val l = LrcParser.parse("[00:10.00]枯れ葉舞う町角を\u2009在落叶飞舞的街角")!!
+        assertEquals("枯れ葉舞う町角を", l.lines.single().text)
+        assertEquals("在落叶飞舞的街角", l.lines.single().translation)
+    }
+
     /** 《起风了》那类逐字方括号：必须合成一行，不能拆成 N 个空行 */
     @Test
     fun interstitialBracketKaraokeBecomesOneLine() {

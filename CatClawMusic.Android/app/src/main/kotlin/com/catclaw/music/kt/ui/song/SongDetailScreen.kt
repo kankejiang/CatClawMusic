@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import com.catclaw.music.kt.ui.components.FadeUpPage
 import com.catclaw.music.kt.ui.components.rememberLastNonNull
@@ -58,6 +59,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.annotation.DrawableRes
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.catclaw.music.kt.ui.LocalFullScreenRequest
 import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
 import com.catclaw.music.kt.R
@@ -69,23 +72,6 @@ import com.catclaw.music.kt.ui.theme.GlassChip
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.PillLabel
 import com.catclaw.music.kt.ui.theme.glassCard
-
-/**
- * 能不能写标签：只有真实本地文件（裸路径、SAF 的 `content://`）可以。
- *
- * 在线曲（网易云）拿到的是 http 直链，远程曲库是 http/smb，TagLib 都写不进去，
- * 详情页那三个「歌词匹配 / 封面匹配 / 编辑标签」入口对它们没有意义。
- * 用前缀判断而不是 `File.exists()`：这是 Compose 组合期，不能做磁盘 IO。
- */
-private fun canEditTags(filePath: String?): Boolean {
-    val path = filePath?.takeIf { it.isNotBlank() } ?: return false
-    if (path.startsWith("content://")) return true
-    val lower = path.lowercase()
-    return !(
-        lower.startsWith("http://") || lower.startsWith("https://") ||
-            lower.startsWith("smb://") || lower.startsWith("outer/")
-        )
-}
 
 /**
  * 来源 ordinal → 文案。ordinal 契约由 `SourceOrdinalParityTest` 钉住。
@@ -120,10 +106,13 @@ fun SongDetailScreen(
     /** 「播放此曲」（MAUI 详情页右上角 ⋮ 的第一项）。由调用方给：起播要走各自的队列入口 */
     onPlay: (Int) -> Unit,
     onBack: () -> Unit,
+    editViewModel: SongEditViewModel = hiltViewModel(),
 ) {
     val palette = LocalCatClawPalette.current
     val primary = Color(palette.textPrimary)
     val secondary = Color(palette.textSecondary)
+    val editState by editViewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(songId) { editViewModel.reset(songId) }
     // 标签保存改的是同一个 songId 的数据，produceState 只以 songId 为 key 不会重载，
     // 页面就停在旧标题上（真机验收时被误认为「保存失败」）。这里加一个版本号当额外 key。
     var detailReloadTick by remember { mutableIntStateOf(0) }
@@ -139,15 +128,23 @@ fun SongDetailScreen(
             if (changed <= 0 || changed == songId) detailReloadTick++
         }
     }
-    val row by produceState<SongDetailRow?>(initialValue = null, songId, detailReloadTick) {
+    val row by produceState<SongDetailRow?>(
+        initialValue = null,
+        songId,
+        detailReloadTick,
+        editState.savedVersion,
+    ) {
         value = runCatching { load(songId) }.getOrNull()
     }
-    val lyrics by produceState(initialValue = emptyList<String>(), songId) {
+    val lyrics by produceState(initialValue = emptyList<String>(), songId, editState.savedVersion) {
         value = runCatching { loadLyrics(songId) }.getOrDefault(emptyList())
     }
-    val detail = row
-    val context = LocalContext.current
-    var menuOpen by remember { mutableStateOf(false) }
+    val detail = remember(row, editState.pendingMetadata, editState.pendingCoverPath) {
+        row?.applyPendingEdits(editState.pendingMetadata, editState.pendingCoverPath)
+    }
+    val shownLyrics = remember(lyrics, editState.pendingLyrics) {
+        editState.pendingLyrics?.previewLines ?: lyrics
+    }
     // 歌词匹配覆盖层：有目标时整页换成匹配页，返回即回到详情
     var lyricsMatchTarget by remember {
         mutableStateOf<com.catclaw.music.kt.lyrico.ui.LyricsMatchTarget?>(null)
@@ -156,16 +153,9 @@ fun SongDetailScreen(
     var coverMatchOpen by remember { mutableStateOf(false) }
     // 标签编辑覆盖层
     var tagEditOpen by remember { mutableStateOf(false) }
+    // 保存前选择：歌词/封面写内嵌、外挂还是同时写
+    var savePlacementOpen by remember { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxSize()) {
-    // 复制路径的回执：这一页没有 Toast，给一行会自己消失的提示（与诊断日志页同一做法）
-    var copied by remember { mutableStateOf(false) }
-    LaunchedEffect(copied) {
-        if (copied) {
-            kotlinx.coroutines.delay(1800)
-            copied = false
-        }
-    }
-
     // 整页覆盖层：让外壳收起底栏与迷你条（歌词/封面匹配、元数据编辑也叠在这层里）
     val requestFullScreen = LocalFullScreenRequest.current
     val fullScreenToken = remember { Any() }
@@ -174,7 +164,16 @@ fun SongDetailScreen(
         onDispose { requestFullScreen(fullScreenToken, false) }
     }
 
-    val editEnabled = canEditTags(detail?.filePath)
+    // 本地曲与网络曲共用同一套入口和暂存/保存流程
+    val editEnabled = detail != null
+    val requestSave: () -> Unit = {
+        val path = detail?.filePath.orEmpty()
+        if (editState.pendingLyrics != null || editState.pendingCover != null) {
+            savePlacementOpen = true
+        } else {
+            editViewModel.save(path)
+        }
+    }
     val lyricsMatch: () -> Unit = {
         detail?.let { d ->
             lyricsMatchTarget = com.catclaw.music.kt.lyrico.ui.LyricsMatchTarget(
@@ -227,19 +226,13 @@ fun SongDetailScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(Modifier.weight(1f))
-                        if (detail != null) {
-                            MoreTile(compact = true, onClick = { menuOpen = true })
+                        if (editEnabled && editState.hasPending) {
+                            SaveTile(
+                                compact = true,
+                                enabled = !editState.saving,
+                                onClick = requestSave,
+                            )
                         }
-                    }
-                    if (copied) {
-                        Text(
-                            text = stringResource(R.string.detail_path_copied),
-                            fontSize = 11.sp,
-                            color = secondary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp),
-                        )
                     }
                     // 三个编辑入口在横屏挪到右栏「歌曲信息」的标题行（见下方 InfoCard）。
                     // 左栏这边把封面组在剩余高度里居中，底部不再压一排按钮
@@ -284,7 +277,7 @@ fun SongDetailScreen(
                         .padding(start = 13.dp, end = 12.dp, top = 4.dp, bottom = 13.dp),
                 ) {
                     LyricsCard(
-                        lyrics = lyrics,
+                        lyrics = shownLyrics,
                         compact = true,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -353,19 +346,14 @@ fun SongDetailScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.weight(1f))
-                // ⋮ 菜单：MAUI `SongDetailPage` 右上角那颗「更多」（播放此曲 / 复制文件路径）。
-                // 详情行没到手就不画：那两项此刻都点不动
-                if (detail != null) {
-                    MoreTile(compact = false, onClick = { menuOpen = true })
+                // 右上角改为「保存」：只在有暂存修改时出现
+                if (editEnabled && editState.hasPending) {
+                    SaveTile(
+                        compact = false,
+                        enabled = !editState.saving,
+                        onClick = requestSave,
+                    )
                 }
-            }
-            if (copied) {
-                Text(
-                    text = stringResource(R.string.detail_path_copied),
-                    fontSize = 12.sp,
-                    color = secondary,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
             }
             Spacer(Modifier.height(12.dp))
 
@@ -400,8 +388,7 @@ fun SongDetailScreen(
                 }
             }
 
-            // 只有真实本地文件才画：在线曲（网易云）与远程曲库是 http/smb 流地址，
-            // 写标签/封面/歌词一律失败，留着入口只会让用户白点一次。
+            // 本地文件与远程曲（WebDAV/SMB）都能匹配：本地写文件+曲库，远程写曲库/应用内缓存。
             if (editEnabled) {
                 Spacer(Modifier.height(12.dp))
                 ActionsRow(
@@ -414,29 +401,12 @@ fun SongDetailScreen(
             }
 
             Spacer(Modifier.height(10.dp))
-            LyricsCard(lyrics = lyrics, compact = false)
+            LyricsCard(lyrics = shownLyrics, compact = false)
             Spacer(Modifier.height(10.dp))
             InfoCard(detail = detail, compact = false, showPath = true)
             // 整页覆盖时底栏与迷你条都已收起，只留一点呼吸空间
             Spacer(Modifier.height(20.dp))
         }
-    }
-
-    if (menuOpen && detail != null) {
-        SongDetailMenu(
-            title = detail.title,
-            onPlay = {
-                onPlay(songId)
-                menuOpen = false
-            },
-            onCopyPath = {
-                val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                clip?.setPrimaryClip(ClipData.newPlainText("catclaw-file-path", detail.filePath))
-                copied = true
-                menuOpen = false
-            },
-            onDismiss = { menuOpen = false },
-        )
     }
 
         // ── 工具型模态：淡入 + 上浮（方案 A 的浅层级补充，不横推） ──
@@ -446,6 +416,7 @@ fun SongDetailScreen(
                 com.catclaw.music.kt.ui.lyrics.LyricsMatchScreen(
                     target = target,
                     onBack = { lyricsMatchTarget = null },
+                    onApply = { editViewModel.stageLyrics(it) },
                 )
             }
         }
@@ -465,6 +436,7 @@ fun SongDetailScreen(
                     currentYear = d.year,
                     currentTrack = d.trackNumber,
                     onBack = { tagEditOpen = false },
+                    onApply = { editViewModel.stageMetadata(it) },
                 )
             }
         }
@@ -481,8 +453,39 @@ fun SongDetailScreen(
                         filePath = d.filePath,
                     ),
                     onBack = { coverMatchOpen = false },
+                    onApply = { editViewModel.stageCover(it) },
                 )
             }
+        }
+
+        // 暂存修改的统一保存：进度 → 成功/失败提示框
+        if (editState.saving) {
+            SaveProgressDialog(progress = editState.progress)
+        }
+        editState.successMessage?.let { message ->
+            SaveResultDialog(
+                success = true,
+                title = stringResource(R.string.song_detail_save_success_title),
+                message = message,
+                onDismiss = editViewModel::dismissSuccess,
+            )
+        }
+        editState.errorMessage?.let { message ->
+            SaveResultDialog(
+                success = false,
+                title = stringResource(R.string.song_detail_save_failed_title),
+                message = message,
+                onDismiss = editViewModel::dismissError,
+            )
+        }
+        if (savePlacementOpen) {
+            SavePlacementDialog(
+                onPick = { placement ->
+                    savePlacementOpen = false
+                    editViewModel.save(detail?.filePath.orEmpty(), placement)
+                },
+                onDismiss = { savePlacementOpen = false },
+            )
         }
     }
 }
@@ -521,29 +524,28 @@ private fun CoverArtBox(detail: SongDetailRow?, size: Dp, corner: Dp) {
     }
 }
 
-/** 来源 / 格式 / 时长：三个小胶囊，信息密度比一行「歌手 · 专辑」高；chip 视觉统一走 [GlassChip] */
+/**
+ * 来源 / 格式 / 时长：纯文本一行，不再包进可点击的胶囊里。
+ *
+ * 之前三个 GlassChip 在窄栏里会被压成「…」，而这些本来只是只读信息。
+ * 现在用普通 Text 允许换行，既没有假点击态，也不会把时长吞掉。
+ */
 @Composable
 private fun SongMetaRow(detail: SongDetailRow?, compact: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 6.dp)) {
-        GlassChip(
-            label = detail?.let { stringResource(sourceLabelRes(it.source)) } ?: DASH,
-            selected = false,
-            onClick = {},
-            compact = compact,
-        )
-        GlassChip(
-            label = SongDetailFormat.fileFormat(detail?.filePath).ifBlank { DASH },
-            selected = false,
-            onClick = {},
-            compact = compact,
-        )
-        GlassChip(
-            label = SongDetailFormat.duration(detail?.durationSeconds ?: 0).ifBlank { DASH },
-            selected = false,
-            onClick = {},
-            compact = compact,
-        )
-    }
+    val secondary = Color(LocalCatClawPalette.current.textSecondary)
+    val text = listOf(
+        detail?.let { stringResource(sourceLabelRes(it.source)) } ?: DASH,
+        SongDetailFormat.fileFormat(detail?.filePath).ifBlank { DASH },
+        SongDetailFormat.duration(detail?.durationSeconds ?: 0).ifBlank { DASH },
+    ).joinToString(" · ")
+    Text(
+        text = text,
+        fontSize = if (compact) 10.5.sp else 11.5.sp,
+        lineHeight = if (compact) 14.sp else 16.sp,
+        color = secondary,
+        maxLines = 2,
+        textAlign = if (compact) TextAlign.Center else TextAlign.Start,
+    )
 }
 
 /** 三个等宽入口。在线曲不进来（调用方已按 canEditTags 判断） */
@@ -943,27 +945,102 @@ private fun PaneDivider() {
     )
 }
 
+/** 右上角保存按钮：只在暂存了修改后出现，保存期间禁用。 */
 @Composable
-private fun MoreTile(compact: Boolean, onClick: () -> Unit) {
+private fun SaveTile(compact: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val ink = Color(LocalCatClawPalette.current.textPrimary)
+    val shape = RoundedCornerShape(999.dp)
+    Text(
+        text = stringResource(R.string.song_detail_save),
+        fontSize = if (compact) 12.sp else 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = ink.copy(alpha = if (enabled) 1f else 0.45f),
+        modifier = Modifier
+            .clip(shape)
+            .background(ink.copy(alpha = if (enabled) 0.16f else 0.06f))
+            .border(1.dp, ink.copy(alpha = 0.34f), shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(
+                horizontal = if (compact) 12.dp else 16.dp,
+                vertical = if (compact) 7.dp else 10.dp,
+            ),
+    )
+}
+
+@Composable
+private fun SaveProgressDialog(progress: Float) {
     val palette = LocalCatClawPalette.current
     val ink = Color(palette.textPrimary)
-    val shape = RoundedCornerShape(if (compact) 13.dp else 14.dp)
-    Box(
-        modifier = Modifier
-            .size(if (compact) 36.dp else 40.dp)
-            .clip(shape)
-            .background(ink.copy(alpha = 0.08f))
-            .border(1.dp, ink.copy(alpha = 0.14f), shape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_more),
-            contentDescription = stringResource(R.string.playing_more),
-            tint = ink,
-            modifier = Modifier.size(if (compact) 18.dp else 20.dp),
-        )
-    }
+    AlertDialog(
+        onDismissRequest = {},
+        containerColor = Color(palette.backgroundStops.last().argb),
+        title = {
+            Text(
+                text = stringResource(R.string.song_detail_save_progress_title),
+                color = ink,
+            )
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                LinearProgressIndicator(
+                    progress = { progress.coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp),
+                    color = Color(highlightOnGlassCard(palette)),
+                    trackColor = ink.copy(alpha = 0.12f),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(
+                        R.string.song_detail_save_progress_percent,
+                        (progress.coerceIn(0f, 1f) * 100).toInt(),
+                    ),
+                    fontSize = 12.sp,
+                    color = Color(palette.textSecondary),
+                )
+            }
+        },
+        confirmButton = {},
+    )
+}
+
+@Composable
+private fun SaveResultDialog(
+    success: Boolean,
+    title: String,
+    message: String,
+    onDismiss: () -> Unit,
+) {
+    val palette = LocalCatClawPalette.current
+    val ink = Color(palette.textPrimary)
+    val dim = Color(palette.textSecondary)
+    val accent = Color(highlightOnGlassCard(palette))
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(palette.backgroundStops.last().argb),
+        title = {
+            Text(
+                text = title,
+                color = if (success) ink else accent,
+            )
+        },
+        text = {
+            Text(
+                text = message,
+                fontSize = 13.sp,
+                color = dim,
+                lineHeight = 19.sp,
+            )
+        },
+        confirmButton = {
+            PillLabel(
+                text = stringResource(R.string.song_detail_save_done),
+                onClick = onDismiss,
+                filled = true,
+            )
+        },
+    )
 }
 
 /**
@@ -1003,37 +1080,6 @@ private fun InfoIconAction(
 }
 
 private fun String?.orDash(): String = this?.takeIf { it.isNotBlank() } ?: DASH
-
-/**
- * 详情页的 ⋮ 菜单 —— MAUI `SongDetailPage.OnMoreClicked` 那张 ActionSheet，就两项。
- *
- * 为什么不复用 `SongActionMenu`：那张菜单里「歌曲信息」在这一页上点了不动，
- * 而它有意不放的「播放」恰恰是本页唯一真要给的项（这页没有"点一行就播"这回事）。
- * 项目里既有的规矩是「不画点了不动的项」，与其把共用菜单改成到处传 null，不如这里就两项。
- */
-@Composable
-private fun SongDetailMenu(
-    title: String,
-    onPlay: () -> Unit,
-    onCopyPath: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val palette = LocalCatClawPalette.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Color(palette.backgroundStops.last().argb),
-        title = { Text(text = title, color = Color(palette.textPrimary)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                PillLabel(text = stringResource(R.string.detail_play_this), onClick = onPlay, filled = false)
-                PillLabel(text = stringResource(R.string.detail_copy_path), onClick = onCopyPath, filled = false)
-            }
-        },
-        confirmButton = {
-            PillLabel(text = stringResource(R.string.song_menu_close), onClick = onDismiss, filled = false)
-        },
-    )
-}
 
 /** Hilt 入口：Composable 里没有注入点，只能从应用容器取单例 */
 @dagger.hilt.EntryPoint

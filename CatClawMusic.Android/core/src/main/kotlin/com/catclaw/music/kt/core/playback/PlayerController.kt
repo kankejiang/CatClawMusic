@@ -972,6 +972,38 @@ class PlayerController(
         if (queue.currentSong?.id == songId) publish(queue.currentSong)
     }
 
+    /**
+     * 标签补全后刷新队列里的文本元数据，并同步到播放页的 [PlaybackUiState.currentSong]。
+     *
+     * 只更新队列与 UI 状态，不替换 MediaItem：音频源没变，替换 item 会重新 prepare，
+     * 正在播的歌会卡一下甚至从头开始。通知栏的元数据等下一次换曲时自然会用新队列。
+     */
+    fun updateSongMetadata(songId: Int, fresh: Song): Boolean {
+        val index = idToIndex[songId] ?: return false
+        val song = queue.songs().getOrNull(index) ?: return false
+        val merged = song.copy(
+            title = fresh.title.ifBlank { song.title },
+            artist = fresh.artist.ifBlank { song.artist },
+            album = fresh.album.ifBlank { song.album },
+            durationSeconds = if (fresh.durationSeconds > 0) fresh.durationSeconds else song.durationSeconds,
+            bitrateKbps = if (fresh.bitrateKbps > 0) fresh.bitrateKbps else song.bitrateKbps,
+            trackNumber = if (fresh.trackNumber > 0) fresh.trackNumber else song.trackNumber,
+            year = if (fresh.year > 0) fresh.year else song.year,
+            genre = fresh.genre ?: song.genre,
+            // 空路径也是权威值：保存时选了「仅内嵌」会清空外挂路径，快照必须跟着清，
+            // 否则播放页/歌词页还会继续读旧的外挂歌词与封面。
+            coverArtPath = fresh.coverArtPath,
+            lyricsPath = fresh.lyricsPath,
+            remoteId = fresh.remoteId ?: song.remoteId,
+            remoteCoverPath = fresh.remoteCoverPath,
+        )
+        if (merged == song) return false
+        queue.replaceSong(songId, merged)
+        publishQueue(queue.songs())
+        if (queue.currentSong?.id == songId) publish(queue.currentSong)
+        return true
+    }
+
     var onListenStarted: ((Int) -> Unit)? = null
     private val listens = ListenCounter()
 

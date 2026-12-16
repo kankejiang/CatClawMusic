@@ -29,6 +29,8 @@ object AudioHeadTags {
     fun parse(head: ByteArray, fileSize: Long = 0L): AudioTags {
         if (head.size < 4) return AudioTags()
         return when {
+            isRiffWave(head) -> fromWav(head)
+            isAiff(head) -> fromAiff(head)
             TagBytes.startsWith(head, "ID3") -> fromId3(head, fileSize)
             TagBytes.startsWith(head, "fLaC") -> fromFlac(head)
             TagBytes.startsWith(head, "OggS") -> fromOgg(head)
@@ -41,7 +43,251 @@ object AudioHeadTags {
      * M4A 的尾部窗口：非 faststart 文件的 `moov` 就在最后，头部窗口里什么标签都没有。
      * 与 [parse] 共用同一套字段映射，只是原子树的落点不同。
      */
-    fun parseTail(tail: ByteArray): AudioTags = mp4Tags(Mp4Window.scanTail(tail))
+    fun parseTail(tail: ByteArray): AudioTags {
+        val mp4 = mp4Tags(Mp4Window.scanTail(tail))
+        if (mp4 != AudioTags()) return mp4
+        // WAV 的 ID3 块（`ID3 `）经常跟在 data 之后，离文件头很远；尾部窗口再捞一次。
+        return riffId3AtTail(tail) ?: AudioTags()
+    }
+
+    private fun isRiffWave(head: ByteArray): Boolean {
+        if (head.size < 12) return false
+        val riff = asciiAt(head, 0, "RIFF") || asciiAt(head, 0, "RF64") || asciiAt(head, 0, "BW64")
+        return riff && asciiAt(head, 8, "WAVE")
+    }
+
+    private fun isAiff(head: ByteArray): Boolean =
+        head.size >= 12 && asciiAt(head, 0, "FORM") &&
+            (asciiAt(head, 8, "AIFF") || asciiAt(head, 8, "AIFC"))
+
+    private fun asciiAt(bytes: ByteArray, at: Int, text: String): Boolean {
+        if (at < 0 || at + text.length > bytes.size) return false
+        for (i in text.indices) if (bytes[at + i] != text[i].code.toByte()) return false
+        return true
+    }
+
+    /**
+     * WAV（RIFF/RF64/BW64）：时长只看 `fmt ` 的 byteRate 与 `data` 的声明长度，
+     * 不能退到 MP3 帧同步扫描 —— 音频数据里随机的 `FF Ex` 会被当成 MP3 帧，
+     * 之前正是这样把 4:26 的 WAV 算成了 43:44。
+     *
+     * 标签优先读文件头里能碰到的 ID3 块；RIFF LIST/INFO 作为兜底。
+     * ID3 在文件尾（很多工具都这么写）由调用方用 [parseTail] 再查一次。
+     */
+    private fun fromWav(head: ByteArray): AudioTags {
+        var byteRate = 0L
+        var sampleRate = 0L
+        var channels = 0
+        var bits = 0
+        var blockAlign = 0
+        var dataSize = -1L
+        var dataSize64: Long? = null
+        var title = ""
+        var artist: String? = null
+        var album = ""
+        var genre: String? = null
+        var year = 0
+        var track = 0
+        var cursor = 12
+        while (cursor + 8 <= head.size) {
+            val id = String(head, cursor, 4, StandardCharsets.ISO_8859_1)
+            val size = TagBytes.le32(head, cursor + 4).toLong() and 0xFFFFFFFFL
+            val body = cursor + 8
+            when {
+                id == "ds64" && size >= 16 && body + 16 <= head.size ->
+                    dataSize64 = le64(head, body + 8)
+                id == "fmt " && size >= 16 && body + 16 <= head.size -> {
+                    channels = le16(head, body + 2)
+                    sampleRate = TagBytes.le32(head, body + 4).toLong() and 0xFFFFFFFFL
+                    byteRate = TagBytes.le32(head, body + 8).toLong() and 0xFFFFFFFFL
+                    blockAlign = le16(head, body + 12)
+                    bits = le16(head, body + 14)
+                }
+                id == "data" -> {
+                    dataSize = if (size == 0xFFFFFFFFL && dataSize64 != null) dataSize64!! else size
+                }
+                id == "LIST" && size >= 4 && body + 4 <= head.size && asciiAt(head, body, "INFO") -> {
+                    val end = minOf(head.size.toLong(), body + size).toInt()
+                    val info = parseInfoChunk(head, body + 4, end.toLong())
+                    title = info.title.ifBlank { title }
+                    artist = info.artist ?: artist
+                    album = info.album.ifBlank { album }
+                    genre = info.genre ?: genre
+                    year = info.year.takeIf { it > 0 } ?: year
+                    track = info.trackNumber.takeIf { it > 0 } ?: track
+                }
+                (id == "ID3 " || id == "id3 ") && size >= 10 && body + 10 <= head.size -> {
+                    val end = minOf(head.size.toLong(), body + size).toInt()
+                    val frames = Id3v2Tag.textFrames(head.copyOfRange(body, end))
+                    title = frames["TIT2"].orEmpty().ifBlank { title }
+                    artist = frames["TPE1"] ?: artist
+                    album = frames["TALB"].orEmpty().ifBlank { album }
+                    genre = frames["TCON"] ?: genre
+                    year = fourDigits(frames["TDRC"] ?: frames["TYER"]).takeIf { it > 0 } ?: year
+                    track = frames["TRCK"]?.substringBefore('/')?.trim()?.toIntOrNull()
+                        ?.takeIf { it > 0 } ?: track
+                }
+            }
+            // 超过当前窗口的块（尤其巨大的 data）到此为止，后面不再可能落在头部里
+            if (size > Int.MAX_VALUE.toLong() || body + size + (size and 1L) > head.size.toLong()) break
+            val next = (body + size + (size and 1L)).toInt()
+            if (next <= cursor) break
+            cursor = next
+        }
+        val durationMs = wavDurationMs(dataSize, byteRate, sampleRate, channels, bits, blockAlign)
+        return AudioTags(
+            title = title,
+            artist = artist,
+            album = album,
+            genre = genre,
+            durationMs = durationMs,
+            bitrateKbps = if (byteRate > 0) (byteRate * 8L / 1000L).toInt() else 0,
+            trackNumber = track,
+            year = year,
+        )
+    }
+
+    private fun wavDurationMs(
+        dataSize: Long,
+        byteRate: Long,
+        sampleRate: Long,
+        channels: Int,
+        bits: Int,
+        blockAlign: Int,
+    ): Long {
+        if (dataSize <= 0) return 0
+        if (byteRate > 0) return dataSize * 1000L / byteRate
+        if (sampleRate > 0 && blockAlign > 0) return (dataSize / blockAlign) * 1000L / sampleRate
+        if (sampleRate > 0 && channels > 0 && bits > 0) {
+            val frameBytes = channels * (bits / 8)
+            if (frameBytes > 0) return (dataSize / frameBytes) * 1000L / sampleRate
+        }
+        return 0
+    }
+
+    private fun parseInfoChunk(head: ByteArray, from: Int, to: Long): AudioTags {
+        var title = ""
+        var artist: String? = null
+        var album = ""
+        var genre: String? = null
+        var year = 0
+        var track = 0
+        var cursor = from
+        while (cursor + 8 <= to) {
+            val id = String(head, cursor, 4, StandardCharsets.ISO_8859_1)
+            val size = TagBytes.le32(head, cursor + 4).toLong() and 0xFFFFFFFFL
+            val body = cursor + 8
+            if (size < 0 || body + size > to) break
+            val raw = head.copyOfRange(body, (body + size).toInt())
+            val text = riffText(raw)
+            when (id.uppercase()) {
+                "INAM" -> title = text
+                "IART" -> artist = text.ifBlank { null }
+                "IPRD" -> album = text
+                "IGNR" -> genre = text.ifBlank { null }
+                "ICRD" -> year = fourDigits(text)
+                "ITRK" -> track = text.substringBefore('/').trim().toIntOrNull() ?: 0
+            }
+            val next = (body + size + (size and 1L)).toInt()
+            if (next <= cursor) break
+            cursor = next
+        }
+        return AudioTags(title = title, artist = artist, album = album, genre = genre, year = year, trackNumber = track)
+    }
+
+    private fun riffText(raw: ByteArray): String {
+        val nul = raw.indexOf(0)
+        val bytes = if (nul >= 0) raw.copyOfRange(0, nul) else raw
+        val utf8 = String(bytes, StandardCharsets.UTF_8).trim()
+        if ('\uFFFD' !in utf8) return utf8
+        return String(bytes, StandardCharsets.ISO_8859_1).trim()
+    }
+
+    /** 尾部窗口里找 RIFF 的 `ID3 ` 块：块头 4 字节 + 小端长度，正文以 `ID3` 开头。 */
+    private fun riffId3AtTail(tail: ByteArray): AudioTags? {
+        var from = 0
+        while (from + 18 <= tail.size) {
+            var pos = -1
+            var i = from
+            while (i + 4 <= tail.size) {
+                if (tail[i] == 'I'.code.toByte() && tail[i + 1] == 'D'.code.toByte() &&
+                    tail[i + 2] == '3'.code.toByte() && tail[i + 3] == ' '.code.toByte()
+                ) {
+                    pos = i
+                    break
+                }
+                i++
+            }
+            if (pos < 0) return null
+            val body = pos + 8
+            val size = TagBytes.le32(tail, pos + 4).toLong() and 0xFFFFFFFFL
+            if (size >= 10 && body + 10 <= tail.size && asciiAt(tail, body, "ID3")) {
+                val end = minOf(tail.size.toLong(), body + size).toInt()
+                val frames = Id3v2Tag.textFrames(tail.copyOfRange(body, end))
+                if (frames.isNotEmpty()) {
+                    return AudioTags(
+                        title = frames["TIT2"].orEmpty(),
+                        artist = frames["TPE1"],
+                        album = frames["TALB"].orEmpty(),
+                        genre = frames["TCON"],
+                        year = fourDigits(frames["TDRC"] ?: frames["TYER"]),
+                        trackNumber = frames["TRCK"]?.substringBefore('/')?.trim()?.toIntOrNull() ?: 0,
+                    )
+                }
+            }
+            from = pos + 4
+        }
+        return null
+    }
+
+    /**
+     * AIFF/AIFC：时长来自 `COMM` 的 numSampleFrames 与 80 位扩展精度采样率。
+     * 没有 MPEG 帧可扫，同样不能落进 fromBareMpeg（会拿到假的随机时长）。
+     */
+    private fun fromAiff(head: ByteArray): AudioTags {
+        var title = ""
+        var artist: String? = null
+        var durationMs = 0L
+        var cursor = 12
+        while (cursor + 8 <= head.size) {
+            val id = String(head, cursor, 4, StandardCharsets.ISO_8859_1)
+            val size = TagBytes.be32(head, cursor + 4).toLong() and 0xFFFFFFFFL
+            val body = cursor + 8
+            if (size < 0 || body + size > head.size) break
+            when (id) {
+                "COMM" -> if (size >= 18) {
+                    val frames = TagBytes.be32(head, body + 2).toLong() and 0xFFFFFFFFL
+                    val sampleRate = ieee80(head, body + 8)
+                    if (sampleRate > 0) durationMs = (frames * 1000.0 / sampleRate).toLong()
+                }
+                "NAME" -> title = riffText(head.copyOfRange(body, (body + size).toInt()))
+                "AUTH" -> artist = riffText(head.copyOfRange(body, (body + size).toInt())).ifBlank { null }
+            }
+            val next = (body + size + (size and 1L)).toInt()
+            if (next <= cursor) break
+            cursor = next
+        }
+        return AudioTags(title = title, artist = artist, durationMs = durationMs)
+    }
+
+    private fun ieee80(bytes: ByteArray, at: Int): Double {
+        if (at + 10 > bytes.size) return 0.0
+        val exponent = ((bytes[at].toInt() and 0x7F) shl 8) or (bytes[at + 1].toInt() and 0xFF)
+        var mantissa = 0.0
+        for (i in 0 until 8) mantissa = mantissa * 256.0 + (bytes[at + 2 + i].toInt() and 0xFF)
+        if (exponent == 0 && mantissa == 0.0) return 0.0
+        val sign = if (bytes[at].toInt() and 0x80 != 0) -1.0 else 1.0
+        return sign * mantissa * Math.pow(2.0, (exponent - 16383 - 63).toDouble())
+    }
+
+    private fun le16(bytes: ByteArray, at: Int): Int =
+        (bytes[at].toInt() and 0xFF) or ((bytes[at + 1].toInt() and 0xFF) shl 8)
+
+    private fun le64(bytes: ByteArray, at: Int): Long {
+        var v = 0L
+        for (i in 0 until 8) v = v or ((bytes[at + i].toLong() and 0xFF) shl (8 * i))
+        return v
+    }
 
     /**
      * M4A：标签与时长都在 `moov` 里。faststart（moov 落在头部窗口）一次就够；

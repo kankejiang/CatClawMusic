@@ -1,0 +1,2174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>CatClaw Music · 同步方案引导式设置原型</title>
+<style>
+  * { box-sizing: border-box; }
+  button, input { font: inherit; }
+  button { color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  :root {
+    --bg: #060a10;
+    --ink: #f3f7fc;
+    --muted: #96a8bc;
+    --faint: #64778c;
+    --line: rgba(190, 215, 244, .13);
+    --panel: rgba(16, 25, 35, .78);
+    --accent: #a9c3ff;
+    --accent-2: #8fb4ff;
+    --accent-ink: #0b1525;
+    --accent-soft: rgba(169, 195, 255, .13);
+    --mint: #89e8c7;
+    --mint-soft: rgba(137, 232, 199, .12);
+    --amber: #f1c27f;
+    --danger: #ff9d9d;
+    --phone-w: 390px;
+    --phone-h: 844px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
+    color-scheme: dark;
+  }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); }
+  body {
+    color: var(--ink);
+    background:
+      radial-gradient(900px 620px at 8% -8%, rgba(126, 157, 255, .16), transparent 62%),
+      radial-gradient(860px 600px at 98% 106%, rgba(255, 170, 110, .10), transparent 62%),
+      linear-gradient(135deg, #080d14, #05090e 64%, #070b11);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: .12;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.4'/%3E%3C/svg%3E");
+  }
+  .icon-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+  .hidden { display: none !important; }
+
+  /* ── desktop / presentation frame ───────────────────────────────────── */
+  .stage {
+    position: relative;
+    width: min(1360px, 100%);
+    margin: 0 auto;
+    padding: 42px clamp(24px, 4vw, 64px) 64px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 430px;
+    align-items: start;
+    gap: clamp(40px, 6vw, 86px);
+  }
+  .brief { max-width: 670px; min-width: 0; padding-top: 8px; }
+  .brand { display: flex; align-items: center; gap: 9px; color: #dce8f6; font-size: 11px; font-weight: 650; letter-spacing: .04em; }
+  .brand-mark {
+    width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center;
+    background: linear-gradient(145deg, rgba(169, 195, 255, .24), rgba(255, 255, 255, .05));
+    border: 1px solid rgba(169, 195, 255, .28); color: var(--accent);
+  }
+  .brand-mark .icon { width: 14px; height: 14px; }
+  .brand-sep { color: #4c5f75; }
+  .brand-soft { color: #70859b; font-weight: 500; }
+  .eyebrow { display: flex; align-items: center; gap: 10px; margin-top: 36px; color: var(--accent); font-size: 10px; font-weight: 700; letter-spacing: .22em; }
+  .eyebrow::before { content: ""; width: 24px; height: 1px; background: var(--accent); opacity: .7; }
+  .brief-h1 { margin: 15px 0 0; font-size: clamp(43px, 4.7vw, 62px); line-height: 1.03; letter-spacing: -.045em; font-weight: 760; }
+  .brief-h1 em { color: var(--accent); font-style: normal; }
+  .lede { margin: 22px 0 0; max-width: 620px; color: #a6b7ca; font-size: 13.5px; line-height: 1.92; }
+  .principles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; margin-top: 28px; }
+  .principle {
+    display: flex; gap: 12px; padding: 14px 14px 15px; border-radius: 16px;
+    border: 1px solid rgba(190, 215, 244, .095);
+    background: linear-gradient(160deg, rgba(255, 255, 255, .036), rgba(255, 255, 255, .014));
+  }
+  .principle .num { flex: none; color: var(--accent); font-size: 10px; font-weight: 700; letter-spacing: .08em; padding-top: 2px; }
+  .principle b { display: block; color: #eef5fd; font-size: 12px; font-weight: 640; line-height: 1.45; }
+  .principle p { margin: 5px 0 0; color: #7f93a9; font-size: 11px; line-height: 1.68; }
+  .research { margin-top: 30px; }
+  .research-head { display: flex; align-items: center; gap: 10px; color: #dfeaf7; font-size: 11.5px; font-weight: 650; letter-spacing: .02em; }
+  .research-head::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,.13), transparent); }
+  .research-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 13px; }
+  .research-card {
+    padding: 13px 14px 14px; border-radius: 15px;
+    background: rgba(255, 255, 255, .026);
+    border: 1px solid rgba(190, 215, 244, .085);
+  }
+  .research-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .research-card b { display: block; color: #e8f1fb; font-size: 11.5px; font-weight: 640; line-height: 1.4; }
+  .research-card p { margin: 7px 0 0; color: #8194aa; font-size: 10.5px; line-height: 1.72; }
+  .src-tag {
+    flex: none; padding: 3px 6px; border-radius: 6px; color: #9db9e9; background: rgba(142, 175, 255, .10);
+    border: 1px solid rgba(142, 175, 255, .14); font-size: 8px; font-weight: 650; letter-spacing: .04em;
+  }
+  .src-tag.mint { color: var(--mint); background: var(--mint-soft); border-color: rgba(137, 232, 199, .15); }
+  .refs { margin-top: 15px; color: #5f7388; font-size: 9.5px; line-height: 1.9; word-break: break-word; }
+  .refs a { color: #8ea9c8; text-decoration: none; border-bottom: 1px solid rgba(142, 169, 200, .25); }
+  .refs a:hover { color: var(--accent); }
+  .brief-note {
+    margin-top: 22px; padding: 13px 15px; border-left: 2px solid rgba(241, 194, 127, .55);
+    border-radius: 0 12px 12px 0; background: rgba(241, 194, 127, .045);
+    color: #9b8d78; font-size: 10.5px; line-height: 1.75;
+  }
+  .brief-note b { color: #cbb58f; font-weight: 600; }
+
+  .preview { position: sticky; top: 24px; align-self: start; min-width: 0; width: 100%; display: flex; flex-direction: column; align-items: center; }
+  .preview-top { width: 100%; max-width: var(--phone-w); display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .preview-pill { display: inline-flex; align-items: center; gap: 7px; color: #8da2b8; font-size: 10px; font-weight: 600; letter-spacing: .06em; }
+  .preview-pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 9px rgba(137, 232, 199, .7); }
+  .reset-btn { color: #7f93a8; font-size: 10.5px; padding: 6px 9px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .025); }
+  .reset-btn:hover { color: #dbe8f6; border-color: rgba(169, 195, 255, .26); background: var(--accent-soft); }
+  .phone-shell { width: var(--phone-w); max-width: 100%; filter: drop-shadow(0 42px 80px rgba(0, 0, 0, .58)); }
+  .phone {
+    position: relative; width: var(--phone-w); height: var(--phone-h);
+    border-radius: 46px; overflow: hidden; background: #080f17;
+    border: 1px solid rgba(255, 255, 255, .14);
+    box-shadow:
+      0 0 0 7px #111820,
+      0 0 0 8px rgba(255, 255, 255, .075),
+      inset 0 0 0 1px rgba(255, 255, 255, .06);
+    font-size: 13px; line-height: 1.45; color: var(--ink);
+  }
+  .island { position: absolute; z-index: 35; top: 10px; left: 50%; transform: translateX(-50%); width: 108px; height: 27px; border-radius: 20px; background: #020508; box-shadow: 0 1px 0 rgba(255,255,255,.05); }
+  .statusbar { position: absolute; z-index: 20; top: 0; left: 0; right: 0; height: 45px; padding: 13px 24px 0; display: flex; align-items: flex-start; justify-content: space-between; pointer-events: none; }
+  .status-time { padding-left: 4px; font-size: 11px; font-weight: 700; letter-spacing: .01em; color: #e9f2fc; }
+  .status-icons { display: flex; align-items: center; gap: 6px; color: #edf5ff; }
+  .signal-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+  .signal-bars i { display: block; width: 2.5px; border-radius: 2px; background: currentColor; }
+  .signal-bars i:nth-child(1) { height: 4px; }
+  .signal-bars i:nth-child(2) { height: 6px; }
+  .signal-bars i:nth-child(3) { height: 8px; }
+  .signal-bars i:nth-child(4) { height: 11px; }
+  .net-label { font-size: 9px; font-weight: 700; }
+  .battery { position: relative; width: 20px; height: 10px; border: 1px solid rgba(255,255,255,.67); border-radius: 3px; padding: 1.5px; }
+  .battery::after { content: ""; position: absolute; top: 2px; right: -3px; width: 2px; height: 4px; border-radius: 0 2px 2px 0; background: rgba(255,255,255,.6); }
+  .battery i { display: block; width: 68%; height: 100%; border-radius: 1.5px; background: #edf5ff; }
+
+  .screen {
+    position: absolute; top: 45px; left: 0; right: 0; bottom: 0; overflow-y: auto; overflow-x: hidden;
+    padding: 0 18px 28px; scrollbar-width: none;
+    background:
+      radial-gradient(360px 250px at 94% -2%, rgba(255, 178, 128, .15), transparent 65%),
+      radial-gradient(340px 270px at -4% 12%, rgba(126, 164, 255, .15), transparent 68%),
+      linear-gradient(180deg, #101c27 0%, #0c151e 46%, #090f16 100%);
+  }
+  .screen::-webkit-scrollbar { display: none; }
+  .view { padding-top: 2px; }
+
+  /* ── shared app chrome ─────────────────────────────────────────────── */
+  .appbar { position: sticky; top: 0; z-index: 15; display: flex; align-items: center; gap: 11px; padding: 8px 0 12px; margin: 0 -2px; background: linear-gradient(180deg, rgba(14, 24, 35, .98), rgba(14, 24, 35, .83) 74%, transparent); backdrop-filter: blur(12px); }
+  .back-btn, .icon-btn {
+    flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    color: #dbe8f8; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .11);
+  }
+  .back-btn:active, .icon-btn:active { transform: scale(.96); }
+  .icon-btn.accent-btn { color: var(--accent-ink); background: var(--accent); border-color: transparent; }
+  .appbar-title { flex: 1; min-width: 0; }
+  .appbar-title h2 { margin: 0; color: #f1f7fe; font-size: 17px; font-weight: 700; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .appbar-title p { margin: 2px 0 0; color: #72899f; font-size: 10.5px; }
+  .text-btn { flex: none; padding: 7px 2px 7px 8px; color: #91a6bc; font-size: 12px; }
+  .text-btn:hover { color: #dbe8f6; }
+  .btn {
+    min-height: 46px; padding: 0 17px; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 13.5px; font-weight: 650; letter-spacing: .01em; transition: transform .15s ease, opacity .15s ease, background .2s ease;
+  }
+  .btn:active { transform: scale(.985); }
+  .btn.primary { color: var(--accent-ink); background: linear-gradient(180deg, #c4d6ff, #a4c0fb); box-shadow: 0 10px 24px rgba(120, 160, 255, .2); }
+  .btn.ghost { color: #d9e6f6; background: rgba(255, 255, 255, .055); border: 1px solid rgba(255, 255, 255, .12); }
+  .btn.full { width: 100%; }
+  .btn:disabled { opacity: .36; pointer-events: none; }
+  .btn .icon { width: 16px; height: 16px; }
+  .btn.ghost .icon { width: 15px; height: 15px; }
+
+  /* ── list ──────────────────────────────────────────────────────────── */
+  .safety-banner {
+    width: 100%; display: flex; align-items: center; gap: 11px; text-align: left; padding: 13px 13px;
+    border-radius: 19px; border: 1px solid rgba(137, 232, 199, .18);
+    background: radial-gradient(260px 130px at 100% 0%, rgba(137, 232, 199, .10), transparent 70%), rgba(137, 232, 199, .045);
+  }
+  .safety-icon { flex: none; width: 35px; height: 35px; display: grid; place-items: center; border-radius: 12px; color: var(--mint); background: rgba(137, 232, 199, .11); border: 1px solid rgba(137, 232, 199, .16); }
+  .safety-icon .icon { width: 18px; height: 18px; }
+  .safety-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .safety-copy b { color: #d9f7ec; font-size: 12px; font-weight: 650; }
+  .safety-copy small { color: #7a9c98; font-size: 10px; }
+  .safety-banner > .icon { color: #71938f; width: 15px; height: 15px; }
+  .section-head { display: flex; align-items: center; gap: 8px; margin: 22px 2px 10px; }
+  .section-head h3 { margin: 0; color: #dbe8f6; font-size: 12px; font-weight: 650; letter-spacing: .03em; }
+  .count-pill { display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 6px; border-radius: 8px; color: #90a8c2; background: rgba(255, 255, 255, .055); font-size: 10px; font-weight: 650; }
+  .plan-list { display: grid; gap: 11px; }
+  .plan-card {
+    width: 100%; text-align: left; padding: 15px 14px 13px; border-radius: 22px;
+    background: linear-gradient(160deg, rgba(31, 46, 62, .82), rgba(15, 24, 35, .92));
+    border: 1px solid rgba(190, 215, 244, .12);
+    box-shadow: 0 16px 34px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .035);
+  }
+  .plan-card:hover { border-color: rgba(169, 195, 255, .27); }
+  .plan-top { display: flex; align-items: center; gap: 11px; }
+  .plan-icon, .option-icon, .hero-icon, .rule-icon { flex: none; display: grid; place-items: center; border-radius: 14px; border: 1px solid transparent; }
+  .plan-icon { width: 42px; height: 42px; border-radius: 13px; }
+  .plan-icon .icon { width: 20px; height: 20px; }
+  .mode-backup { color: #b9cdff; background: rgba(126, 164, 255, .14); border-color: rgba(140, 172, 255, .18); }
+  .mode-download { color: #9be8d0; background: rgba(137, 232, 199, .125); border-color: rgba(137, 232, 199, .18); }
+  .mode-twoway { color: #dac3ff; background: rgba(181, 148, 255, .14); border-color: rgba(181, 148, 255, .18); }
+  .plan-title { flex: 1; min-width: 0; }
+  .plan-title b { display: block; color: #f1f7fe; font-size: 14.5px; font-weight: 660; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plan-title small { display: block; margin-top: 3px; color: #7f95ab; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plan-arrow { color: #61778d; display: grid; place-items: center; }
+  .plan-arrow .icon { width: 17px; height: 17px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; min-height: 23px; padding: 2px 8px; border-radius: 8px; color: #a1b5ca; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .045); font-size: 9.5px; font-weight: 600; }
+  .chip .icon { width: 12px; height: 12px; }
+  .chip.mint { color: #95dfc8; background: var(--mint-soft); border-color: rgba(137, 232, 199, .13); }
+  .chip.mode-chip.backup { color: #b9cdff; background: rgba(126, 164, 255, .11); border-color: rgba(126, 164, 255, .12); }
+  .chip.mode-chip.download { color: #9be8d0; background: rgba(137, 232, 199, .1); border-color: rgba(137, 232, 199, .12); }
+  .chip.mode-chip.twoway { color: #dac3ff; background: rgba(181, 148, 255, .11); border-color: rgba(181, 148, 255, .12); }
+  .plan-bottom { display: flex; align-items: center; gap: 6px; margin-top: 11px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .06); color: #768ca2; font-size: 10px; }
+  .status-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: #7a8fa4; }
+  .status-dot.ok { background: var(--mint); box-shadow: 0 0 8px rgba(137, 232, 199, .55); }
+  .status-dot.pending { background: var(--amber); box-shadow: 0 0 8px rgba(241, 194, 127, .45); }
+  .plan-stat { margin-left: auto; color: #8fa4b8; font-size: 9.5px; text-align: right; }
+  .new-plan-card { width: 100%; display: flex; align-items: center; gap: 11px; margin-top: 12px; padding: 14px; text-align: left; border-radius: 20px; border: 1px dashed rgba(169, 195, 255, .27); background: rgba(169, 195, 255, .035); }
+  .new-plan-card:hover { background: rgba(169, 195, 255, .07); border-color: rgba(169, 195, 255, .45); }
+  .plus-circle { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; color: var(--accent); background: rgba(169, 195, 255, .11); border: 1px solid rgba(169, 195, 255, .15); }
+  .new-plan-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .new-plan-copy b { font-size: 12px; font-weight: 650; color: #dce9f7; }
+  .new-plan-copy small { font-size: 10px; color: #8096ac; }
+  .new-plan-card > .icon { color: #6e849a; width: 16px; height: 16px; }
+  .list-footnote { display: flex; gap: 6px; margin: 16px 2px 0; color: #63778d; font-size: 9.5px; line-height: 1.65; }
+  .list-footnote .icon { margin-top: 1px; width: 13px; height: 13px; flex: none; }
+
+  /* ── wizard ────────────────────────────────────────────────────────── */
+  .stepper { display: flex; gap: 5px; padding: 0 2px 14px; }
+  .stepper span { flex: 1; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .09); overflow: hidden; }
+  .stepper span.done { background: rgba(169, 195, 255, .58); }
+  .stepper span.active { background: var(--accent); box-shadow: 0 0 10px rgba(169, 195, 255, .45); }
+  .step-head { padding: 2px 2px 14px; }
+  .step-kicker { color: var(--accent); font-size: 9.5px; font-weight: 700; letter-spacing: .16em; }
+  .step-head h3 { margin: 6px 0 0; color: #f4f8fe; font-size: 23px; line-height: 1.2; letter-spacing: -.028em; font-weight: 750; }
+  .step-head p { margin: 8px 0 0; color: #8096ad; font-size: 11.5px; line-height: 1.65; }
+  .step-body { display: flex; flex-direction: column; gap: 10px; }
+  .option-list { display: flex; flex-direction: column; gap: 9px; }
+  .option-card {
+    width: 100%; display: flex; align-items: flex-start; gap: 11px; padding: 13px 12px; text-align: left;
+    border-radius: 19px; border: 1px solid rgba(190, 215, 244, .12);
+    background: linear-gradient(155deg, rgba(30, 45, 61, .66), rgba(14, 23, 34, .82));
+  }
+  .option-card.selected { border-color: rgba(169, 195, 255, .62); background: linear-gradient(155deg, rgba(169, 195, 255, .16), rgba(20, 32, 47, .9)); box-shadow: inset 0 0 0 1px rgba(169, 195, 255, .09); }
+  .option-icon { width: 39px; height: 39px; border-radius: 12px; }
+  .option-icon .icon { width: 19px; height: 19px; }
+  .option-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+  .option-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: #eff6fe; font-size: 13px; font-weight: 650; line-height: 1.35; }
+  .option-desc { color: #859bb1; font-size: 10.5px; line-height: 1.6; }
+  .option-foot { color: #6f879d; font-size: 9.5px; line-height: 1.5; }
+  .badge { display: inline-flex; align-items: center; min-height: 18px; padding: 1px 6px; border-radius: 6px; font-size: 8px; font-weight: 700; letter-spacing: .04em; }
+  .badge.accent { color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(169, 195, 255, .14); }
+  .badge.amber { color: var(--amber); background: rgba(241, 194, 127, .1); border: 1px solid rgba(241, 194, 127, .14); }
+  .badge.muted { color: #aab9ca; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .06); }
+  .radio-mark { flex: none; width: 21px; height: 21px; margin-top: 1px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .22); color: var(--accent-ink); }
+  .radio-mark.checked { border-color: var(--accent); background: var(--accent); }
+  .radio-mark .icon { width: 13px; height: 13px; stroke-width: 2.4; }
+  .helper-note { display: flex; gap: 9px; align-items: flex-start; padding: 11px 12px; border-radius: 14px; color: #8da5bd; background: rgba(169, 195, 255, .055); border: 1px solid rgba(169, 195, 255, .10); font-size: 10.5px; line-height: 1.65; }
+  .helper-note .icon { margin-top: 1px; width: 14px; height: 14px; color: var(--accent); flex: none; }
+  .form-card { padding: 13px 12px 12px; border-radius: 19px; background: rgba(255, 255, 255, .037); border: 1px solid rgba(190, 215, 244, .10); }
+  .form-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+  .form-card-head h4 { margin: 2px 0 0; color: #eaf3fd; font-size: 13px; font-weight: 650; }
+  .field-kicker { color: #6f89a2; font-size: 8.5px; font-weight: 700; letter-spacing: .12em; }
+  .segmented { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: rgba(2, 8, 14, .38); border: 1px solid rgba(255, 255, 255, .065); }
+  .segmented button { padding: 5px 9px; border-radius: 8px; color: #7d93aa; font-size: 10px; font-weight: 600; white-space: nowrap; }
+  .segmented button.active { color: var(--accent-ink); background: var(--accent); }
+  .segmented.two { display: flex; }
+  .segmented.two button { flex: 1; padding: 7px 8px; font-size: 10px; white-space: normal; line-height: 1.35; }
+  .ok-badge { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--mint); font-size: 9px; font-weight: 600; white-space: nowrap; }
+  .ok-badge .icon { width: 12px; height: 12px; stroke-width: 2.3; }
+  .path-card { display: flex; align-items: center; gap: 9px; padding: 9px; border-radius: 13px; background: rgba(3, 9, 15, .27); border: 1px solid rgba(255, 255, 255, .045); }
+  .path-icon { flex: none; width: 31px; height: 31px; display: grid; place-items: center; border-radius: 10px; color: #b8cdff; background: rgba(126, 164, 255, .13); }
+  .path-icon .icon { width: 16px; height: 16px; }
+  .path-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .path-main b { color: #dce9f7; font-size: 11.5px; font-weight: 620; }
+  .path-main small { color: #758ca2; font-size: 9.5px; }
+  .card-hint { display: flex; gap: 5px; margin: 10px 1px 0; color: #6f849a; font-size: 9.5px; line-height: 1.6; }
+  .card-hint .icon { margin-top: 1px; width: 12px; height: 12px; flex: none; color: #8299b0; }
+  .card-hint:not(:has(.icon)) { display: block; }
+  .folder-list { display: flex; flex-direction: column; gap: 6px; margin-top: 9px; }
+  .folder-row { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 10px; text-align: left; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .06); background: rgba(2, 8, 14, .22); }
+  .folder-row.selected { border-color: rgba(169, 195, 255, .31); background: rgba(169, 195, 255, .075); }
+  .check-box { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 6px; border: 1.5px solid rgba(255, 255, 255, .22); color: var(--accent-ink); }
+  .folder-row.selected .check-box { border-color: var(--accent); background: var(--accent); }
+  .check-box .icon { width: 11px; height: 11px; stroke-width: 2.7; }
+  .folder-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .folder-main b { color: #c8d8e9; font-size: 10.5px; font-weight: 570; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .folder-main small { color: #6f849a; font-size: 9px; }
+  .switch-row { display: flex; align-items: center; gap: 11px; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, .055); }
+  .switch-row:last-child { border-bottom: 0; padding-bottom: 2px; }
+  .switch-row:first-child { padding-top: 2px; }
+  .switch-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .switch-copy b { color: #d5e3f2; font-size: 11px; font-weight: 570; }
+  .switch-copy small { color: #6e8499; font-size: 9.2px; line-height: 1.5; }
+  .switch { position: relative; flex: none; width: 37px; height: 22px; border-radius: 20px; background: rgba(255, 255, 255, .15); transition: background .2s ease; }
+  .switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #dce8f5; box-shadow: 0 2px 5px rgba(0, 0, 0, .3); transition: transform .2s ease, background .2s ease; }
+  .switch.on { background: var(--accent); }
+  .switch.on::after { transform: translateX(15px); background: #0c1727; }
+  .sub-block { margin-top: 12px; padding-top: 11px; border-top: 1px solid rgba(255, 255, 255, .055); }
+  .mini-label { margin-bottom: 6px; color: #7e95ac; font-size: 9.5px; }
+  .field-error { margin-top: 8px; color: var(--danger); font-size: 10px; }
+  .field-row { width: 100%; display: flex; align-items: center; gap: 9px; margin-top: 9px; padding: 9px 10px; text-align: left; border-radius: 13px; border: 1px solid rgba(255, 255, 255, .07); background: rgba(2, 8, 14, .23); }
+  .field-row:hover { border-color: rgba(169, 195, 255, .3); background: rgba(169, 195, 255, .055); }
+  .field-icon { flex: none; width: 29px; height: 29px; display: grid; place-items: center; color: #a9c3ff; border-radius: 9px; background: rgba(126, 164, 255, .1); }
+  .field-icon .icon { width: 15px; height: 15px; }
+  .field-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .field-main small { color: #6f879e; font-size: 9px; }
+  .field-main b { color: #c8dbef; font-size: 10.5px; font-weight: 570; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .field-cta { flex: none; color: var(--accent); font-size: 10px; font-weight: 600; }
+  .choice-label { margin: 5px 2px -1px; color: #9eb1c5; font-size: 10.5px; font-weight: 600; }
+  .storage-card { padding: 12px 12px; }
+  .release-note { padding: 11px 12px; border-radius: 14px; background: rgba(137, 232, 199, .045); border: 1px solid rgba(137, 232, 199, .12); display: flex; flex-direction: column; gap: 7px; }
+  .release-line { display: flex; align-items: flex-start; gap: 6px; color: #88a99f; font-size: 10px; line-height: 1.55; }
+  .release-line .icon { width: 12px; height: 12px; margin-top: 2px; color: var(--mint); flex: none; stroke-width: 2.2; }
+  .release-line b { color: #c8eee2; font-weight: 600; }
+  .safety-card { padding: 13px 12px 11px; border-radius: 19px; background: linear-gradient(155deg, rgba(137, 232, 199, .06), rgba(17, 27, 38, .58)); border: 1px solid rgba(137, 232, 199, .11); }
+  .safety-card-head { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+  .safety-card-head .safety-icon { width: 31px; height: 31px; border-radius: 10px; }
+  .safety-card-head .safety-icon .icon { width: 16px; height: 16px; }
+  .safety-card-head b { display: block; color: #ccefe2; font-size: 11.5px; font-weight: 650; }
+  .safety-card-head small { display: block; margin-top: 1px; color: #75948f; font-size: 9px; }
+  .safety-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 7px; }
+  .safety-list li { display: flex; gap: 7px; align-items: flex-start; color: #8eaa9f; font-size: 10px; line-height: 1.55; }
+  .safety-list li .icon { width: 12px; height: 12px; margin-top: 2px; color: var(--mint); flex: none; stroke-width: 2.3; }
+  .safety-list li b { color: #cdebe1; font-weight: 600; }
+  .link-btn { display: inline-flex; align-items: center; gap: 2px; margin-top: 10px; padding: 2px 0; color: var(--mint); font-size: 10px; font-weight: 600; }
+  .link-btn .icon { width: 12px; height: 12px; }
+  .more-toggle { width: 100%; display: flex; align-items: center; gap: 7px; padding: 11px 2px 3px; color: #9bb0c5; font-size: 10.5px; font-weight: 600; text-align: left; }
+  .more-toggle > .icon:first-child { width: 14px; height: 14px; color: #8198ae; }
+  .more-toggle .more-summary { margin-left: auto; color: #677d93; font-size: 9.5px; font-weight: 500; }
+  .more-toggle .chevron { width: 13px; height: 13px; color: #758ba1; transition: transform .2s ease; }
+  .more-toggle.open .chevron { transform: rotate(90deg); }
+  .advanced-panel { margin-top: 3px; padding: 4px 12px 9px; border-radius: 15px; background: rgba(2, 8, 14, .26); border: 1px solid rgba(255, 255, 255, .055); }
+  .info-card { display: flex; gap: 10px; align-items: flex-start; color: #8ea4b9; font-size: 10.5px; line-height: 1.65; }
+  .info-card .info-icon { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px; color: var(--accent); background: var(--accent-soft); }
+  .info-card .info-icon .icon { width: 16px; height: 16px; }
+  .info-card b { display: block; margin-bottom: 2px; color: #d7e5f4; font-size: 11.5px; font-weight: 620; }
+  .toggle-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .toggle-main { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .rule-icon { width: 32px; height: 32px; border-radius: 10px; }
+  .rule-icon.accent { color: var(--accent); background: var(--accent-soft); border-color: rgba(169, 195, 255, .12); }
+  .rule-icon.mint { color: var(--mint); background: var(--mint-soft); border-color: rgba(137, 232, 199, .12); }
+  .rule-icon.amber { color: var(--amber); background: rgba(241, 194, 127, .09); border-color: rgba(241, 194, 127, .11); }
+  .rule-icon.violet { color: #dac3ff; background: rgba(181, 148, 255, .1); border-color: rgba(181, 148, 255, .12); }
+  .rule-icon .icon { width: 16px; height: 16px; }
+  .toggle-main b { display: block; color: #e5effa; font-size: 12px; font-weight: 620; }
+  .toggle-main small { display: block; margin-top: 2px; color: #71879d; font-size: 9.5px; line-height: 1.45; }
+  .schedule-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .schedule-card { position: relative; min-height: 82px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; padding: 11px 11px; text-align: left; border-radius: 16px; border: 1px solid rgba(190, 215, 244, .11); background: rgba(255, 255, 255, .035); }
+  .schedule-card.selected { border-color: rgba(169, 195, 255, .58); background: rgba(169, 195, 255, .11); }
+  .schedule-card > .icon { width: 18px; height: 18px; color: #92abca; }
+  .schedule-card.selected > .icon { color: var(--accent); }
+  .schedule-card b { color: #dce9f7; font-size: 11.5px; font-weight: 620; }
+  .schedule-card small { color: #71879c; font-size: 9px; line-height: 1.35; }
+  .sched-badge { position: absolute; top: 8px; right: 8px; color: var(--accent); font-size: 8px; font-weight: 700; }
+  .conditions-card .form-card-head { margin-bottom: 4px; }
+  .tiny-note { margin: 1px 2px 0; color: #63778d; font-size: 9.5px; line-height: 1.65; }
+  .name-field { display: flex; flex-direction: column; gap: 6px; }
+  .name-field span { color: #8ba0b7; font-size: 10px; font-weight: 600; letter-spacing: .03em; }
+  .name-field input { width: 100%; height: 45px; padding: 0 13px; border-radius: 14px; color: #eef6ff; background: rgba(2, 8, 14, .32); border: 1px solid rgba(255, 255, 255, .11); outline: none; font-size: 13px; font-weight: 600; }
+  .name-field input:focus { border-color: rgba(169, 195, 255, .58); box-shadow: 0 0 0 3px rgba(169, 195, 255, .09); }
+  .summary-card { padding: 13px 12px 4px; border-radius: 20px; background: linear-gradient(160deg, rgba(28, 43, 59, .7), rgba(13, 22, 33, .86)); border: 1px solid rgba(190, 215, 244, .12); }
+  .summary-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px; color: #dce9f7; font-size: 10px; font-weight: 650; letter-spacing: .03em; }
+  .summary-head .icon { width: 13px; height: 13px; color: var(--mint); }
+  .summary-badge { color: var(--mint); font-size: 8.5px; font-weight: 600; }
+  .summary-row { display: flex; gap: 9px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+  .summary-row:last-child { border-bottom: 0; }
+  .summary-icon { flex: none; width: 27px; height: 27px; margin-top: 1px; display: grid; place-items: center; border-radius: 9px; color: #a6c1fb; background: rgba(126, 164, 255, .11); }
+  .summary-icon .icon { width: 14px; height: 14px; }
+  .summary-main { flex: 1; min-width: 0; }
+  .summary-label { color: #70869c; font-size: 9px; }
+  .summary-value { margin-top: 2px; color: #d5e4f3; font-size: 11.5px; font-weight: 620; line-height: 1.4; overflow-wrap: anywhere; }
+  .summary-sub { margin-top: 3px; color: #758ba1; font-size: 9.5px; line-height: 1.5; overflow-wrap: anywhere; }
+  .wizard-footer { position: sticky; bottom: 0; z-index: 12; display: flex; gap: 9px; margin: 13px -18px 0; padding: 12px 18px 10px; background: linear-gradient(180deg, rgba(9, 15, 22, 0), rgba(9, 15, 22, .88) 26%, rgba(9, 15, 22, .99) 60%); }
+  .wizard-footer .btn { flex: 1; }
+  .wizard-footer .btn.ghost { flex: 0 0 auto; padding: 0 14px; }
+
+  /* ── detail ────────────────────────────────────────────────────────── */
+  .hero-card { position: relative; overflow: hidden; padding: 15px 14px 14px; border-radius: 24px; border: 1px solid rgba(190, 215, 244, .13); background: linear-gradient(155deg, rgba(35, 53, 72, .88), rgba(14, 23, 34, .92)); box-shadow: 0 18px 40px rgba(0, 0, 0, .22), inset 0 1px rgba(255, 255, 255, .04); }
+  .hero-card::before { content: ""; position: absolute; top: -80px; right: -60px; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle, rgba(169, 195, 255, .19), transparent 65%); pointer-events: none; }
+  .hero-top { position: relative; display: flex; align-items: flex-start; gap: 10px; }
+  .hero-icon { width: 43px; height: 43px; border-radius: 14px; }
+  .hero-icon .icon { width: 21px; height: 21px; }
+  .hero-title { flex: 1; min-width: 0; }
+  .hero-title h3 { margin: 1px 0 0; color: #f4f8ff; font-size: 18px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+  .hero-title p { margin: 4px 0 0; color: #7f96ad; font-size: 10px; }
+  .plan-state { flex: none; padding: 4px 7px; border-radius: 8px; color: var(--mint); background: var(--mint-soft); border: 1px solid rgba(137, 232, 199, .13); font-size: 8.5px; font-weight: 650; white-space: nowrap; }
+  .plan-state.new { color: var(--amber); background: rgba(241, 194, 127, .09); border-color: rgba(241, 194, 127, .13); }
+  .route-visual { display: flex; align-items: stretch; gap: 6px; margin: 14px 0 12px; padding: 9px; border-radius: 16px; background: rgba(2, 8, 13, .28); border: 1px solid rgba(255, 255, 255, .055); }
+  .route-node { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 2px; }
+  .node-icon { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; }
+  .node-icon.local { color: #b9cdff; background: rgba(126, 164, 255, .12); }
+  .node-icon.remote { color: #9be8d0; background: rgba(137, 232, 199, .10); }
+  .node-icon .icon { width: 15px; height: 15px; }
+  .node-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .node-text em { color: #627a91; font-size: 8px; font-style: normal; font-weight: 600; letter-spacing: .08em; }
+  .node-text b { color: #c9daec; font-size: 9.5px; font-weight: 570; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .route-arrow { flex: none; display: grid; place-items: center; color: #718aa2; }
+  .route-arrow .icon { width: 15px; height: 15px; }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-bottom: 12px; color: #758ca2; font-size: 9.5px; }
+  .meta-item { display: inline-flex; align-items: center; gap: 4px; }
+  .meta-item .icon { width: 12px; height: 12px; }
+  .hero-cta { width: 100%; }
+  .callout { display: flex; gap: 9px; align-items: flex-start; margin-top: 10px; padding: 11px 12px; border-radius: 15px; background: rgba(169, 195, 255, .06); border: 1px solid rgba(169, 195, 255, .13); color: #8fa8c2; font-size: 10px; line-height: 1.6; }
+  .callout .icon { width: 15px; height: 15px; color: var(--accent); margin-top: 1px; flex: none; }
+  .callout b { color: #cadcf2; font-weight: 600; }
+  .detail-section { margin-top: 19px; }
+  .rule-list { display: grid; gap: 8px; }
+  .rule-card { display: flex; align-items: flex-start; gap: 9px; padding: 12px 11px; border-radius: 17px; background: rgba(255, 255, 255, .036); border: 1px solid rgba(190, 215, 244, .085); }
+  .rule-main { flex: 1; min-width: 0; }
+  .rule-label { color: #6f859b; font-size: 9px; }
+  .rule-value { margin-top: 2px; color: #d5e5f5; font-size: 11.5px; font-weight: 620; line-height: 1.4; overflow-wrap: anywhere; }
+  .rule-sub { margin-top: 3px; color: #748ba1; font-size: 9.5px; line-height: 1.55; overflow-wrap: anywhere; }
+  .rule-action { flex: none; align-self: center; padding: 6px 8px; border-radius: 9px; color: var(--accent); background: rgba(169, 195, 255, .075); border: 1px solid rgba(169, 195, 255, .11); font-size: 9px; font-weight: 600; white-space: nowrap; }
+  .rule-action:hover { background: rgba(169, 195, 255, .14); }
+  .result-card { display: flex; align-items: center; gap: 9px; margin-top: 9px; padding: 11px 12px; border-radius: 16px; background: rgba(137, 232, 199, .04); border: 1px solid rgba(137, 232, 199, .09); }
+  .result-icon { flex: none; width: 29px; height: 29px; display: grid; place-items: center; border-radius: 10px; color: var(--mint); background: var(--mint-soft); }
+  .result-icon .icon { width: 15px; height: 15px; }
+  .result-main { flex: 1; min-width: 0; }
+  .result-main b { display: block; color: #bfe7da; font-size: 10.5px; font-weight: 600; line-height: 1.4; }
+  .result-main small { display: block; margin-top: 2px; color: #70928b; font-size: 9px; }
+  .detail-actions { display: grid; gap: 8px; margin-top: 16px; }
+  .detail-actions .btn { width: 100%; }
+
+  /* ── sheets / overlays ─────────────────────────────────────────────── */
+  .scrim { position: absolute; inset: 0; z-index: 40; background: rgba(0, 0, 0, .58); opacity: 0; pointer-events: none; transition: opacity .22s ease; backdrop-filter: blur(2px); }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 50; max-height: 84%; display: flex; flex-direction: column; border-radius: 28px 28px 0 0; background: linear-gradient(180deg, #172533, #0e1822 88%); border: 1px solid rgba(190, 215, 244, .14); border-bottom: 0; box-shadow: 0 -22px 50px rgba(0, 0, 0, .45); transform: translateY(105%); transition: transform .26s cubic-bezier(.22, .8, .28, 1); }
+  .sheet.open { transform: translateY(0); }
+  .sheet-handle { flex: none; width: 38px; height: 4px; margin: 8px auto 3px; border-radius: 10px; background: rgba(255, 255, 255, .2); }
+  .sheet-head { flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 8px 16px 10px; }
+  .sheet-title-wrap { flex: 1; min-width: 0; }
+  .sheet-title-wrap h3 { margin: 0; color: #f1f7fe; font-size: 16px; font-weight: 700; line-height: 1.3; }
+  .sheet-subtitle { margin-top: 3px; color: #7d93a9; font-size: 10px; line-height: 1.5; }
+  .sheet-head .icon-btn { width: 30px; height: 30px; margin-top: -2px; }
+  .sheet-body { min-height: 0; overflow-y: auto; padding: 0 16px 14px; scrollbar-width: none; }
+  .sheet-body::-webkit-scrollbar { display: none; }
+  .sheet-foot { flex: none; display: flex; gap: 8px; padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid rgba(255, 255, 255, .06); background: rgba(11, 19, 28, .85); }
+  .sheet-foot .btn { flex: 1; }
+  .sheet-intro { margin-bottom: 10px; color: #869db4; font-size: 10.5px; line-height: 1.65; }
+  .path-list, .cloud-list { display: flex; flex-direction: column; gap: 6px; }
+  .path-option { display: flex; align-items: center; gap: 9px; width: 100%; padding: 11px; text-align: left; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .065); background: rgba(2, 8, 14, .24); }
+  .path-option.selected { border-color: rgba(169, 195, 255, .45); background: rgba(169, 195, 255, .08); }
+  .path-option-icon { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: #a9c3ff; background: rgba(126, 164, 255, .1); }
+  .path-option-icon .icon { width: 15px; height: 15px; }
+  .path-option-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .path-option-main b { color: #d3e3f4; font-size: 11.5px; font-weight: 600; overflow-wrap: anywhere; }
+  .path-option-main small { color: #70879e; font-size: 9.5px; }
+  .path-option-cta { flex: none; color: var(--accent); }
+  .path-option-cta .icon { width: 15px; height: 15px; }
+  .cloud-item { display: flex; align-items: center; gap: 9px; padding: 10px; border-radius: 14px; background: rgba(2, 8, 14, .24); border: 1px solid rgba(255, 255, 255, .06); }
+  .cloud-icon { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; color: #a9c3ff; background: var(--accent-soft); }
+  .cloud-icon .icon { width: 16px; height: 16px; }
+  .cloud-main { flex: 1; min-width: 0; }
+  .cloud-main b { display: block; color: #d7e6f5; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cloud-main small { display: block; margin-top: 2px; color: #748ba1; font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cloud-actions { flex: none; display: flex; gap: 5px; }
+  .round-action { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 50%; color: #a6c1fd; background: rgba(169, 195, 255, .09); border: 1px solid rgba(169, 195, 255, .12); }
+  .round-action .icon { width: 14px; height: 14px; }
+  .empty-cloud { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 12px 26px; text-align: center; }
+  .empty-icon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 17px; color: #8aa6ca; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .07); }
+  .empty-icon .icon { width: 22px; height: 22px; }
+  .empty-cloud b { color: #c5d7e9; font-size: 12px; font-weight: 600; }
+  .empty-cloud p { margin: 0; max-width: 240px; color: #73899f; font-size: 10px; line-height: 1.6; }
+  .safety-sheet-list { display: flex; flex-direction: column; gap: 9px; }
+  .safety-sheet-item { display: flex; gap: 9px; align-items: flex-start; padding: 11px; border-radius: 14px; background: rgba(255, 255, 255, .035); border: 1px solid rgba(190, 215, 244, .08); color: #8ca3b9; font-size: 10.5px; line-height: 1.62; }
+  .safety-sheet-item .icon { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--mint); }
+  .safety-sheet-item b { color: #d4e8f7; font-weight: 600; }
+  .sheet-note { margin-top: 11px; color: #6e849a; font-size: 9.5px; line-height: 1.65; }
+  .sheet .btn { min-height: 43px; }
+
+  .sync-summary { display: flex; align-items: center; gap: 10px; padding: 11px; margin-bottom: 11px; border-radius: 15px; background: rgba(2, 8, 14, .25); border: 1px solid rgba(255, 255, 255, .06); }
+  .sync-summary-icon { flex: none; width: 33px; height: 33px; display: grid; place-items: center; border-radius: 11px; color: var(--accent); background: var(--accent-soft); }
+  .sync-summary-icon .icon { width: 17px; height: 17px; }
+  .sync-summary-main { flex: 1; min-width: 0; }
+  .sync-summary-main b { display: block; color: #dbe9f8; font-size: 11.5px; font-weight: 620; overflow-wrap: anywhere; }
+  .sync-summary-main small { display: block; margin-top: 2px; color: #73899f; font-size: 9.5px; line-height: 1.5; }
+  .sync-steps { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+  .sync-step { display: flex; align-items: center; gap: 8px; color: #6e849a; font-size: 10.5px; }
+  .step-dot { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .055); border: 1px solid rgba(255, 255, 255, .08); color: #73899f; }
+  .step-dot .icon { width: 11px; height: 11px; stroke-width: 2.5; }
+  .sync-step.done { color: #a8c5be; }
+  .sync-step.done .step-dot { color: var(--mint); background: var(--mint-soft); border-color: rgba(137, 232, 199, .16); }
+  .sync-step.active { color: #d6e5f5; }
+  .sync-step.active .step-dot { color: var(--accent); background: var(--accent-soft); border-color: rgba(169, 195, 255, .2); }
+  .step-pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse-dot 1.1s ease-in-out infinite; }
+  @keyframes pulse-dot { 0%, 100% { opacity: .45; transform: scale(.75); } 50% { opacity: 1; transform: scale(1.15); } }
+  .sync-step-sub { display: block; margin-top: 2px; color: #667c92; font-size: 9.5px; }
+  .sync-progress-wrap { margin: 16px 0 2px; }
+  .sync-progress { height: 6px; border-radius: 10px; overflow: hidden; background: rgba(255, 255, 255, .07); }
+  .sync-progress > i { display: block; height: 100%; border-radius: 10px; background: linear-gradient(90deg, #8eb4ff, #8de7c7); transition: width .35s ease; }
+  .sync-caption { display: flex; justify-content: space-between; margin-top: 6px; color: #6f869c; font-size: 9.5px; }
+  .sync-result { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 13px 6px 4px; text-align: center; }
+  .result-badge { width: 47px; height: 47px; display: grid; place-items: center; border-radius: 17px; color: var(--mint); background: var(--mint-soft); border: 1px solid rgba(137, 232, 199, .15); }
+  .result-badge .icon { width: 23px; height: 23px; }
+  .sync-result b { color: #d9f2e8; font-size: 13px; font-weight: 650; }
+  .sync-result p { margin: 0; max-width: 280px; color: #8098ae; font-size: 10.5px; line-height: 1.65; }
+
+  .toast { position: absolute; z-index: 80; left: 50%; bottom: 78px; max-width: calc(100% - 38px); padding: 9px 13px; border-radius: 12px; color: #f1f7ff; background: rgba(20, 32, 46, .97); border: 1px solid rgba(190, 215, 244, .18); box-shadow: 0 14px 34px rgba(0, 0, 0, .45); font-size: 10.5px; line-height: 1.45; text-align: center; opacity: 0; pointer-events: none; transform: translate(-50%, 8px); transition: opacity .18s ease, transform .18s ease; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .phone-hint { margin-top: 14px; max-width: 390px; color: #607389; font-size: 10px; line-height: 1.65; text-align: center; }
+
+  @media (max-width: 1040px) {
+    .stage { grid-template-columns: 1fr; gap: 30px; padding-top: 26px; }
+    .brief { order: 2; max-width: 720px; }
+    .preview { order: 1; position: static; }
+    .eyebrow { margin-top: 22px; }
+    .brief-h1 { font-size: clamp(34px, 8vw, 52px); }
+  }
+  @media (max-width: 680px) {
+    .stage { padding: 10px 10px 30px; gap: 22px; }
+    .brief { padding: 8px 8px 0; }
+    .preview-top { max-width: none; padding: 0 4px; margin-bottom: 8px; }
+    .phone-shell { width: min(var(--phone-w), 100%); margin-inline: auto; }
+    .phone { width: 100%; height: min(844px, calc(100dvh - 52px)); min-height: 600px; border-radius: 36px; box-shadow: 0 0 0 5px #111820, 0 0 0 6px rgba(255,255,255,.075), inset 0 0 0 1px rgba(255,255,255,.06); }
+    .phone::before { width: 92px; height: 24px; top: 8px; }
+    .phone-hint { display: none; }
+    .principles, .research-grid { grid-template-columns: 1fr; }
+    .brief-note { margin-bottom: 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .001ms !important; animation-duration: .001ms !important; }
+  }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="icon-defs" aria-hidden="true">
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 7h-6V1"/><path d="M4 17h6v6"/><path d="M4.6 7.5A8.2 8.2 0 0119 7l1 4"/><path d="M19.4 16.5A8.2 8.2 0 015 17l-1-4"/></symbol>
+  <symbol id="i-cloud-upload" viewBox="0 0 24 24"><path d="M16 16l-4-4-4 4M12 12v9"/><path d="M20.4 18.4A5 5 0 0018 9h-1.3A7.5 7.5 0 103 16.2"/></symbol>
+  <symbol id="i-cloud-download" viewBox="0 0 24 24"><path d="M8 17l4 4 4-4M12 12v9"/><path d="M20.4 18.4A5 5 0 0018 9h-1.3A7.5 7.5 0 103 16.2"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 109 20h9a5 5 0 000-10z"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M11 6.5h6M11 17.5h6"/></symbol>
+  <symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.6"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21a2 2 0 004 0"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.5a11 11 0 0114 0M1.4 9a16 16 0 0121.2 0M8.5 16.1a6 6 0 017 0"/><path d="M12 20h.01"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 17l.7 2.3L22 20l-2.3.7L19 23l-.7-2.3L16 20l2.3-.7L19 17z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h6M14 6h6M4 12h11M19 12h1M4 18h3M11 18h9"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></symbol>
+  <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8.5" ry="3"/><path d="M3.5 5v6c0 1.7 3.8 3 8.5 3s8.5-1.3 8.5-3V5"/><path d="M3.5 11v6c0 1.7 3.8 3 8.5 3s8.5-1.3 8.5-3v-6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 8v6l-4-2v-4L4 5z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 018 0v3"/></symbol>
+</svg>
+
+<div class="stage">
+  <aside class="brief">
+    <div class="brand">
+      <span class="brand-mark"><svg class="icon"><use href="#i-music"></use></svg></span>
+      <span>CatClaw Music</span><span class="brand-sep">/</span><span class="brand-soft">同步方案重构</span>
+    </div>
+    <div class="eyebrow">SYNC PLAN · GUIDED SETUP</div>
+    <h1 class="brief-h1">同步方案，<br><em>一步步</em>配好。</h1>
+    <p class="lede">
+      把原来一张塞满开关的「同步文件夹」表单，改成会问问题的引导式「同步方案」。先问你想做什么，再问放哪里、怎么保护、什么时候跑；危险规则默认关闭，创建前用一张能看懂的摘要确认，不再让人自己脑补“权威源”和“释放空间”的后果。
+    </p>
+
+    <div class="principles">
+      <div class="principle">
+        <span class="num">01</span>
+        <div><b>先选目的，再定方向</b><p>备份、下载、双向是三种明确方案，不再用“权威源”让用户推导“删了会怎样”。</p></div>
+      </div>
+      <div class="principle">
+        <span class="num">02</span>
+        <div><b>释放空间 ≠ 删除</b><p>上传并校验成功后才释放手机歌文件；保留索引与云端条目，按需在线播放或再下载。</p></div>
+      </div>
+      <div class="principle">
+        <span class="num">03</span>
+        <div><b>安全默认退出自动流程</b><p>首次同步只合并；自动同步永不删 NAS；冲突保留副本；删除 NAS 只能手动确认。</p></div>
+      </div>
+      <div class="principle">
+        <span class="num">04</span>
+        <div><b>按天 / 周 / 月，不追着每小时跑</b><p>新歌入库合并触发，Wi‑Fi/充电条件可选；后台可能被系统延后，随时可手动同步。</p></div>
+      </div>
+    </div>
+
+    <section class="research">
+      <div class="research-head">主流 NAS 的做法，以及这版原型借了什么</div>
+      <div class="research-grid">
+        <article class="research-card">
+          <div class="research-top"><b>Synology Drive Client</b><span class="src-tag">商业 · 桌面</span></div>
+          <p>同步任务分双向、单向上传、单向下载；On-demand Sync 可按需取文件。单向上传可勾选“本机删除时在服务器保留文件”。</p>
+        </article>
+        <article class="research-card">
+          <div class="research-top"><b>QNAP Qsync</b><span class="src-tag">商业 · 手机/桌面</span></div>
+          <p>单双向同步之外，Space-Saving Mode 区分“始终可用 / 本机可用 / 仅 NAS”；Smart Delete 可让 NAS 保留全部副本。</p>
+        </article>
+        <article class="research-card">
+          <div class="research-top"><b>Syncthing</b><span class="src-tag mint">开源</span></div>
+          <p>文件夹类型分 Send &amp; Receive / Send Only / Receive Only；Send Only 有 Override Changes，Receive Only 有 Revert Local Changes，方向语义直接可见。</p>
+        </article>
+        <article class="research-card">
+          <div class="research-top"><b>rclone bisync</b><span class="src-tag mint">开源</span></div>
+          <p>用上次同步清单作基线；<code>--max-delete</code> 默认 50% 超限即中止，空目录/配置变更会防误删；首轮 <code>--resync</code> 只做并集；冲突默认保留两份。</p>
+        </article>
+        <article class="research-card">
+          <div class="research-top"><b>Nextcloud</b><span class="src-tag mint">开源</span></div>
+          <p>Virtual Files 支持按文件保留或逐出本地副本；逐出不等于删条目，打开时再水合。OneDrive Files On-Demand 是同一类交互。</p>
+        </article>
+        <article class="research-card">
+          <div class="research-top"><b>这版原型的选择</b><span class="src-tag">取舍</span></div>
+          <p>保留“先选模式 + 安全默认 + 基线”的主流骨架；把释放空间改成索引/云端条目；方向、存储、删除保护和计划拆开；双向同步标为高级。</p>
+        </article>
+      </div>
+      <div class="refs">
+        参考：
+        <a href="https://kb.synology.com/en-us/DSM/help/SynologyDriveClient/synologydriveclient?version=7" target="_blank" rel="noreferrer">Synology Drive Client</a> ·
+        <a href="https://www.qnap.com.cn/zh-cn/how-to/tutorial/article/%E5%A6%82%E4%BD%95%E4%BD%BF%E7%94%A8-qsync-%E5%9C%A8-nas-%E5%92%8C%E5%85%B6%E4%BB%96%E8%AE%BE%E5%A4%87%E4%B9%8B%E9%97%B4%E5%90%8C%E6%AD%A5%E6%96%87%E4%BB%B6" target="_blank" rel="noreferrer">Qsync</a> ·
+        <a href="https://docs.syncthing.net/users/foldertypes.html" target="_blank" rel="noreferrer">Syncthing Folder Types</a> ·
+        <a href="https://rclone.org/bisync/" target="_blank" rel="noreferrer">rclone bisync</a> ·
+        <a href="https://github.com/nextcloud/documentation/blob/9334da84c9c50c57c93fda79a035ae548bbd6cfe/user_manual/desktop/macosvfs.rst" target="_blank" rel="noreferrer">Nextcloud Virtual Files</a>
+      </div>
+    </section>
+
+    <div class="brief-note">
+      <b>HTML 原型范围：</b>同步方案列表 → 5 步引导 → 方案详情 → 首次同步演示 → 云端条目索引 / 安全规则。这里只做界面与交互验证，不改 Android 代码，也不连接真实 NAS；双向同步是设计预留，需要后端同步引擎支持。
+    </div>
+  </aside>
+
+  <main class="preview">
+    <div class="preview-top">
+      <span class="preview-pill">可交互原型 · 手机视图</span>
+      <button type="button" class="reset-btn" data-action="reset-demo">重置演示</button>
+    </div>
+    <div class="phone-shell">
+      <div class="phone" id="phone">
+        <div class="island"></div>
+        <div class="statusbar">
+          <span class="status-time">9:41</span>
+          <div class="status-icons">
+            <span class="signal-bars"><i></i><i></i><i></i><i></i></span>
+            <span class="net-label">5G</span>
+            <span class="battery"><i></i></span>
+          </div>
+        </div>
+        <div class="screen" id="screen">
+          <div id="viewList" class="view"></div>
+          <div id="viewWizard" class="view hidden"></div>
+          <div id="viewDetail" class="view hidden"></div>
+        </div>
+        <div class="scrim" id="scrim"></div>
+        <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-hidden="true"></div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <p class="phone-hint">点「新建同步方案」走一遍引导，或点方案卡片进入详情。</p>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const screenEl = $('#screen');
+  const sheetEl = $('#sheet');
+  const scrimEl = $('#scrim');
+  const toastEl = $('#toast');
+  let toastTimer = null;
+
+  const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+  const clone = (value) => JSON.parse(JSON.stringify(value));
+  const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+
+  const MODES = {
+    backup: {
+      label: '备份到 NAS',
+      short: '上传',
+      icon: 'cloud-upload',
+      badge: { text: '推荐', cls: 'accent' },
+      desc: '把手机里的音乐上传到 NAS 保存，NAS 上其他文件不受影响。',
+      foot: '可开启「上传后释放手机空间」',
+      heroDesc: '手机 → NAS，只读取手机文件',
+    },
+    download: {
+      label: '从 NAS 下载',
+      short: '下载',
+      icon: 'cloud-download',
+      desc: '把 NAS 里的音乐下载到手机，离线也能播放。',
+      foot: '不会修改 NAS 上的文件',
+      heroDesc: 'NAS → 手机，离线可听',
+    },
+    twoway: {
+      label: '双向同步',
+      short: '双向',
+      icon: 'sync',
+      badge: { text: '高级', cls: 'amber' },
+      desc: '手机和 NAS 两边的修改会合并，同名冲突保留副本。',
+      foot: '需要明确冲突规则 · 后端引擎待支持',
+      heroDesc: '两边互相同步，冲突保留两份',
+    },
+  };
+
+  const MODE_HELP = {
+    backup: '适合手机空间有限、NAS 作为音乐主库的场景。下一步再选手机上的内容和 NAS 目录。',
+    download: '适合只在手机听部分歌，或者 NAS 是唯一曲库。全程只读取 NAS，不会改动它。',
+    twoway: '两边都会改文件时用这个；冲突默认保留两份，自动同步仍然不会删除 NAS 文件。',
+  };
+
+  const STEP_META = [
+    { key: 'mode', label: '方式' },
+    { key: 'place', label: '内容' },
+    { key: 'rules', label: '规则' },
+    { key: 'auto', label: '自动同步' },
+    { key: 'review', label: '确认' },
+  ];
+
+  const SCHEDULES = {
+    new: { label: '新歌入库后', icon: 'bell', desc: '批量扫描后合并触发' },
+    daily: { label: '每天', icon: 'sun', desc: '每天一次，低峰运行' },
+    weekly: { label: '每周', icon: 'calendar', desc: '固定一周一次' },
+    monthly: { label: '每月', icon: 'calendar', desc: '一个月一次' },
+  };
+
+  const SCHEDULE_HELP = {
+    new: '检测到新歌后不会立刻开跑：批量扫描结束后等待约 5 分钟，再合并成一次，避免导入一张专辑就触发一次同步。',
+    daily: '每天一次。自动同步只在后台欠账时运行，不会因为时间到就重传整库。',
+    weekly: '每周一次。适合曲库较大、改动不多的音乐备份。',
+    monthly: '每月一次。适合归档和低频使用的方案。',
+  };
+
+  const FOLDERS = [
+    { id: 'music', path: '内部存储/Music', short: 'Music', count: 842, size: '28.4 GB' },
+    { id: 'download', path: '内部存储/Download/Music', short: 'Download/Music', count: 376, size: '11.2 GB' },
+    { id: 'recordings', path: '内部存储/录音', short: '录音', count: 66, size: '3.0 GB' },
+  ];
+
+  const REMOTE_PATHS = [
+    { path: '/Music/手机备份', note: '和手机音乐库分开存放，推荐' },
+    { path: '/Music/手机同步', note: '适合双向同步' },
+    { path: '/Backup/手机音乐', note: '独立备份目录' },
+    { path: '/Music/收藏', note: '混合在现有收藏目录中' },
+  ];
+
+  const LAYOUT_LABELS = {
+    subfolders: '每个文件夹一个子目录',
+    merge: '合并到同一目录',
+  };
+
+  const CONFLICT_LABELS = {
+    keepBoth: '保留两份',
+    local: '手机版本优先',
+    remote: 'NAS 版本优先',
+  };
+
+  const RELEASED_SAMPLE = [
+    { title: '爱着爱着就永远', artist: '田馥甄', meta: 'WAV · 45.1 MB · 仅 NAS' },
+    { title: '晴天', artist: '周杰伦', meta: 'FLAC · 9.8 MB · 仅 NAS' },
+    { title: '小幸运', artist: '田馥甄', meta: 'MP3 · 8.2 MB · 仅 NAS' },
+  ];
+
+  const SYNC_STEPS_FIRST = [
+    { title: '读取手机索引', sub: '只列出待比较的歌曲与大小' },
+    { title: '读取 NAS 目录', sub: '现有文件不会被改动' },
+    { title: '比较差异', sub: '首次同步只合并，不删除' },
+    { title: '上传并校验', sub: '通过后才按设置释放手机文件' },
+    { title: '写入索引', sub: '记录远端位置、大小与校验值' },
+  ];
+
+  const SYNC_STEPS_NORMAL = [
+    { title: '读取上一次索引', sub: '与手机、NAS 当前状态比较' },
+    { title: '检查变化', sub: '自动同步不会删除任何文件' },
+    { title: '执行新增与更新', sub: '冲突会保留两份副本' },
+    { title: '更新索引', sub: '完成后刷新方案状态' },
+  ];
+
+  const TRIAL_NOTE = '原型演示：不会连接真实 NAS，也不会改动任何文件。';
+
+  const state = {
+    view: 'list',
+    plans: [],
+    selectedPlanId: null,
+    nextPlanId: 10,
+    wizard: { step: 1, editingId: null, draft: null, advancedOpen: false },
+    ui: {
+      sheetLocked: false,
+      syncTimer: null,
+      syncPlanId: null,
+      syncFirst: false,
+      syncSteps: [],
+      syncStep: 0,
+    },
+  };
+
+  function modeOf(item) {
+    return MODES[item && item.mode] || MODES.backup;
+  }
+
+  function folderById(id) {
+    return FOLDERS.find((folder) => folder.id === id);
+  }
+
+  function localRouteLabel(plan) {
+    if (plan.localSource === 'library') return '手机音乐库';
+    const names = plan.folders.map((id) => folderById(id)?.short || id);
+    if (names.length === 0) return '未选择文件夹';
+    return names.length === 1 ? names[0] : `${names.length} 个文件夹`;
+  }
+
+  function localDetailLabel(plan) {
+    if (plan.localSource === 'library') return '手机音乐库 · 1,284 首 · 42.6 GB';
+    if (!plan.folders.length) return '未选择文件夹';
+    return plan.folders.map((id) => folderById(id)?.path || id).join('、');
+  }
+
+  function routeText(plan) {
+    const local = localRouteLabel(plan);
+    if (plan.mode === 'download') return `NAS ${plan.remotePath} → ${local}`;
+    if (plan.mode === 'twoway') return `${local} ↔ NAS ${plan.remotePath}`;
+    return `${local} → NAS ${plan.remotePath}`;
+  }
+
+  function shortRoute(plan) {
+    const local = localRouteLabel(plan);
+    if (plan.mode === 'download') return `NAS → ${local}`;
+    if (plan.mode === 'twoway') return `${local} ↔ NAS`;
+    return `${local} → NAS`;
+  }
+
+  function conditionsText(plan) {
+    const conditions = [];
+    if (plan.wifiOnly) conditions.push('仅 Wi‑Fi');
+    if (plan.chargingOnly) conditions.push('仅充电');
+    return conditions.join(' · ');
+  }
+
+  function scheduleText(plan) {
+    if (!plan.autoSync) return '仅手动';
+    const schedule = SCHEDULES[plan.schedule]?.label || '每天';
+    return [schedule, conditionsText(plan)].filter(Boolean).join(' · ');
+  }
+
+  function scheduleShort(plan) {
+    if (!plan.autoSync) return '手动';
+    return SCHEDULES[plan.schedule]?.label || '每天';
+  }
+
+  function nextSyncFor(plan) {
+    if (!plan.autoSync) return '按需手动';
+    if (!plan.firstSyncDone) return '首次同步后按计划执行';
+    if (plan.schedule === 'new') return '等待新歌入库';
+    if (plan.schedule === 'weekly') return '下周日 04:00';
+    if (plan.schedule === 'monthly') return '下月 1 日 04:00';
+    return '明天 03:00';
+  }
+
+  function nextSyncText(plan) {
+    if (!plan.autoSync) return '按需手动';
+    if (!plan.firstSyncDone) return '首次同步后按计划执行';
+    return plan.nextSync || nextSyncFor(plan);
+  }
+
+  function storageLabel(plan) {
+    if (plan.mode === 'download') return '离线下载';
+    return plan.releaseSpace ? '释放手机空间' : '保留原文件';
+  }
+
+  function storageSub(plan) {
+    if (plan.mode === 'download') return '下载后离线可用；删除手机副本不会影响 NAS';
+    if (plan.releaseSpace) return '上传校验通过后才释放手机歌文件，点播时从 NAS 串流；需要时再下载';
+    return '手机和 NAS 各保留一份，离线可用';
+  }
+
+  function excludeText(plan) {
+    return `${plan.audioOnly ? '仅音频' : '全部文件'} · ${plan.skipHidden ? '跳过隐藏文件' : '包含隐藏文件'}`;
+  }
+
+  function layoutText(plan) {
+    if (plan.localSource === 'folders' && plan.mode !== 'download' && plan.folders.length > 1) {
+      return `多文件夹：${LAYOUT_LABELS[plan.layout] || LAYOUT_LABELS.subfolders}`;
+    }
+    return '按手机内的相对目录结构保存';
+  }
+
+  function statLineFor(plan) {
+    if (plan.statLine) return plan.statLine;
+    if (!plan.firstSyncDone) return '等待首次同步';
+    if (plan.mode === 'download') return '离线可用';
+    if (plan.releaseSpace) return plan.freedCount ? `已释放 ${plan.freedCount} 首` : '索引已建立';
+    return '保留原件';
+  }
+
+  function defaultPlanName(mode) {
+    if (mode === 'download') return 'NAS 音乐下载';
+    if (mode === 'twoway') return '手机 ↔ NAS 音乐同步';
+    return '手机音乐备份';
+  }
+
+  function defaultRemotePath(mode) {
+    return mode === 'download' ? '/Music/收藏' : '/Music/手机备份';
+  }
+
+  function defaultDraft(mode) {
+    const selectedMode = MODES[mode] ? mode : 'backup';
+    return {
+      mode: selectedMode,
+      localSource: 'library',
+      folders: ['music', 'download'],
+      includeSubfolders: true,
+      layout: 'subfolders',
+      remotePath: defaultRemotePath(selectedMode),
+      remotePathTouched: false,
+      releaseSpace: false,
+      conflict: 'keepBoth',
+      audioOnly: true,
+      skipHidden: true,
+      autoSync: true,
+      schedule: selectedMode === 'download' ? 'weekly' : 'daily',
+      wifiOnly: true,
+      chargingOnly: false,
+      name: defaultPlanName(selectedMode),
+      nameTouched: false,
+    };
+  }
+
+  function initialPlans() {
+    return [
+      {
+        id: 1,
+        name: '手机音乐备份',
+        mode: 'backup',
+        localSource: 'library',
+        folders: ['music', 'download'],
+        includeSubfolders: true,
+        layout: 'subfolders',
+        connectionName: '家里的 NAS',
+        connectionDetail: 'WebDAV · 10.0.0.12:5005',
+        remotePath: '/Music/手机备份',
+        releaseSpace: true,
+        conflict: 'keepBoth',
+        audioOnly: true,
+        skipHidden: true,
+        autoSync: true,
+        schedule: 'daily',
+        wifiOnly: true,
+        chargingOnly: false,
+        firstSyncDone: true,
+        status: 'success',
+        lastSync: '今天 03:12',
+        nextSync: '明天 03:00',
+        lastResult: '上传 12 首 · 释放 3 首 · 跳过 1,269 首',
+        statLine: '已释放 128 首 · 2.1 GB',
+        freedCount: 128,
+        freedBytes: '2.1 GB',
+        releasedItems: clone(RELEASED_SAMPLE),
+      },
+      {
+        id: 2,
+        name: 'NAS 新歌下载',
+        mode: 'download',
+        localSource: 'folders',
+        folders: ['download'],
+        includeSubfolders: true,
+        layout: 'subfolders',
+        connectionName: '家里的 NAS',
+        connectionDetail: 'WebDAV · 10.0.0.12:5005',
+        remotePath: '/Music/收藏',
+        releaseSpace: false,
+        conflict: 'keepBoth',
+        audioOnly: true,
+        skipHidden: true,
+        autoSync: true,
+        schedule: 'weekly',
+        wifiOnly: true,
+        chargingOnly: false,
+        firstSyncDone: true,
+        status: 'success',
+        lastSync: '周日 04:20',
+        nextSync: '下周日 04:00',
+        lastResult: '下载 8 首 · 跳过 1,276 首',
+        statLine: '离线 8 首',
+        freedCount: 0,
+        freedBytes: '0 B',
+        releasedItems: [],
+      },
+    ];
+  }
+
+  function findPlan(id) {
+    return state.plans.find((plan) => plan.id === id);
+  }
+
+  function clearSyncTimer() {
+    if (state.ui.syncTimer) {
+      clearInterval(state.ui.syncTimer);
+      state.ui.syncTimer = null;
+    }
+  }
+
+  /* ── list ─────────────────────────────────────────────────────────── */
+  function chipsHtml(plan) {
+    const mode = modeOf(plan);
+    const chips = [
+      `<span class="chip mode-chip ${plan.mode}">${icon(mode.icon)}${esc(mode.short)}</span>`,
+      `<span class="chip">${icon('clock')}${esc(scheduleText(plan))}</span>`,
+    ];
+    if (plan.releaseSpace) {
+      chips.push(`<span class="chip mint">${icon('layers')}仅索引</span>`);
+    } else if (plan.mode === 'download') {
+      chips.push(`<span class="chip mint">${icon('download')}离线</span>`);
+    } else {
+      chips.push(`<span class="chip">${icon('smartphone')}保留原件</span>`);
+    }
+    return chips.join('');
+  }
+
+  function planCardHtml(plan) {
+    const mode = modeOf(plan);
+    const done = plan.firstSyncDone;
+    const statusText = done ? `上次同步 ${esc(plan.lastSync || '')}` : '尚未同步';
+    return `<button type="button" class="plan-card" data-action="open-plan" data-id="${plan.id}">
+      <span class="plan-top">
+        <span class="plan-icon mode-${plan.mode}">${icon(mode.icon)}</span>
+        <span class="plan-title"><b>${esc(plan.name)}</b><small>${esc(shortRoute(plan))}</small></span>
+        <span class="plan-arrow">${icon('chevron-right')}</span>
+      </span>
+      <span class="chips">${chipsHtml(plan)}</span>
+      <span class="plan-bottom">
+        <span class="status-dot ${done ? 'ok' : 'pending'}"></span>
+        <span>${statusText}</span>
+        <span class="plan-stat">${esc(statLineFor(plan))}</span>
+      </span>
+    </button>`;
+  }
+
+  function listHtml() {
+    const cards = state.plans.map(planCardHtml).join('');
+    return `<div class="appbar">
+        <button type="button" class="back-btn" data-action="list-back" aria-label="返回">${icon('chevron-left')}</button>
+        <div class="appbar-title"><h2>同步方案设置</h2><p>${state.plans.length} 个方案 · 自动保护已开启</p></div>
+        <button type="button" class="icon-btn accent-btn" data-action="new-plan" aria-label="新建同步方案">${icon('plus')}</button>
+      </div>
+      <button type="button" class="safety-banner" data-action="open-safety">
+        <span class="safety-icon">${icon('shield-check')}</span>
+        <span class="safety-copy"><b>自动同步只增改，不删除 NAS</b><small>首次同步只合并 · 删除要手动确认</small></span>
+        ${icon('chevron-right')}
+      </button>
+      <div class="section-head"><h3>我的方案</h3><span class="count-pill">${state.plans.length}</span></div>
+      <div class="plan-list">${cards}</div>
+      <button type="button" class="new-plan-card" data-action="new-plan">
+        <span class="plus-circle">${icon('plus')}</span>
+        <span class="new-plan-copy"><b>新建同步方案</b><small>用 5 个小问题配好方向、位置、保护和计划</small></span>
+        ${icon('chevron-right')}
+      </button>
+      <p class="list-footnote">${icon('info')}<span>每个方案独立管理方向、手机空间和自动同步时间；彼此不覆盖。</span></p>`;
+  }
+
+  /* ── wizard chrome ────────────────────────────────────────────────── */
+  function canProceed(step) {
+    const draft = state.wizard.draft;
+    if (!draft) return false;
+    if (step === 1) return !!MODES[draft.mode];
+    if (step === 2) {
+      if (!draft.remotePath.trim()) return false;
+      return draft.localSource === 'library' || draft.folders.length > 0;
+    }
+    if (step === 5) return draft.name.trim().length > 0;
+    return true;
+  }
+
+  function wizardHtml() {
+    const wizard = state.wizard;
+    const draft = wizard.draft;
+    if (!draft) return '';
+    const step = wizard.step;
+    const meta = STEP_META[step - 1];
+    const isEditing = wizard.editingId != null;
+    const isDownload = draft.mode === 'download';
+
+    const stepTitles = {
+      1: { title: '你想怎么同步？', desc: '先选目的，后面的问题会跟着方式变化。' },
+      2: {
+        title: isDownload ? '从哪里下载，放到手机哪里？' : '同步哪些内容？',
+        desc: isDownload ? '选择 NAS 目录，以及手机上保存到的位置。' : '选择手机里的内容和 NAS 目录；之后可以随时修改。',
+      },
+      3: {
+        title: isDownload ? '下载后的存储与保护' : '手机空间和删除保护',
+        desc: isDownload ? '只读 NAS；删除手机下载的副本不会影响 NAS。' : '上传后保留什么、冲突怎么处理。危险选项默认关闭。',
+      },
+      4: { title: '什么时候自动同步？', desc: '按天、周或月批量处理；也可以关闭，只在需要时手动运行。' },
+      5: { title: '检查并创建方案', desc: '最后确认一次，之后可以在方案详情里修改。' },
+    };
+    const title = stepTitles[step];
+    const stepper = STEP_META.map((item, index) => {
+      const line = index + 1;
+      const cls = line < step ? 'done' : line === step ? 'active' : '';
+      return `<span class="${cls}" aria-label="${esc(item.label)}"></span>`;
+    }).join('');
+    let body;
+    if (step === 1) body = stepModeHtml(draft);
+    else if (step === 2) body = stepPlaceHtml(draft);
+    else if (step === 3) body = stepRulesHtml(draft);
+    else if (step === 4) body = stepAutoHtml(draft);
+    else body = stepReviewHtml(draft);
+
+    const primaryLabel = step === 5 ? (isEditing ? '保存修改' : '创建方案') : '下一步';
+    const trailingIcon = step === 5 ? icon('check') : icon('chevron-right');
+    const can = canProceed(step);
+    return `<div class="appbar wizard-appbar">
+        <button type="button" class="back-btn" data-action="wizard-back" aria-label="上一步">${icon('chevron-left')}</button>
+        <div class="appbar-title"><h2>${isEditing ? '编辑同步方案' : '新建同步方案'}</h2><p>第 ${step} 步，共 5 步 · ${esc(meta.label)}</p></div>
+        <button type="button" class="text-btn" data-action="cancel-wizard">取消</button>
+      </div>
+      <div class="stepper">${stepper}</div>
+      <div class="step-head">
+        <div class="step-kicker">STEP 0${step}</div>
+        <h3>${esc(title.title)}</h3>
+        <p>${esc(title.desc)}</p>
+      </div>
+      <div class="step-body">${body}</div>
+      <div class="wizard-footer">
+        ${step > 1 ? `<button type="button" class="btn ghost" data-action="wizard-prev">${icon('chevron-left')}上一步</button>` : ''}
+        <button type="button" class="btn primary" data-action="wizard-next" ${can ? '' : 'disabled'}>${primaryLabel}${trailingIcon}</button>
+      </div>`;
+  }
+
+  /* ── wizard steps ─────────────────────────────────────────────────── */
+  function stepModeHtml(draft) {
+    const cards = ['backup', 'download', 'twoway'].map((key) => {
+      const mode = MODES[key];
+      const selected = draft.mode === key;
+      const badge = mode.badge ? `<span class="badge ${mode.badge.cls}">${esc(mode.badge.text)}</span>` : '';
+      return `<button type="button" class="option-card mode-option ${selected ? 'selected' : ''}" data-action="pick-mode" data-mode="${key}">
+        <span class="option-icon mode-${key}">${icon(mode.icon)}</span>
+        <span class="option-main">
+          <span class="option-title">${esc(mode.label)}${badge}</span>
+          <span class="option-desc">${esc(mode.desc)}</span>
+          <span class="option-foot">${esc(mode.foot)}</span>
+        </span>
+        <span class="radio-mark ${selected ? 'checked' : ''}">${selected ? icon('check') : ''}</span>
+      </button>`;
+    }).join('');
+    return `<div class="option-list">${cards}</div>
+      <div class="helper-note">${icon('sparkles')}<span>${esc(MODE_HELP[draft.mode])}</span></div>`;
+  }
+
+  function switchRowHtml(action, attribute, value, title, desc, on) {
+    return `<div class="switch-row">
+      <div class="switch-copy"><b>${esc(title)}</b><small>${esc(desc)}</small></div>
+      <button type="button" class="switch ${on ? 'on' : ''}" data-action="${action}" ${attribute}="${value}" aria-label="${esc(title)}"></button>
+    </div>`;
+  }
+
+  function stepPlaceHtml(draft) {
+    const isDownload = draft.mode === 'download';
+    const localHeading = isDownload ? '保存到手机' : '手机里的音乐';
+    const localHint = isDownload
+      ? '下载完成后会保存到手机音乐库，离线也能播放。'
+      : '包含本地扫描和下载入库的音乐；不包含歌词文件和封面缓存。';
+    const segment = `<div class="segmented" role="group" aria-label="手机位置">
+      <button type="button" class="${draft.localSource === 'library' ? 'active' : ''}" data-action="pick-source" data-source="library">手机音乐库</button>
+      <button type="button" class="${draft.localSource === 'folders' ? 'active' : ''}" data-action="pick-source" data-source="folders">选择文件夹</button>
+    </div>`;
+
+    let localBody = '';
+    if (draft.localSource === 'library') {
+      localBody = `<div class="path-card">
+          <span class="path-icon">${icon('music')}</span>
+          <span class="path-main"><b>手机音乐库</b><small>1,284 首 · 42.6 GB</small></span>
+          <span class="ok-badge">${icon('check')}已包含</span>
+        </div>
+        <p class="card-hint">${esc(localHint)}</p>`;
+    } else {
+      const rows = FOLDERS.map((folder) => {
+        const selected = draft.folders.includes(folder.id);
+        return `<button type="button" class="folder-row ${selected ? 'selected' : ''}" data-action="toggle-folder" data-folder="${folder.id}">
+          <span class="check-box">${selected ? icon('check') : ''}</span>
+          <span class="folder-main"><b>${esc(folder.path)}</b><small>${folder.count} 首 · ${esc(folder.size)}</small></span>
+        </button>`;
+      }).join('');
+      const error = draft.folders.length === 0 ? '<div class="field-error">至少选择一个手机文件夹</div>' : '';
+      const layout = !isDownload && draft.folders.length > 1
+        ? `<div class="sub-block">
+            <div class="mini-label">多文件夹在 NAS 上</div>
+            <div class="segmented two">
+              <button type="button" class="${draft.layout === 'subfolders' ? 'active' : ''}" data-action="set-layout" data-layout="subfolders">每个文件夹一个子目录</button>
+              <button type="button" class="${draft.layout === 'merge' ? 'active' : ''}" data-action="set-layout" data-layout="merge">合并到同一目录</button>
+            </div>
+            <p class="card-hint">${draft.layout === 'subfolders' ? '最稳妥：两个文件夹里有同名歌曲也不会互相覆盖。' : '所有文件夹合并到一个目录；同名文件会按规则避让。'}</p>
+          </div>`
+        : '';
+      localBody = `<div class="folder-list">${rows}</div>
+        ${error}
+        <div class="switch-row">
+          <div class="switch-copy"><b>包含子文件夹</b><small>${isDownload ? '保持 NAS 上的相对目录' : '上传时保持相对目录结构'}</small></div>
+          <button type="button" class="switch ${draft.includeSubfolders ? 'on' : ''}" data-action="toggle-subfolders" aria-label="包含子文件夹"></button>
+        </div>
+        ${layout}`;
+    }
+
+    const remoteHeading = draft.mode === 'download'
+      ? '音乐在 NAS 的位置'
+      : draft.mode === 'twoway' ? 'NAS 同步目录' : '上传到 NAS 的位置';
+
+    return `<section class="form-card">
+        <div class="form-card-head">
+          <div><span class="field-kicker">手机端</span><h4>${localHeading}</h4></div>
+          ${segment}
+        </div>
+        ${localBody}
+      </section>
+      <section class="form-card">
+        <div class="form-card-head">
+          <div><span class="field-kicker">NAS 端</span><h4>${remoteHeading}</h4></div>
+          <span class="ok-badge">${icon('check')}已连接</span>
+        </div>
+        <div class="path-card">
+          <span class="path-icon">${icon('server')}</span>
+          <span class="path-main"><b>家里的 NAS</b><small>WebDAV · 10.0.0.12:5005 · 可用 64.2 GB</small></span>
+        </div>
+        <button type="button" class="field-row" data-action="pick-remote-path">
+          <span class="field-icon">${icon('folder')}</span>
+          <span class="field-main"><small>同步目录</small><b>${esc(draft.remotePath)}</b></span>
+          <span class="field-cta">更改</span>
+        </button>
+        <p class="card-hint">${icon('info')}<span>保留相对目录结构；更换目录会重建索引，不会删除 NAS 原文件。</span></p>
+      </section>`;
+  }
+
+  function storageOptionHtml(value, title, desc, iconName, selected) {
+    return `<button type="button" class="option-card storage-card ${selected ? 'selected' : ''}" data-action="pick-storage" data-value="${value}">
+      <span class="option-icon mode-${value === 'keep' ? 'backup' : 'download'}">${icon(iconName)}</span>
+      <span class="option-main">
+        <span class="option-title">${esc(title)}</span>
+        <span class="option-desc">${esc(desc)}</span>
+      </span>
+      <span class="radio-mark ${selected ? 'checked' : ''}">${selected ? icon('check') : ''}</span>
+    </button>`;
+  }
+
+  function conflictOptionHtml(value, title, desc, selected) {
+    return `<button type="button" class="option-card storage-card ${selected ? 'selected' : ''}" data-action="pick-conflict" data-value="${value}">
+      <span class="option-icon mode-twoway">${icon('sync')}</span>
+      <span class="option-main">
+        <span class="option-title">${esc(title)}</span>
+        <span class="option-desc">${esc(desc)}</span>
+      </span>
+      <span class="radio-mark ${selected ? 'checked' : ''}">${selected ? icon('check') : ''}</span>
+    </button>`;
+  }
+
+  function stepRulesHtml(draft) {
+    const isDownload = draft.mode === 'download';
+    const isTwo = draft.mode === 'twoway';
+    let html = '';
+
+    if (!isDownload) {
+      html += `<div class="choice-label">上传成功后，手机里的文件？</div>
+        <div class="option-list">
+          ${storageOptionHtml('keep', '保留原文件', '手机和 NAS 各一份，离线也能直接播放。', 'smartphone', !draft.releaseSpace)}
+          ${storageOptionHtml('release', '释放手机空间', '上传并校验通过后释放歌文件，只保留云端索引；点播时从 NAS 串流，需要时再下载。', 'layers', draft.releaseSpace)}
+        </div>`;
+      if (draft.releaseSpace) {
+        html += `<div class="release-note">
+          <div class="release-line">${icon('check')}<span><b>上传校验后释放</b>：先比对 NAS 文件大小与校验值</span></div>
+          <div class="release-line">${icon('check')}<span><b>只留索引</b>：不生成空的音频占位文件</span></div>
+          <div class="release-line">${icon('check')}<span><b>不自动拉回</b>：只有点「下载」才恢复到手机</span></div>
+        </div>`;
+      }
+    } else {
+      html += `<div class="form-card info-card">
+        <span class="info-icon">${icon('download')}</span>
+        <div><b>下载后离线可用</b>从 NAS 下载的歌会保存到${esc(localRouteLabel(draft))}，离线也能播放。删除手机上的下载文件不会影响 NAS 原文件。</div>
+      </div>`;
+    }
+
+    if (isTwo) {
+      html += `<div class="choice-label">同名冲突怎么处理？</div>
+        <div class="option-list">
+          ${conflictOptionHtml('keepBoth', '保留两份（推荐）', '冲突的两份都留下，自动加编号副本。', draft.conflict === 'keepBoth')}
+          ${conflictOptionHtml('local', '手机版本优先', '手机版本保留原名，NAS 旧版另存为副本。', draft.conflict === 'local')}
+          ${conflictOptionHtml('remote', 'NAS 版本优先', 'NAS 版本保留原名，手机旧版另存为副本。', draft.conflict === 'remote')}
+        </div>
+        <div class="helper-note">${icon('info')}<span>自动同步不会删除冲突文件，只决定哪份保留原名；旧版本会以副本形式保留。</span></div>`;
+    }
+
+    const safetyLines = [
+      '自动同步只新增、更新和下载，<b>从不删除 NAS 文件</b>',
+      '首次同步只合并两边，不做删除',
+      '冲突保留两份，不静默覆盖',
+    ];
+    if (draft.releaseSpace) safetyLines.push('上传校验通过后才释放手机歌文件');
+    else if (draft.mode === 'download') safetyLines.push('删除手机下载副本不会影响 NAS');
+    else safetyLines.push('不会因为手机缺文件而删除 NAS 副本');
+
+    html += `<div class="safety-card">
+      <div class="safety-card-head">
+        <span class="safety-icon">${icon('shield-check')}</span>
+        <div><b>安全默认</b><small>这些保护不需要你重复开关</small></div>
+      </div>
+      <ul class="safety-list">${safetyLines.map((line) => `<li>${icon('check')}<span>${line}</span></li>`).join('')}</ul>
+      <button type="button" class="link-btn" data-action="open-safety">查看完整安全规则 ${icon('chevron-right')}</button>
+    </div>`;
+
+    const advancedSummary = `${draft.audioOnly ? '仅音频' : '全部文件'} · ${draft.skipHidden ? '跳过隐藏文件' : '包含隐藏文件'}`;
+    html += `<button type="button" class="more-toggle ${state.wizard.advancedOpen ? 'open' : ''}" data-action="toggle-advanced">
+        ${icon('sliders')}<span>高级设置</span><span class="more-summary">${esc(advancedSummary)}</span><span class="chevron">${icon('chevron-right')}</span>
+      </button>`;
+    if (state.wizard.advancedOpen) {
+      html += `<div class="advanced-panel">
+        ${switchRowHtml('toggle-option', 'data-option', 'audioOnly', '仅同步音频文件', '跳过图片、视频和文档', draft.audioOnly)}
+        ${switchRowHtml('toggle-option', 'data-option', 'skipHidden', '跳过隐藏文件', '.DS_Store、Thumbs.db、以 . 开头的文件和目录', draft.skipHidden)}
+      </div>`;
+    }
+    return html;
+  }
+
+  function stepAutoHtml(draft) {
+    let html = `<div class="form-card toggle-card">
+      <div class="toggle-main">
+        <span class="rule-icon accent">${icon('clock')}</span>
+        <div><b>自动同步</b><small>关闭后只在方案详情里手动点「立即同步」</small></div>
+      </div>
+      <button type="button" class="switch ${draft.autoSync ? 'on' : ''}" data-action="toggle-auto" aria-label="自动同步"></button>
+    </div>`;
+
+    if (draft.autoSync) {
+      const cards = ['new', 'daily', 'weekly', 'monthly'].map((key) => {
+        const schedule = SCHEDULES[key];
+        const selected = draft.schedule === key;
+        return `<button type="button" class="schedule-card ${selected ? 'selected' : ''}" data-action="pick-schedule" data-schedule="${key}">
+          ${icon(schedule.icon)}
+          ${key === 'daily' ? '<span class="sched-badge">推荐</span>' : ''}
+          <b>${esc(schedule.label)}</b>
+          <small>${esc(schedule.desc)}</small>
+        </button>`;
+      }).join('');
+      html += `<div class="choice-label">自动运行时间</div>
+        <div class="schedule-grid">${cards}</div>
+        <div class="helper-note">${icon('calendar')}<span>${esc(SCHEDULE_HELP[draft.schedule] || '')}</span></div>
+        <div class="form-card conditions-card">
+          <div class="form-card-head"><div><span class="field-kicker">运行条件</span><h4>什么情况下运行</h4></div></div>
+          ${switchRowHtml('toggle-condition', 'data-condition', 'wifiOnly', '仅 Wi‑Fi', '不使用蜂窝数据同步', draft.wifiOnly)}
+          ${switchRowHtml('toggle-condition', 'data-condition', 'chargingOnly', '仅充电时', '大文件上传更稳妥，也减少耗电', draft.chargingOnly)}
+        </div>`;
+    } else {
+      html += `<div class="helper-note">${icon('info')}<span>自动同步已关闭：只有你在方案详情里点「立即同步」时才会运行。频率和条件先保留，重新打开即可生效。</span></div>`;
+    }
+    html += `<p class="tiny-note">系统可能会为省电推迟后台任务；时间表不是准点闹钟，也不会每小时强制扫描。随时可以手动同步。</p>`;
+    return html;
+  }
+
+  function summaryRowHtml(iconName, label, value, sub) {
+    return `<div class="summary-row">
+      <span class="summary-icon">${icon(iconName)}</span>
+      <div class="summary-main">
+        <div class="summary-label">${esc(label)}</div>
+        <div class="summary-value">${esc(value)}</div>
+        ${sub ? `<div class="summary-sub">${esc(sub)}</div>` : ''}
+      </div>
+    </div>`;
+  }
+
+  function stepReviewHtml(draft) {
+    const mode = modeOf(draft);
+    const storage = draft.mode === 'download'
+      ? '离线下载'
+      : draft.releaseSpace ? '释放手机空间' : '保留原文件';
+    const storageSubLine = draft.mode === 'download'
+      ? '下载后离线可用；删除手机副本不会影响 NAS'
+      : draft.releaseSpace ? '只保留云端索引；点播从 NAS 串流' : '手机和 NAS 各保留一份';
+    const sourcePlan = state.wizard.editingId != null ? findPlan(state.wizard.editingId) : null;
+    const unsynced = sourcePlan ? !sourcePlan.firstSyncDone : true;
+    const autoSub = draft.autoSync
+      ? (unsynced ? '首次同步后按计划执行' : nextSyncFor({ ...draft, firstSyncDone: true }))
+      : '仅手动运行';
+
+    return `<label class="name-field">
+        <span>方案名称</span>
+        <input id="planNameInput" type="text" maxlength="40" value="${esc(draft.name)}" placeholder="给这个方案起个名字" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="summary-card">
+        <div class="summary-head"><span>${icon('check')} 创建前确认</span><span class="summary-badge">安全默认</span></div>
+        ${summaryRowHtml(mode.icon, '同步方式', mode.label, routeText(draft))}
+        ${summaryRowHtml(draft.localSource === 'library' ? 'music' : 'folder', '手机位置', localDetailLabel(draft), layoutText(draft))}
+        ${summaryRowHtml('server', 'NAS 位置', draft.remotePath, '家里的 NAS · WebDAV · 可读写')}
+        ${summaryRowHtml('layers', '手机空间', storage, storageSubLine)}
+        ${summaryRowHtml('shield-check', '删除保护', '自动同步不删除 NAS', '首次同步只合并 · 冲突保留两份')}
+        ${summaryRowHtml('clock', '自动同步', scheduleText(draft), autoSub)}
+        ${summaryRowHtml('filter', '排除规则', excludeText(draft), draft.mode === 'twoway' ? `冲突处理：${CONFLICT_LABELS[draft.conflict] || CONFLICT_LABELS.keepBoth}` : '')}
+      </div>
+      <p class="tiny-note">创建后可随时修改。删除方案不会删除手机或 NAS 上的文件。</p>`;
+  }
+
+  /* ── detail ───────────────────────────────────────────────────────── */
+  function nodeHtml(node) {
+    return `<span class="route-node">
+      <span class="node-icon ${node.cls}">${icon(node.icon)}</span>
+      <span class="node-text"><em>${esc(node.tag)}</em><b>${esc(node.label)}</b></span>
+    </span>`;
+  }
+
+  function ruleCardHtml(iconName, tone, label, value, sub, actionHtml) {
+    return `<div class="rule-card">
+      <span class="rule-icon ${tone}">${icon(iconName)}</span>
+      <div class="rule-main">
+        <div class="rule-label">${esc(label)}</div>
+        <div class="rule-value">${esc(value)}</div>
+        <div class="rule-sub">${esc(sub)}</div>
+      </div>
+      ${actionHtml || ''}
+    </div>`;
+  }
+
+  function detailHtml(plan) {
+    if (!plan) return '';
+    const mode = modeOf(plan);
+    const isFirst = !plan.firstSyncDone;
+    const localNode = {
+      tag: '本机',
+      icon: plan.localSource === 'library' ? 'music' : 'folder',
+      label: localRouteLabel(plan),
+      cls: 'local',
+    };
+    const nasNode = { tag: 'NAS', icon: 'server', label: plan.remotePath, cls: 'remote' };
+    const nodes = plan.mode === 'download' ? [nasNode, localNode] : [localNode, nasNode];
+    const arrow = plan.mode === 'twoway' ? icon('sync') : icon('arrow-right');
+
+    const releasePrefix = isFirst
+      ? '首次同步后开始释放；'
+      : plan.freedCount
+        ? `已释放 ${plan.freedCount} 首 · ${plan.freedBytes}；`
+        : '索引已建立，暂无释放文件；';
+    const spaceSub = plan.mode === 'download'
+      ? `下载保存到${localRouteLabel(plan)}，离线可用`
+      : plan.releaseSpace
+        ? `${releasePrefix}点播时从 NAS 串流`
+        : '手机和 NAS 各保留一份，离线可用';
+    const rules = [];
+    rules.push(ruleCardHtml(
+      plan.releaseSpace ? 'layers' : 'smartphone',
+      plan.releaseSpace ? 'mint' : 'accent',
+      '手机空间',
+      storageLabel(plan),
+      spaceSub,
+      plan.releaseSpace
+        ? `<button type="button" class="rule-action" data-action="open-cloud" data-id="${plan.id}">查看索引</button>`
+        : '',
+    ));
+    rules.push(ruleCardHtml(
+      'clock',
+      'accent',
+      '自动同步',
+      scheduleText(plan),
+      plan.autoSync ? `下次：${nextSyncText(plan)} · 可随时手动「立即同步」` : '仅手动运行，不占用后台流量',
+    ));
+    rules.push(ruleCardHtml(
+      'shield-check',
+      'mint',
+      'NAS 删除保护',
+      '自动同步永不删除 NAS',
+      '首次同步只合并 · 删除只允许在手动清理里二次确认',
+      `<button type="button" class="rule-action" data-action="open-manual-clean">清理…</button>`,
+    ));
+    if (plan.mode === 'twoway') {
+      rules.push(ruleCardHtml(
+        'sync',
+        'violet',
+        '同名冲突',
+        CONFLICT_LABELS[plan.conflict] || CONFLICT_LABELS.keepBoth,
+        '冲突的两份都保留，不会直接丢弃旧版本',
+      ));
+    }
+    rules.push(ruleCardHtml(
+      'filter',
+      'amber',
+      '排除规则',
+      excludeText(plan),
+      layoutText(plan),
+    ));
+
+    const resultCard = plan.lastResult
+      ? `<div class="section-head"><h3>最近一次同步</h3></div>
+        <div class="result-card">
+          <span class="result-icon">${icon('check')}</span>
+          <span class="result-main"><b>${esc(plan.lastResult)}</b><small>${esc(plan.lastSync)} · 没有自动删除文件</small></span>
+        </div>`
+      : '';
+
+    return `<div class="appbar">
+        <button type="button" class="back-btn" data-action="detail-back" aria-label="返回方案列表">${icon('chevron-left')}</button>
+        <div class="appbar-title"><h2>方案详情</h2><p>${esc(mode.label)}</p></div>
+        <button type="button" class="icon-btn" data-action="edit-plan" data-id="${plan.id}" aria-label="编辑方案">${icon('edit')}</button>
+      </div>
+      <section class="hero-card">
+        <div class="hero-top">
+          <span class="hero-icon mode-${plan.mode}">${icon(mode.icon)}</span>
+          <div class="hero-title"><h3>${esc(plan.name)}</h3><p>${esc(mode.heroDesc)}</p></div>
+          <span class="plan-state ${isFirst ? 'new' : ''}">${isFirst ? '待首次同步' : '已启用'}</span>
+        </div>
+        <div class="route-visual">
+          ${nodeHtml(nodes[0])}
+          <span class="route-arrow">${arrow}</span>
+          ${nodeHtml(nodes[1])}
+        </div>
+        <div class="hero-meta">
+          <span class="meta-item">${icon('clock')}上次同步：${esc(isFirst ? '尚未同步' : plan.lastSync)}</span>
+          <span class="meta-item">${icon('calendar')}下次：${esc(nextSyncText(plan))}</span>
+        </div>
+        <button type="button" class="btn primary hero-cta" data-action="sync-now" data-id="${plan.id}">
+          ${isFirst ? '开始首次同步' : '立即同步'}${icon(isFirst ? 'play' : 'sync')}
+        </button>
+      </section>
+      ${isFirst ? `<div class="callout">${icon('shield-check')}<span><b>首次同步只会合并。</b>手机和 NAS 各自独有的文件都会保留，不会删除任何一方；释放设置会在每个文件上传并校验通过后才生效。</span></div>` : ''}
+      <div class="section-head"><h3>方案规则</h3></div>
+      <div class="rule-list">${rules.join('')}</div>
+      ${resultCard}
+      <div class="detail-actions">
+        <button type="button" class="btn ghost" data-action="edit-plan" data-id="${plan.id}">${icon('edit')}编辑方案</button>
+      </div>`;
+  }
+
+  /* ── sheets ───────────────────────────────────────────────────────── */
+  function setSheet(options) {
+    const locked = !!options.locked;
+    hideToast();
+    state.ui.sheetLocked = locked;
+    const subtitle = options.subtitle
+      ? `<div class="sheet-subtitle">${esc(options.subtitle)}</div>`
+      : '';
+    sheetEl.innerHTML = `<div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div class="sheet-title-wrap"><h3>${esc(options.title || '')}</h3>${subtitle}</div>
+        ${locked ? '' : `<button type="button" class="icon-btn" data-action="close-sheet" aria-label="关闭">${icon('x')}</button>`}
+      </div>
+      <div class="sheet-body">${options.body || ''}</div>
+      ${options.footer ? `<div class="sheet-foot">${options.footer}</div>` : ''}`;
+    scrimEl.classList.add('open');
+    sheetEl.classList.add('open');
+    sheetEl.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeSheet(force = false) {
+    if (state.ui.sheetLocked && !force) return;
+    if (force) clearSyncTimer();
+    scrimEl.classList.remove('open');
+    sheetEl.classList.remove('open');
+    sheetEl.setAttribute('aria-hidden', 'true');
+    state.ui.sheetLocked = false;
+  }
+
+  function openRemotePathSheet() {
+    const draft = state.wizard.draft;
+    if (!draft) return;
+    const options = REMOTE_PATHS.map((remote) => {
+      const selected = remote.path === draft.remotePath;
+      return `<button type="button" class="path-option ${selected ? 'selected' : ''}" data-action="pick-path" data-path="${esc(remote.path)}">
+        <span class="path-option-icon">${icon('folder')}</span>
+        <span class="path-option-main"><b>${esc(remote.path)}</b><small>${esc(remote.note)}</small></span>
+        <span class="path-option-cta">${selected ? icon('check') : icon('chevron-right')}</span>
+      </button>`;
+    }).join('');
+    setSheet({
+      title: '选择 NAS 目录',
+      subtitle: '建议每个方案使用独立目录，避免两个方案互相覆盖。',
+      body: `<div class="path-list">${options}</div><p class="sheet-note">${icon('info')} 更换目录只会重新建立同步索引，不会删除 NAS 文件。</p>`,
+      footer: `<button type="button" class="btn ghost" data-action="close-sheet">取消</button>`,
+    });
+  }
+
+  function openSafetySheet() {
+    const items = [
+      ['自动同步只做新增、更新和下载', '不删除 NAS 文件，也不会因为手机里暂时没有某首歌就把它从 NAS 删掉。'],
+      ['首次同步只合并两边', '两边各自独有的文件都会保留，不会拿“本地没有”当成“用户要删除”。'],
+      ['释放前必须先校验', '只有确认 NAS 上文件的大小与校验值后，才会释放手机歌文件；不会留下空的音频占位文件。'],
+      ['要删 NAS 只能手动确认', '手动清理会先展示待删除列表与大小，再要求二次确认；自动同步永远不代劳。'],
+      ['已释放内容不会自动拉回', '手机保留索引和云端条目；只有点「下载」才会恢复本地，不会下次同步又整批下回来。'],
+    ];
+    setSheet({
+      title: '自动同步的安全边界',
+      subtitle: '给这套同步方案的硬规则',
+      body: `<div class="safety-sheet-list">${items.map(([title, text]) =>
+        `<div class="safety-sheet-item">${icon('shield-check')}<span><b>${esc(title)}</b><br>${esc(text)}</span></div>`).join('')}</div>
+        <p class="sheet-note">后台调度可能被系统省电策略延后，延迟不会改变上述规则。${TRIAL_NOTE}</p>`,
+      footer: `<button type="button" class="btn primary" data-action="close-sheet">知道了</button>`,
+    });
+  }
+
+  function openManualCleanSheet() {
+    setSheet({
+      title: '手动清理 NAS 文件',
+      subtitle: '自动同步不会进入这里替你删除',
+      body: `<p class="sheet-intro">只有你在这里手动选择并二次确认后，清理才可能发生。自动同步永远不会因为手机端缺失文件就删除 NAS。</p>
+        <div class="empty-cloud">
+          <span class="empty-icon">${icon('shield-check')}</span>
+          <b>没有待清理的 NAS 文件</b>
+          <p>最近一次检查没有发现需要手动处理的文件。以后如果出现，这里会先展示待删除列表与大小，再要求确认。</p>
+        </div>
+        <p class="sheet-note">${TRIAL_NOTE}</p>`,
+      footer: `<button type="button" class="btn primary" data-action="close-sheet">关闭</button>`,
+    });
+  }
+
+  function openCloudSheet(planId) {
+    const plan = findPlan(planId);
+    if (!plan) return;
+    const items = plan.releaseSpace ? (plan.releasedItems || []) : [];
+    let body;
+    if (items.length) {
+      const list = items.map((item) => `<div class="cloud-item">
+          <span class="cloud-icon">${icon('music')}</span>
+          <span class="cloud-main"><b>${esc(item.title)}</b><small>${esc(item.artist)} · ${esc(item.meta)}</small></span>
+          <span class="cloud-actions">
+            <button type="button" class="round-action" data-action="cloud-play" data-title="${esc(item.title)}" aria-label="在线播放 ${esc(item.title)}">${icon('play')}</button>
+            <button type="button" class="round-action" data-action="cloud-download" data-title="${esc(item.title)}" aria-label="下载 ${esc(item.title)}">${icon('download')}</button>
+          </span>
+        </div>`).join('');
+      body = `<p class="sheet-intro">这些歌曲只保存在 NAS，手机端保留索引，不生成空的音频占位文件。点播直接从 NAS 串流，点下载才恢复到手机。</p>
+        <div class="cloud-list">${list}</div>
+        <p class="sheet-note">${TRIAL_NOTE}</p>`;
+    } else {
+      body = `<p class="sheet-intro">${plan.releaseSpace
+        ? '释放设置已经开启。首次同步完成后，上传并校验通过的文件会出现在这里。'
+        : '这个方案保留手机原文件，没有启用「释放手机空间」。'}</p>
+        <div class="empty-cloud">
+          <span class="empty-icon">${icon('layers')}</span>
+          <b>${plan.releaseSpace ? '还没有已释放的文件' : '没有云端释放条目'}</b>
+          <p>${plan.releaseSpace ? '这里有内容时，点播会从 NAS 在线取；点下载才会恢复到手机。' : '手机和 NAS 各保存一份，离线也能直接播放。'}</p>
+        </div>`;
+    }
+    setSheet({
+      title: '云端条目',
+      subtitle: '只占索引，不占手机空间',
+      body,
+      footer: `<button type="button" class="btn primary" data-action="close-sheet">关闭</button>`,
+    });
+  }
+
+  function openFirstSyncSheet(planId) {
+    const plan = findPlan(planId);
+    if (!plan) return;
+    const mode = modeOf(plan);
+    const releaseNote = plan.releaseSpace
+      ? '「释放手机空间」不会立刻删文件：每个文件都要先上传并校验通过，才会释放手机歌文件。'
+      : '';
+    setSheet({
+      title: '首次同步预览',
+      subtitle: '先确认会发生什么，再开始',
+      body: `<div class="sync-summary">
+          <span class="sync-summary-icon">${icon(mode.icon)}</span>
+          <span class="sync-summary-main"><b>${esc(plan.name)}</b><small>${esc(routeText(plan))}</small></span>
+        </div>
+        <div class="safety-sheet-list">
+          <div class="safety-sheet-item">${icon('shield-check')}<span><b>只合并，不删除。</b>手机和 NAS 两边各自独有的文件都会保留。</span></div>
+          <div class="safety-sheet-item">${icon('info')}<span><b>先列清单再传输。</b>遇到同名但内容不同的文件会保留两份，不会静默覆盖。</span></div>
+          ${plan.releaseSpace ? `<div class="safety-sheet-item">${icon('layers')}<span><b>释放有前提。</b>${esc(releaseNote)}</span></div>` : ''}
+        </div>
+        <p class="sheet-note">${TRIAL_NOTE}</p>`,
+      footer: `<button type="button" class="btn ghost" data-action="close-sheet">取消</button>
+        <button type="button" class="btn primary" data-action="run-sync" data-id="${plan.id}">开始首次同步</button>`,
+    });
+  }
+
+  function renderSyncProgressSheet() {
+    const ui = state.ui;
+    const plan = findPlan(ui.syncPlanId);
+    if (!plan) return;
+    const mode = modeOf(plan);
+    const total = ui.syncSteps.length;
+    const current = ui.syncStep;
+    const percent = Math.min(96, Math.max(6, Math.round(((current + 0.4) / total) * 100)));
+    const stepsHtml = ui.syncSteps.map((step, index) => {
+      const cls = index < current ? 'done' : index === current ? 'active' : '';
+      const dot = index < current
+        ? icon('check')
+        : index === current ? '<span class="step-pulse"></span>' : '';
+      return `<div class="sync-step ${cls}">
+        <span class="step-dot">${dot}</span>
+        <span><span>${esc(step.title)}</span>${step.sub ? `<span class="sync-step-sub">${esc(step.sub)}</span>` : ''}</span>
+      </div>`;
+    }).join('');
+    setSheet({
+      title: ui.syncFirst ? '首次同步' : '立即同步',
+      subtitle: ui.syncFirst ? '首次同步不会删除任何文件' : '自动同步不会删除任何文件',
+      locked: true,
+      body: `<div class="sync-summary">
+          <span class="sync-summary-icon">${icon(mode.icon)}</span>
+          <span class="sync-summary-main"><b>${esc(plan.name)}</b><small>${esc(routeText(plan))}</small></span>
+        </div>
+        <div class="sync-steps">${stepsHtml}</div>
+        <div class="sync-progress-wrap">
+          <div class="sync-progress"><i style="width:${percent}%"></i></div>
+          <div class="sync-caption"><span>正在安全检查与同步…</span><span>原型演示</span></div>
+        </div>`,
+    });
+  }
+
+  function beginSync(planId) {
+    const plan = findPlan(planId);
+    if (!plan) return;
+    clearSyncTimer();
+    const first = !plan.firstSyncDone;
+    state.ui.syncPlanId = planId;
+    state.ui.syncFirst = first;
+    state.ui.syncSteps = first ? SYNC_STEPS_FIRST : SYNC_STEPS_NORMAL;
+    state.ui.syncStep = 0;
+    renderSyncProgressSheet();
+    state.ui.syncTimer = setInterval(() => {
+      const total = state.ui.syncSteps.length;
+      if (state.ui.syncStep < total - 1) {
+        state.ui.syncStep += 1;
+        renderSyncProgressSheet();
+      } else {
+        finishSync();
+      }
+    }, 760);
+  }
+
+  function finishSync() {
+    clearSyncTimer();
+    const ui = state.ui;
+    const plan = findPlan(ui.syncPlanId);
+    if (!plan) {
+      closeSheet(true);
+      return;
+    }
+    const first = ui.syncFirst;
+    plan.firstSyncDone = true;
+    plan.status = 'success';
+    plan.lastSync = '刚刚';
+    plan.nextSync = nextSyncFor(plan);
+    plan.lastResult = first ? '首次同步完成 · 只合并，不删除' : '同步完成 · 没有自动删除文件';
+    if (plan.releaseSpace) {
+      plan.statLine = plan.freedCount ? `已释放 ${plan.freedCount} 首 · ${plan.freedBytes}` : '索引已建立 · 暂无释放';
+    } else if (plan.mode === 'download') {
+      plan.statLine = '离线可用';
+    } else {
+      plan.statLine = '保留原件';
+    }
+    render(false);
+    setSheet({
+      title: first ? '首次同步完成' : '同步完成',
+      subtitle: '安全规则全程生效',
+      body: `<div class="sync-result">
+          <span class="result-badge">${icon('check')}</span>
+          <b>没有删除任何一方文件</b>
+          <p>${first
+            ? '两边文件已经建立索引。以后按方案的时间表增量同步，不会因为手机端缺文件就删除 NAS。'
+            : '已检查并处理新增与更新；没有自动删除文件，冲突会保留副本。'}</p>
+        </div>
+        ${plan.releaseSpace ? '<p class="sheet-note">后续每个文件上传并校验通过后才会释放手机歌文件，释放后保留云端索引，点播可在线串流。</p>' : ''}
+        <p class="sheet-note">${TRIAL_NOTE}</p>`,
+      footer: `<button type="button" class="btn primary" data-action="close-sheet">完成</button>`,
+    });
+  }
+
+  /* ── state transitions ────────────────────────────────────────────── */
+  function render(resetScroll = true) {
+    const scroll = screenEl.scrollTop;
+    const listEl = $('#viewList');
+    const wizardEl = $('#viewWizard');
+    const detailEl = $('#viewDetail');
+    listEl.innerHTML = listHtml();
+    wizardEl.innerHTML = state.wizard.draft ? wizardHtml() : '';
+    detailEl.innerHTML = state.selectedPlanId != null ? detailHtml(findPlan(state.selectedPlanId)) : '';
+    listEl.classList.toggle('hidden', state.view !== 'list');
+    wizardEl.classList.toggle('hidden', state.view !== 'wizard');
+    detailEl.classList.toggle('hidden', state.view !== 'detail');
+    screenEl.scrollTop = resetScroll ? 0 : scroll;
+  }
+
+  function showToast(message) {
+    if (!toastEl) return;
+    toastEl.textContent = message;
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove('show');
+      toastTimer = null;
+    }, 2100);
+  }
+
+  function hideToast() {
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    toastEl.classList.remove('show');
+  }
+
+  function startNewWizard() {
+    clearSyncTimer();
+    closeSheet(true);
+    state.wizard = { step: 1, editingId: null, draft: defaultDraft('backup'), advancedOpen: false };
+    state.view = 'wizard';
+    render(true);
+  }
+
+  function startEditWizard(planId) {
+    const plan = findPlan(planId);
+    if (!plan) return;
+    clearSyncTimer();
+    closeSheet(true);
+    const draft = {
+      mode: plan.mode,
+      localSource: plan.localSource,
+      folders: [...plan.folders],
+      includeSubfolders: !!plan.includeSubfolders,
+      layout: plan.layout || 'subfolders',
+      remotePath: plan.remotePath,
+      remotePathTouched: true,
+      releaseSpace: !!plan.releaseSpace,
+      conflict: plan.conflict || 'keepBoth',
+      audioOnly: plan.audioOnly !== false,
+      skipHidden: plan.skipHidden !== false,
+      autoSync: !!plan.autoSync,
+      schedule: plan.schedule || 'daily',
+      wifiOnly: plan.wifiOnly !== false,
+      chargingOnly: !!plan.chargingOnly,
+      name: plan.name,
+      nameTouched: true,
+    };
+    state.wizard = { step: 1, editingId: planId, draft, advancedOpen: false };
+    state.view = 'wizard';
+    render(true);
+  }
+
+  function openPlan(planId) {
+    const plan = findPlan(planId);
+    if (!plan) return;
+    state.selectedPlanId = planId;
+    state.view = 'detail';
+    render(true);
+  }
+
+  function cancelWizard() {
+    const editingId = state.wizard.editingId;
+    state.wizard = { step: 1, editingId: null, draft: null, advancedOpen: false };
+    if (editingId != null) {
+      state.selectedPlanId = editingId;
+      state.view = 'detail';
+    } else {
+      state.view = 'list';
+    }
+    render(true);
+  }
+
+  function wizardNext() {
+    const wizard = state.wizard;
+    if (!wizard.draft) return;
+    if (wizard.step === 5) {
+      commitWizard();
+      return;
+    }
+    if (!canProceed(wizard.step)) {
+      if (wizard.step === 2) {
+        const d = wizard.draft;
+        showToast(d.localSource === 'folders' && d.folders.length === 0
+          ? '至少选择一个手机文件夹'
+          : '请选择 NAS 目录');
+      }
+      return;
+    }
+    wizard.step += 1;
+    render(true);
+  }
+
+  function wizardPrev() {
+    if (state.wizard.step > 1) {
+      state.wizard.step -= 1;
+      render(true);
+    } else {
+      cancelWizard();
+    }
+  }
+
+  function draftPlanFields(draft) {
+    return {
+      name: draft.name.trim(),
+      mode: draft.mode,
+      localSource: draft.localSource,
+      folders: [...draft.folders],
+      includeSubfolders: !!draft.includeSubfolders,
+      layout: draft.layout,
+      remotePath: draft.remotePath,
+      releaseSpace: draft.mode === 'download' ? false : !!draft.releaseSpace,
+      conflict: draft.conflict,
+      audioOnly: !!draft.audioOnly,
+      skipHidden: !!draft.skipHidden,
+      autoSync: !!draft.autoSync,
+      schedule: draft.schedule,
+      wifiOnly: !!draft.wifiOnly,
+      chargingOnly: !!draft.chargingOnly,
+    };
+  }
+
+  function commitWizard() {
+    const wizard = state.wizard;
+    const draft = wizard.draft;
+    if (!draft) return;
+    if (!draft.name.trim()) {
+      showToast('请填写方案名称');
+      return;
+    }
+    const fields = draftPlanFields(draft);
+    if (wizard.editingId != null) {
+      const plan = findPlan(wizard.editingId);
+      if (!plan) {
+        state.view = 'list';
+        render(true);
+        return;
+      }
+      Object.assign(plan, fields);
+      plan.nextSync = nextSyncFor(plan);
+      if (plan.releaseSpace) {
+        plan.statLine = plan.freedCount ? `已释放 ${plan.freedCount} 首 · ${plan.freedBytes}` : '索引已建立 · 暂无释放';
+      } else if (plan.mode === 'download') {
+        plan.statLine = '离线可用';
+      } else {
+        plan.statLine = '保留原件';
+      }
+      state.selectedPlanId = plan.id;
+      state.view = 'detail';
+      state.wizard = { step: 1, editingId: null, draft: null, advancedOpen: false };
+      render(true);
+      showToast('已保存修改');
+      return;
+    }
+
+    const plan = {
+      id: state.nextPlanId++,
+      ...fields,
+      connectionName: '家里的 NAS',
+      connectionDetail: 'WebDAV · 10.0.0.12:5005',
+      firstSyncDone: false,
+      status: 'new',
+      lastSync: '尚未同步',
+      nextSync: nextSyncFor({ ...fields, firstSyncDone: false }),
+      lastResult: '',
+      statLine: '等待首次同步',
+      freedCount: 0,
+      freedBytes: '0 B',
+      releasedItems: [],
+    };
+    state.plans.unshift(plan);
+    state.selectedPlanId = plan.id;
+    state.view = 'detail';
+    state.wizard = { step: 1, editingId: null, draft: null, advancedOpen: false };
+    render(true);
+    showToast('同步方案已创建');
+  }
+
+  function resetDemo(silent = false) {
+    clearSyncTimer();
+    closeSheet(true);
+    hideToast();
+    state.plans = initialPlans();
+    state.view = 'list';
+    state.selectedPlanId = null;
+    state.nextPlanId = 10;
+    state.wizard = { step: 1, editingId: null, draft: null, advancedOpen: false };
+    state.ui.sheetLocked = false;
+    state.ui.syncPlanId = null;
+    state.ui.syncStep = 0;
+    state.ui.syncSteps = [];
+    render(true);
+    if (!silent) showToast('演示已重置');
+  }
+
+  /* ── event wiring ─────────────────────────────────────────────────── */
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    const el = event.target.closest('[data-action]');
+    if (!el) return;
+    const action = el.dataset.action;
+    const draft = state.wizard.draft;
+
+    switch (action) {
+      case 'new-plan':
+        startNewWizard();
+        break;
+      case 'open-plan':
+        openPlan(Number(el.dataset.id));
+        break;
+      case 'list-back':
+        showToast('返回同步设置（原型略）');
+        break;
+      case 'detail-back':
+        state.view = 'list';
+        render(true);
+        break;
+      case 'pick-mode': {
+        if (!draft) break;
+        draft.mode = el.dataset.mode;
+        if (!draft.nameTouched) draft.name = defaultPlanName(draft.mode);
+        if (!draft.remotePathTouched) draft.remotePath = defaultRemotePath(draft.mode);
+        if (draft.mode === 'download') draft.releaseSpace = false;
+        render(false);
+        break;
+      }
+      case 'pick-source': {
+        if (!draft) break;
+        draft.localSource = el.dataset.source === 'folders' ? 'folders' : 'library';
+        if (draft.localSource === 'folders' && draft.folders.length === 0) {
+          draft.folders = ['music', 'download'];
+        }
+        render(false);
+        break;
+      }
+      case 'toggle-folder': {
+        if (!draft) break;
+        const id = el.dataset.folder;
+        const selected = new Set(draft.folders);
+        if (selected.has(id)) selected.delete(id); else selected.add(id);
+        draft.folders = FOLDERS.filter((folder) => selected.has(folder.id)).map((folder) => folder.id);
+        render(false);
+        break;
+      }
+      case 'toggle-subfolders':
+        if (!draft) break;
+        draft.includeSubfolders = !draft.includeSubfolders;
+        render(false);
+        break;
+      case 'set-layout':
+        if (!draft) break;
+        draft.layout = el.dataset.layout === 'merge' ? 'merge' : 'subfolders';
+        render(false);
+        break;
+      case 'pick-remote-path':
+        openRemotePathSheet();
+        break;
+      case 'pick-path':
+        if (!draft) break;
+        draft.remotePath = el.dataset.path || draft.remotePath;
+        draft.remotePathTouched = true;
+        closeSheet();
+        render(false);
+        break;
+      case 'pick-storage':
+        if (!draft) break;
+        draft.releaseSpace = el.dataset.value === 'release';
+        render(false);
+        break;
+      case 'pick-conflict':
+        if (!draft) break;
+        draft.conflict = el.dataset.value || 'keepBoth';
+        render(false);
+        break;
+      case 'toggle-option': {
+        if (!draft) break;
+        const option = el.dataset.option;
+        if (option === 'audioOnly' || option === 'skipHidden') {
+          draft[option] = !draft[option];
+          render(false);
+        }
+        break;
+      }
+      case 'toggle-advanced':
+        state.wizard.advancedOpen = !state.wizard.advancedOpen;
+        render(false);
+        break;
+      case 'toggle-auto':
+        if (!draft) break;
+        draft.autoSync = !draft.autoSync;
+        render(false);
+        break;
+      case 'pick-schedule':
+        if (!draft) break;
+        draft.schedule = el.dataset.schedule || 'daily';
+        render(false);
+        break;
+      case 'toggle-condition': {
+        if (!draft) break;
+        const condition = el.dataset.condition;
+        if (condition === 'wifiOnly' || condition === 'chargingOnly') {
+          draft[condition] = !draft[condition];
+          render(false);
+        }
+        break;
+      }
+      case 'wizard-next':
+        wizardNext();
+        break;
+      case 'wizard-prev':
+        wizardPrev();
+        break;
+      case 'wizard-back':
+        wizardPrev();
+        break;
+      case 'cancel-wizard':
+        cancelWizard();
+        break;
+      case 'edit-plan':
+        startEditWizard(Number(el.dataset.id));
+        break;
+      case 'sync-now': {
+        const plan = findPlan(Number(el.dataset.id));
+        if (!plan) break;
+        if (!plan.firstSyncDone) openFirstSyncSheet(plan.id);
+        else beginSync(plan.id);
+        break;
+      }
+      case 'run-sync':
+        beginSync(Number(el.dataset.id));
+        break;
+      case 'close-sheet':
+        closeSheet();
+        break;
+      case 'open-safety':
+        openSafetySheet();
+        break;
+      case 'open-cloud':
+        openCloudSheet(Number(el.dataset.id));
+        break;
+      case 'open-manual-clean':
+        openManualCleanSheet();
+        break;
+      case 'cloud-play':
+        showToast(`正在从 NAS 在线播放「${el.dataset.title || '已释放文件'}」（原型）`);
+        break;
+      case 'cloud-download':
+        showToast(`已加入下载队列「${el.dataset.title || '已释放文件'}」（原型）`);
+        break;
+      case 'reset-demo':
+        resetDemo();
+        break;
+      default:
+        break;
+    }
+  });
+
+  document.addEventListener('input', (event) => {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    if (event.target.id !== 'planNameInput') return;
+    const draft = state.wizard.draft;
+    if (!draft) return;
+    draft.name = event.target.value;
+    draft.nameTouched = true;
+    const next = document.querySelector('[data-action="wizard-next"]');
+    if (next) next.disabled = !canProceed(5);
+  });
+
+  scrimEl.addEventListener('click', () => closeSheet());
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeSheet();
+  });
+
+  resetDemo(true);
+})();
+</script>
+</body>
+</html>

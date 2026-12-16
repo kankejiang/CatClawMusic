@@ -4,6 +4,7 @@ import com.catclaw.music.kt.core.model.ConnectionProfile
 import com.catclaw.music.kt.core.model.ProtocolType
 import com.catclaw.music.kt.core.model.SongSource
 import com.catclaw.music.kt.core.library.MediaScanRules
+import com.catclaw.music.kt.core.library.SidecarRules
 import com.catclaw.music.kt.data.db.CatClawDatabase
 import com.catclaw.music.kt.data.db.entity.SongEntity
 import com.catclaw.music.kt.data.remote.PROGRESS_STEP
@@ -104,6 +105,20 @@ class SmbImporter @Inject constructor(
         }
         val audio = files.filter { !it.isDirectory && MediaScanRules.isAudioFile(it.name) }
         onProgress(SyncProgress(0, audio.size))
+        // 与 WebDAV 导入同一条侧车规则：同名图片 > 目录通用图；同名 .lrc 优先于 .ttml。
+        val httpBase = proxyHost.httpPrefix()
+        val imageSidecars = files.filter { !it.isDirectory && SidecarRules.isImageSidecar(it.name) }
+        val lyricSidecars = files.filter { !it.isDirectory && SidecarRules.isLyricsSidecar(it.name) }
+            .sortedByDescending { it.name.endsWith(".ttml", ignoreCase = true) }
+            .associateBy { sidecarKey(it) }
+        val covers = imageSidecars.associateBy { sidecarKey(it) }
+        // 只认通用目录封面名；逐曲的「歌名.jpg」只能配给同名歌曲，不能变成全目录共用图。
+        val dirCovers = SidecarRules.directoryCoverMap(
+            files = imageSidecars,
+            parentDir = { parentOf(it) },
+            fileName = { it.name },
+            path = { it.path },
+        )
 
         val library = db.libraryDao()
         val known = library.remoteKeys().associateBy { it.remoteId }
@@ -111,9 +126,10 @@ class SmbImporter @Inject constructor(
         var updated = 0
         var done = 0
         val now = System.currentTimeMillis()
-        // 代理前缀只取一次：httpUrlFor 内部 @Synchronized，逐首调用在上千首时是纯开销。
-        // 前缀与文件无关（只有端口 + /smb/），拼上完整 url 的百分号编码即可等价于 toHttpUrl。
-        val httpBase = proxyHost.httpPrefix()
+        fun urlFor(path: String): String {
+            val smb = smbUrlOf(profile, path)
+            return httpBase?.let { it + percentEncode(smb) } ?: smb
+        }
 
         db.withTransaction {
             // 批量 upsert：逐首调 upsertSong 是 613 次独立 DB 操作（每次都要开游标、
@@ -124,13 +140,21 @@ class SmbImporter @Inject constructor(
                 val smbUrl = smbUrlOf(profile, file.path)
                 val prev = known[smbUrl]
                 if (prev == null) inserted++ else updated++
+                val parent = parentOf(file)
+                val key = SidecarRules.sidecarKey(parent, file.name)
+                val sidecarCoverPath = covers[key]?.path ?: dirCovers[parent]
+                val sidecarLyrics = lyricSidecars[key]
                 rows += SongEntity(
                     id = prev?.id ?: 0,
                     title = MediaScanRules.titleFromFileName(file.name),
                     durationSeconds = 0,
                     // 代理地址在循环外统一取：httpUrlFor 内部是 @Synchronized，
                     // 每首调一次就是每次拿锁 —— 上千首时这笔开销不可忽略。
-                    filePath = httpBase?.let { it + percentEncode(smbUrl) } ?: smbUrl,
+                    filePath = urlFor(file.path),
+                    // 侧车图/歌词也走本地代理 URL，播放器的封面与歌词加载器都只认 http(s)
+                    coverArtPath = sidecarCoverPath?.let { urlFor(it) },
+                    lyricsPath = sidecarLyrics?.let { urlFor(it.path) },
+                    remoteCoverPath = sidecarCoverPath,
                     fileSize = file.size,
                     dateAdded = prev?.dateAdded ?: now,
                     dateModified = now,
@@ -159,6 +183,14 @@ class SmbImporter @Inject constructor(
             if (entry.isDirectory) walk(reader, entry.path, depth + 1) else listOf(entry)
         }
     }
+
+    private fun parentOf(file: RemoteFile): String {
+        val normalized = file.path.replace('\\', '/').trimEnd('/')
+        return normalized.substringBeforeLast('/', "")
+    }
+
+    private fun sidecarKey(file: RemoteFile): String =
+        SidecarRules.sidecarKey(parentOf(file), file.name)
 
     private companion object {
         const val MAX_DEPTH = 8

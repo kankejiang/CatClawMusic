@@ -6,12 +6,15 @@ import android.os.Environment
 import com.catclaw.music.kt.core.library.MediaScanRules
 import com.catclaw.music.kt.core.model.ProtocolType
 import com.catclaw.music.kt.core.model.ConnectionProfile
+import com.catclaw.music.kt.core.model.SongSource
 import com.catclaw.music.kt.data.db.ConnectionDao
 import com.catclaw.music.kt.data.db.LibraryDao
 import com.catclaw.music.kt.data.library.LibraryScanner
 import com.catclaw.music.kt.data.db.sync.NetworkSyncDao
+import com.catclaw.music.kt.data.db.sync.SyncReleasedFileEntity
 import com.catclaw.music.kt.data.db.sync.SyncPairEntity
 import com.catclaw.music.kt.data.db.toModel
+import com.catclaw.music.kt.data.remote.WebDavClient
 import com.catclaw.music.kt.data.settings.LocalScanSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -75,6 +78,9 @@ class NetworkSyncRunner @Inject constructor(
             SyncPairEntity.AUTHORITY_LOCAL -> SyncDirection.LOCAL_TO_REMOTE
             else -> SyncDirection.REMOTE_TO_LOCAL
         }
+        if (pair.mode == SyncPairEntity.MODE_TWOWAY) {
+            throw IOException("双向同步暂未支持（后端合并引擎待接入）")
+        }
         if (librarySource && actualDirection != SyncDirection.LOCAL_TO_REMOTE) {
             throw IOException("音乐库来源只支持「本机 → NAS」方向")
         }
@@ -87,8 +93,13 @@ class NetworkSyncRunner @Inject constructor(
         }
         // 音乐库只做增量上传：不下载 NAS 上已有的文件，也不按镜像删 NAS 上的文件（避免误删）。
         val effectiveFirstSync = firstSync && !librarySource
-        val effectiveDeletePolicy = if (librarySource) SyncDeletePolicy.KEEP else deletePolicy
-        val reclaimLocalSpace = pair.freeLocalSpace && actualDirection == SyncDirection.LOCAL_TO_REMOTE
+        // 安全默认退出自动流程：普通同步（自动/立即同步）只新增、更新和下载，
+        // 绝不按手机端缺失删除 NAS；首次同步只合并不删除。删除只留给未来显式清理入口。
+        val effectiveDeletePolicy = SyncDeletePolicy.KEEP
+        // 云端索引释放只对音乐库来源开放；文件夹来源若遗留了旧开关也一律不自动删原文件。
+        val reclaimLocalSpace = pair.freeLocalSpace &&
+            actualDirection == SyncDirection.LOCAL_TO_REMOTE &&
+            librarySource
 
         var lastProgress = SyncProgress(phase = SyncPhase.PREPARING)
         onProgress(SyncProgress(phase = SyncPhase.PREPARING, currentPath = pair.remoteRootPath))
@@ -116,6 +127,8 @@ class NetworkSyncRunner @Inject constructor(
             },
         )
         val report = importDownloadedSongs(outcome.report)
+        // 如果用户之后手动把某首云端条目下载回手机，释放清单里对应条目不再属于「仅 NAS」。
+        report.downloadedFiles.forEach { syncDao.deleteReleased(pair.id, it.relativePath) }
         onProgress(lastProgress.copy(phase = SyncPhase.DONE, currentPath = null))
 
         syncDao.clearFiles(pair.id)
@@ -142,7 +155,7 @@ class NetworkSyncRunner @Inject constructor(
         profile: com.catclaw.music.kt.core.model.ConnectionProfile,
         roots: List<String>,
     ): List<SyncMount> {
-        val trees = roots.map { rootPath -> localTree(rootPath) }
+        val trees = roots.map { rootPath -> filterTree(localTree(rootPath), pair) }
         return if (roots.size <= 1 || pair.layoutMode != SyncLayout.SUBFOLDERS) {
             val merged = if (trees.size == 1) {
                 trees.first()
@@ -162,7 +175,7 @@ class NetworkSyncRunner @Inject constructor(
                     localRoot = roots.first(),
                     remoteRoot = pair.remoteRootPath,
                     local = merged,
-                    remote = WebDavSyncTree(profile, pair.remoteRootPath),
+                    remote = filterTree(WebDavSyncTree(profile, pair.remoteRootPath), pair),
                     label = if (roots.size == 1) rootDisplayName(roots.first()) else "",
                     warnings = {
                         (merged as? MergedSyncTree)?.duplicatePaths().orEmpty().map { path ->
@@ -180,7 +193,7 @@ class NetworkSyncRunner @Inject constructor(
                     localRoot = root,
                     remoteRoot = remoteRoot,
                     local = trees[index],
-                    remote = WebDavSyncTree(profile, remoteRoot),
+                    remote = filterTree(WebDavSyncTree(profile, remoteRoot), pair),
                     baselinePrefix = "$name/",
                     label = name,
                 )
@@ -195,13 +208,54 @@ class NetworkSyncRunner @Inject constructor(
     private fun buildLibraryMount(
         pair: SyncPairEntity,
         profile: com.catclaw.music.kt.core.model.ConnectionProfile,
-    ): SyncMount = SyncMount(
-        localRoot = "",
-        remoteRoot = pair.remoteRootPath,
-        local = LibrarySyncTree(context, libraryDao),
-        remote = WebDavSyncTree(profile, pair.remoteRootPath),
-        label = "音乐库",
-    )
+    ): SyncMount {
+        val client = WebDavClient(profile)
+        val libraryTree = LibrarySyncTree(context, libraryDao) { songId, relativePath, size ->
+            val song = libraryDao.songById(songId) ?: throw IOException("云端索引对应歌曲不存在")
+            val remotePath = joinRemotePath(pair.remoteRootPath, relativePath)
+            val url = client.streamUrlFor(remotePath)
+            val now = System.currentTimeMillis()
+            // 这是「释放手机空间」的关键：保留曲库索引，把它转成 NAS 云端条目。
+            // 之后点播这首歌走 WebDAV 流；没有空的本地占位文件，也不需要重新扫描 NAS。
+            libraryDao.upsertSong(
+                song.copy(
+                    filePath = url,
+                    fileSize = size,
+                    source = SongSource.WebDAV.ordinal,
+                    protocol = profile.protocol.ordinal,
+                    remoteId = remotePath,
+                    dateModified = now / 1000,
+                    lyricsPath = song.lyricsPath?.takeIf {
+                        it.startsWith("http://") || it.startsWith("https://")
+                    },
+                    remoteCoverPath = null,
+                ),
+            )
+            syncDao.upsertReleased(
+                SyncReleasedFileEntity(
+                    pairId = pair.id,
+                    relativePath = relativePath,
+                    songId = songId,
+                    title = song.title.ifBlank { remotePath.substringAfterLast('/') },
+                    size = size,
+                    remotePath = remotePath,
+                    releasedAt = now,
+                ),
+            )
+        }
+        return SyncMount(
+            localRoot = "",
+            remoteRoot = pair.remoteRootPath,
+            local = filterTree(libraryTree, pair),
+            remote = filterTree(WebDavSyncTree(profile, pair.remoteRootPath), pair),
+            label = "音乐库",
+        )
+    }
+
+    private fun filterTree(tree: SyncTree, pair: SyncPairEntity): SyncTree {
+        if (!pair.audioOnly && !pair.skipHidden) return tree
+        return FilteredSyncTree(tree, audioOnly = pair.audioOnly, skipHidden = pair.skipHidden)
+    }
 
     /**
      * 下载完成后把音频文件直接加入本地曲库。

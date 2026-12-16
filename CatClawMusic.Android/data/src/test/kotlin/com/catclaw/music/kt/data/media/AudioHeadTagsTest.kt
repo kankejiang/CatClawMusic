@@ -359,6 +359,142 @@ class AudioHeadTagsTest {
         assertEquals(AudioTags(), AudioHeadTags.parseTail(ByteArray(40)))
     }
 
+    // ---- WAV / AIFF ----
+
+    @Test
+    fun wavDurationComesFromDataChunkNotMpegFrameScan() {
+        // 46,922,400 字节 / byteRate 176,400 = 266 秒（用户那首 4:26 的 WAV）
+        val data = byteArrayOf(0xFF.toByte(), 0xFB.toByte(), 0x90.toByte(), 0x64.toByte()) + ByteArray(64)
+        val head = riffWave(
+            riffChunk("fmt ", wavFmtBody()),
+            riffChunkHeader("data", 46_922_400L),
+            data,
+        )
+        val tags = AudioHeadTags.parse(head)
+        assertEquals(266_000L, tags.durationMs)
+        assertEquals(1411, tags.bitrateKbps)
+    }
+
+    @Test
+    fun rf64WavUsesDs64DataSize() {
+        val ds64 = le64(0) + le64(46_922_400L) + le64(0) + le32(0)
+        val head = "RF64".toByteArray(StandardCharsets.ISO_8859_1) + le32(0xFFFFFFFFL) +
+            "WAVE".toByteArray(StandardCharsets.ISO_8859_1) +
+            riffChunk("ds64", ds64) +
+            riffChunk("fmt ", wavFmtBody()) +
+            riffChunkHeader("data", 0xFFFFFFFFL)
+        assertEquals(266_000L, AudioHeadTags.parse(head).durationMs)
+    }
+
+    @Test
+    fun wavListInfoTagsAreParsed() {
+        val info = "INFO".toByteArray(StandardCharsets.ISO_8859_1) +
+            riffChunk("INAM", "Wav Song\u0000".toByteArray(StandardCharsets.UTF_8)) +
+            riffChunk("IART", "Wav Artist\u0000".toByteArray(StandardCharsets.UTF_8)) +
+            riffChunk("IPRD", "Wav Album\u0000".toByteArray(StandardCharsets.UTF_8)) +
+            riffChunk("ICRD", "2013-11-29\u0000".toByteArray(StandardCharsets.UTF_8)) +
+            riffChunk("ITRK", "9\u0000".toByteArray(StandardCharsets.ISO_8859_1)) +
+            riffChunk("IGNR", "Pop\u0000".toByteArray(StandardCharsets.ISO_8859_1))
+        val head = riffWave(
+            riffChunk("fmt ", wavFmtBody()),
+            riffChunk("LIST", info),
+            riffChunkHeader("data", 176_400L),
+        )
+        val tags = AudioHeadTags.parse(head)
+        assertEquals("Wav Song", tags.title)
+        assertEquals("Wav Artist", tags.artist)
+        assertEquals("Wav Album", tags.album)
+        assertEquals("Pop", tags.genre)
+        assertEquals(2013, tags.year)
+        assertEquals(9, tags.trackNumber)
+        assertEquals(1_000L, tags.durationMs)
+    }
+
+    @Test
+    fun aiffDurationComesFromCommChunk() {
+        val comm = ByteArray(18)
+        comm[0] = 0
+        comm[1] = 2
+        for (i in 0 until 4) comm[2 + i] = ((44_100 shr (24 - 8 * i)) and 0xFF).toByte()
+        comm[6] = 0
+        comm[7] = 16
+        // 44100 的 80 位 IEEE 扩展精度值：0x400EAC44000000000000
+        val rate = byteArrayOf(0x40, 0x0E, 0xAC.toByte(), 0x44, 0, 0, 0, 0, 0, 0)
+        rate.copyInto(comm, 8)
+        val head = "FORM".toByteArray(StandardCharsets.ISO_8859_1) + be32Bytes(4) +
+            "AIFF".toByteArray(StandardCharsets.ISO_8859_1) +
+            aiffChunk("COMM", comm)
+        assertEquals(1_000L, AudioHeadTags.parse(head).durationMs)
+    }
+
+    @Test
+    fun wavId3ChunkAtTailIsFound() {
+        val id3 = TagFixtures.id3v2(
+            3,
+            listOf(
+                "TIT2" to textFrame(3, "尾部标题"),
+                "TPE1" to textFrame(3, "尾部歌手"),
+                "TALB" to textFrame(3, "尾部专辑"),
+                "TDRC" to textFrame(0, "2013-11-29"),
+                "TRCK" to textFrame(0, "9"),
+            ),
+        )
+        val tail = ByteArray(123) + riffChunk("ID3 ", id3) + riffChunk("LIST", "INFO".toByteArray())
+        val tags = AudioHeadTags.parseTail(tail)
+        assertEquals("尾部标题", tags.title)
+        assertEquals("尾部歌手", tags.artist)
+        assertEquals("尾部专辑", tags.album)
+        assertEquals(2013, tags.year)
+        assertEquals(9, tags.trackNumber)
+    }
+
+    private fun riffWave(vararg chunks: ByteArray): ByteArray {
+        var out = "RIFF".toByteArray(StandardCharsets.ISO_8859_1) + le32(0) +
+            "WAVE".toByteArray(StandardCharsets.ISO_8859_1)
+        chunks.forEach { out += it }
+        return out
+    }
+
+    private fun riffChunk(id: String, body: ByteArray): ByteArray {
+        val pad = if (body.size % 2 == 1) byteArrayOf(0) else ByteArray(0)
+        return id.toByteArray(StandardCharsets.ISO_8859_1) + le32(body.size.toLong()) + body + pad
+    }
+
+    private fun riffChunkHeader(id: String, size: Long): ByteArray =
+        id.toByteArray(StandardCharsets.ISO_8859_1) + le32(size)
+
+    private fun wavFmtBody(): ByteArray = ByteArray(16).also {
+        putLe16(it, 0, 1)
+        putLe16(it, 2, 2)
+        putLe32(it, 4, 44_100)
+        putLe32(it, 8, 176_400)
+        putLe16(it, 12, 4)
+        putLe16(it, 14, 16)
+    }
+
+    private fun aiffChunk(id: String, body: ByteArray): ByteArray {
+        val pad = if (body.size % 2 == 1) byteArrayOf(0) else ByteArray(0)
+        return id.toByteArray(StandardCharsets.ISO_8859_1) + be32Bytes(body.size) + body + pad
+    }
+
+    private fun putLe16(dst: ByteArray, at: Int, value: Int) {
+        dst[at] = (value and 0xFF).toByte()
+        dst[at + 1] = ((value shr 8) and 0xFF).toByte()
+    }
+
+    private fun putLe32(dst: ByteArray, at: Int, value: Int) {
+        for (i in 0 until 4) dst[at + i] = ((value shr (8 * i)) and 0xFF).toByte()
+    }
+
+    private fun le32(value: Long): ByteArray =
+        ByteArray(4) { ((value shr (8 * it)) and 0xFF).toByte() }
+
+    private fun le64(value: Long): ByteArray =
+        ByteArray(8) { ((value shr (8 * it)) and 0xFF).toByte() }
+
+    private fun be32Bytes(value: Int): ByteArray =
+        ByteArray(4) { ((value shr (24 - 8 * it)) and 0xFF).toByte() }
+
     /** 造一个 faststart 形状的 M4A：ftyp + moov(mvhd, 散落原子, udta/meta/ilst(键…)) */
     private fun mp4File(
         mvhd: ByteArray,

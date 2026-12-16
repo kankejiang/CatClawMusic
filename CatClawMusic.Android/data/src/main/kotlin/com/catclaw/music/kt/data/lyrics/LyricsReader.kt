@@ -13,6 +13,7 @@ import com.catclaw.music.kt.core.model.Song
 import com.catclaw.music.kt.core.net.RemoteHttp
 import com.catclaw.music.kt.data.db.LibraryDao
 import com.catclaw.music.kt.data.db.entity.LyricsEntity
+import com.catclaw.music.kt.data.media.RiffId3
 import com.catclaw.music.kt.data.media.TagPicture
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -47,7 +48,12 @@ class LyricsReader @Inject constructor(
                 if (cachedText != null) {
                     val cachedStreams = decodeStreams(cachedText)
                     if (cachedStreams != null) {
-                        parseStreams(song, cachedStreams, persist = false)?.let { return@withContext it }
+                        parseStreams(song, cachedStreams, persist = false)?.let { parsed ->
+                            // 老缓存可能只有原文；远程侧车/内嵌都一样按歌名+歌手补一轮译文/罗马音。
+                            val noExtras = song.isRemote &&
+                                parsed.lines.none { !it.translation.isNullOrBlank() || !it.roma.isNullOrBlank() }
+                            return@withContext if (noExtras) enrichStreams(song, parsed) else parsed
+                        }
                     }
                     // 旧版「原文+译文合并」缓存没有 translation/roma 字段（「译/音」按钮会消失），
                     // 一律忽略并重新解析；在线曲重取三流、本地曲重新读内嵌/侧车
@@ -80,24 +86,37 @@ class LyricsReader @Inject constructor(
                     // 远程曲目：先读**侧车** .lrc（入库时配对好、地址在 LyricsPath 里），
                     // 侧车没有再回落到**音频标签里的内嵌歌词** —— 有些库没整理侧车，
                     // 但 FLAC 的 LYRICS / MP3 的 USLT 一直跟着文件走。
-                    remoteLyrics.load(song.lyricsPath)?.let { return@withContext it }
+                    remoteLyrics.load(song.lyricsPath)?.let {
+                        return@withContext enrichStreams(song, it)
+                    }
                     AppLog.d(TAG, "remote sidecar miss, trying embedded tag of ${song.title}")
                     fetchRemoteEmbeddedLyrics(path)?.let { text ->
                         saveText(song.id, text)
-                        return@withContext (LrcParser.parse(text) ?: LyricsEncoding.parseContent(text))
+                        val parsed = LrcParser.parse(text) ?: LyricsEncoding.parseContent(text)
+                        return@withContext parsed?.let { enrichStreams(song, it) }
                     }
                     return@withContext null
+                }
+                // 明确保存过「外挂歌词」时，LyricsPath 指向用户选中的那份侧车；它可以高于旧内嵌。
+                // 没有显式路径时仍保持原规则：自动模式内嵌优先，侧车兜底。
+                if (sourceMode != LyricsSourceMode.Embedded) {
+                    val explicit = song.lyricsPath?.takeIf {
+                        it != path && !RemoteLyrics.isRemoteUrl(it) && File(it).isFile
+                    }
+                    if (explicit != null) {
+                        parseFile(explicit)?.let { return@withContext enrichStreams(song, it) }
+                    }
                 }
                 // 自动模式：**内嵌标签优先于外挂侧车**（2026-11-04 用户要求，原来与 C# 一样是侧车优先）。
                 // 理由：内嵌的是跟着文件走的、与整理出的 .lrc 可能不同步；侧车作为兜底。
                 // 「仅外挂」档跳过这一段直接看侧车。
                 if (sourceMode != LyricsSourceMode.External) {
-                    parseEmbedded(path)?.let { return@withContext enrichLocalStreams(song, it) }
+                    parseEmbedded(path)?.let { return@withContext enrichStreams(song, it) }
                 }
                 readSidecar(path)?.also { found ->
                     // 命中后回写 LrcPath，下次免去目录枚举
                     runCatching { dao.setLyricsPath(song.id, found) }
-                }?.let { parseFile(it) }?.let { return@withContext enrichLocalStreams(song, it) }
+                }?.let { parseFile(it) }?.let { return@withContext enrichStreams(song, it) }
                 // 本地没有歌词（下载的 mp3 常见）：联网按歌名 + 歌手取一份；没网/没匹配到就是 null
                 onlineLyricsForLocal(song)
             } else {
@@ -128,6 +147,26 @@ class LyricsReader @Inject constructor(
     }
 
     /**
+     * 远程曲手动匹配歌词：写进带三流标记的缓存，加载时优先于侧车/内嵌。
+     *
+     * 远程文件不能像本地那样改内嵌标签；普通 [saveText] 的旧缓存又会被忽略，
+     * 所以这里用 V3 标记把用户选中的歌词提升为显式覆盖。
+     */
+    suspend fun saveSelected(songId: Int, content: String) = withContext(Dispatchers.IO) {
+        dao.upsertLyrics(
+            LyricsEntity(
+                songId = songId,
+                content = encodeStreams(content, null, null),
+            ),
+        )
+    }
+
+    /** 侧车歌词更新后清掉旧的 V3/在线缓存，下次直接读新的 `LyricsPath` */
+    suspend fun clearCache(songId: Int) = withContext(Dispatchers.IO) {
+        dao.deleteLyrics(songId)
+    }
+
+    /**
      * 远程音频的**内嵌歌词**：取头部窗口，按容器解 USLT / LYRICS 标签。
      *
      * 为什么需要它：`LyricsPath` 只有入库时配对到的侧车 `.lrc`。没整理侧车的那批歌，
@@ -142,7 +181,12 @@ class LyricsReader @Inject constructor(
             .execute().use { response ->
                 if (!response.isSuccessful) null else response.body?.bytes()
             } ?: return null
-        return AudioTagLyrics.readWindow(head)
+        var text = AudioTagLyrics.readWindow(head)
+        if (text == null && RiffId3.containerOf(head) != null) {
+            // WAV/AIFF 的 ID3 chunk 常在 data 之后，头部窗口覆盖不到：按块长跳读 Range 取正文。
+            text = RiffId3.fetchRemotePayload(url, head)?.let { Id3v2Tag.lyrics(it) }
+        }
+        return text
             ?.takeIf { it.isNotBlank() }
             ?.also { AppLog.i(TAG, "remote embedded lyrics ${it.lineSequence().count()} lines") }
     }
@@ -187,11 +231,11 @@ class LyricsReader @Inject constructor(
     }
 
     /**
-     * 本地曲补充「译文 / 罗马音」：本地 LRC 通常只有原文甚至只有译文，罗马音本地几乎拿不到。
-     * 联网按歌名 + 歌手搜网易云词库，拿到 tlyric / romalrc 后按时间戳并回本地行；
-     * 无网或没匹配到时原样返回（歌词页的「译/音」按钮自然不出现）。
+     * 补充「译文 / 罗马音」：本地与远程（WebDAV / SMB）的 LRC 通常只有原文甚至只有译文，
+     * 罗马音几乎拿不到。联网按歌名 + 歌手搜网易云词库，拿到 tlyric / romalrc 后按时间戳
+     * 并回已有行；无网或没匹配到时原样返回（歌词页的「译/音」按钮自然不出现）。
      */
-    private suspend fun enrichLocalStreams(song: Song, lyrics: Lyrics): Lyrics {
+    private suspend fun enrichStreams(song: Song, lyrics: Lyrics): Lyrics {
         val streams = runCatching {
             withTimeoutOrNull(LOCAL_STREAM_TIMEOUT_MS) { onlineLyrics.searchStreams(song.title, song.artist) }
         }.onFailure { AppLog.w(TAG, "local streams failed", it) }.getOrNull()
@@ -201,7 +245,7 @@ class LyricsReader @Inject constructor(
         if (translation.isEmpty() && roma.isEmpty()) return lyrics
         com.catclaw.music.kt.core.lyrics.LyricStreamMerger.merge(lyrics.lines, translation, isTranslation = true)
         com.catclaw.music.kt.core.lyrics.LyricStreamMerger.merge(lyrics.lines, roma, isTranslation = false)
-        AppLog.d(TAG, "local streams merged '${song.title}' t=${translation.size} r=${roma.size}")
+        AppLog.d(TAG, "streams merged '${song.title}' t=${translation.size} r=${roma.size}")
         return lyrics
     }
 

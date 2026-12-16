@@ -3,9 +3,12 @@ package com.lonx.audiotag
 import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.lonx.audiotag.model.AudioPicture
 import com.lonx.audiotag.rw.AudioTagReader
 import com.lonx.audiotag.rw.AudioTagWriter
+import java.util.Base64
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -80,5 +83,62 @@ class TagLibRoundTripTest {
     @Test
     fun m4aRoundTrip() {
         roundTrip("sample.m4a")
+    }
+
+    @Test
+    fun wavRoundTrip() {
+        // WAV 的 LYRICS 必须写进额外的 ID3v2 chunk（USLT），不能靠 INFO 兜底。
+        roundTrip("sample.wav")
+    }
+
+    @Test
+    fun wavLyricsAndCoverRoundTripInId3Chunk() {
+        runBlocking {
+        val file = stageFixture("sample.wav")
+        val lyrics = "[00:00.50]第一行\n[00:02.00]第二行"
+        val cover = Base64.getDecoder().decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII=",
+        )
+        val picture = AudioPicture(
+            data = cover,
+            mimeType = "image/png",
+            description = "CatClaw cover",
+            pictureType = "Front Cover",
+        )
+
+        // 与 SongSaver.applyLocal 同一条写入顺序：先标签/歌词，再封面，每次都要重新打开 fd。
+        openRw(file).use { pfd ->
+            assertTrue(
+                "WAV 写歌词应成功",
+                AudioTagWriter.writeTags(pfd, mapOf("LYRICS" to lyrics), preserveOldTags = true),
+            )
+        }
+        openRw(file).use { pfd ->
+            assertTrue("WAV 写封面应成功", AudioTagWriter.writePictures(pfd, listOf(picture)))
+        }
+
+        val after = openRw(file).use { pfd -> AudioTagReader.read(pfd, readPictures = true) }
+        assertEquals("WAV 歌词应能回读", lyrics, after.lyrics)
+        assertEquals("WAV 应回读一张封面", 1, after.pictures.size)
+        assertArrayEquals("WAV 封面字节应一致", cover, after.pictures[0].data)
+
+        // 独立看容器：确实新增/更新了 RIFF 的 "ID3 " chunk，音频 data 仍在。
+        val bytes = file.readBytes()
+        assertEquals("RIFF", String(bytes, 0, 4, Charsets.US_ASCII))
+        assertEquals("WAVE", String(bytes, 8, 4, Charsets.US_ASCII))
+        val ids = ArrayList<String>()
+        var offset = 12
+        while (offset + 8 <= bytes.size) {
+            ids += String(bytes, offset, 4, Charsets.ISO_8859_1)
+            val size = (bytes[offset + 4].toInt() and 0xFF) or
+                ((bytes[offset + 5].toInt() and 0xFF) shl 8) or
+                ((bytes[offset + 6].toInt() and 0xFF) shl 16) or
+                ((bytes[offset + 7].toInt() and 0xFF) shl 24)
+            offset += 8 + size + (size and 1)
+        }
+        assertTrue("RIFF 块表应有 ID3 chunk，实际=$ids", ids.any { it == "ID3 " })
+        assertTrue("RIFF 块表应保留 data chunk，实际=$ids", ids.any { it == "data" })
+        file.delete()
+        }
     }
 }

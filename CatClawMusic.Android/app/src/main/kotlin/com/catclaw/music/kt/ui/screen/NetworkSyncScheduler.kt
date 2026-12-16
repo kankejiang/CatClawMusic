@@ -15,6 +15,8 @@ import androidx.work.workDataOf
 import com.catclaw.music.kt.data.db.sync.NetworkSyncDao
 import com.catclaw.music.kt.data.db.sync.SyncPairEntity
 import com.catclaw.music.kt.data.sync.NetworkSyncRunner
+import com.catclaw.music.kt.data.sync.SyncConflictChoice
+import com.catclaw.music.kt.data.sync.SyncConflictDecision
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -28,7 +30,7 @@ import kotlinx.coroutines.CancellationException
 /**
  * 自动同步调度。
  *
- * WorkManager 的最小周期是 15 分钟；这里只接受界面上的 30 分钟起。
+ * 方案只按「新歌入库后 / 每天 / 每周 / 每月」调度，不再每小时强制扫描。
  * 只负责排队，真正的传输仍走 [NetworkSyncRunner]，与手动同步完全同一条路径。
  */
 @Singleton
@@ -48,12 +50,16 @@ class NetworkSyncScheduler @Inject constructor(
             cancel(pair.id)
             return
         }
-        val interval = pair.intervalMinutes.coerceAtLeast(15).toLong()
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(
-                if (pair.wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED,
-            )
-            .build()
+        if (pair.mode == SyncPairEntity.MODE_TWOWAY) {
+            cancel(pair.id)
+            return
+        }
+        val interval = when (pair.intervalMinutes) {
+            SyncPairEntity.INTERVAL_WEEKLY -> SyncPairEntity.INTERVAL_WEEKLY
+            SyncPairEntity.INTERVAL_MONTHLY -> SyncPairEntity.INTERVAL_MONTHLY
+            else -> SyncPairEntity.INTERVAL_DAILY
+        }.toLong()
+        val constraints = constraintsFor(pair)
         val request = PeriodicWorkRequestBuilder<NetworkSyncWorker>(interval, TimeUnit.MINUTES)
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.MINUTES)
@@ -72,20 +78,34 @@ class NetworkSyncScheduler @Inject constructor(
     }
 
     /**
-     * 音乐库发现新歌：把所有开启「自动同步」且间隔选了「音乐库新增歌曲时」的同步对各排一次立即同步。
-     * 用和「立即同步」同一个一次性 Work 名，重复触发会覆盖，不会堆一串任务。
+     * 音乐库发现新歌：延迟 5 分钟再合并触发，避免批量导入一张专辑反复开跑。
+     * 同一个方案用唯一的延迟任务名，连续新增会重置等待时间；不堆一串任务。
      */
     suspend fun syncOnNewLibrarySongs() {
         val pairs = runCatching { syncDao.pairs() }.getOrDefault(emptyList())
         pairs.filter {
-            it.id > 0 && it.autoEnabled && it.intervalMinutes == SyncPairEntity.INTERVAL_ON_NEW_SONG
-        }.forEach { syncNow(it) }
+            it.id > 0 && it.autoEnabled &&
+                it.mode != SyncPairEntity.MODE_TWOWAY &&
+                it.intervalMinutes == SyncPairEntity.INTERVAL_ON_NEW_SONG
+        }.forEach { pair ->
+            val request = OneTimeWorkRequestBuilder<NetworkSyncWorker>()
+                .setInitialDelay(NEW_SONG_DEBOUNCE_MINUTES, TimeUnit.MINUTES)
+                .setConstraints(constraintsFor(pair))
+                .setInputData(workDataOf(NetworkSyncWorker.KEY_PAIR_ID to pair.id))
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "network-sync-new-songs-${pair.id}",
+                ExistingWorkPolicy.REPLACE,
+                request,
+            )
+        }
     }
 
     /** 用户点「立即同步」时排一次前台可感知的一次性任务；目前由页面直接调 Runner。 */
     fun syncNow(pair: SyncPairEntity) {
         if (pair.id <= 0) return
         val request = OneTimeWorkRequestBuilder<NetworkSyncWorker>()
+            .setConstraints(constraintsFor(pair))
             .setInputData(workDataOf(NetworkSyncWorker.KEY_PAIR_ID to pair.id))
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
@@ -95,7 +115,16 @@ class NetworkSyncScheduler @Inject constructor(
         )
     }
 
+    private fun constraintsFor(pair: SyncPairEntity): Constraints = Constraints.Builder()
+        .setRequiredNetworkType(if (pair.wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+        .setRequiresCharging(pair.chargingOnly)
+        .build()
+
     private fun workName(pairId: Long) = "network-sync-$pairId"
+
+    private companion object {
+        const val NEW_SONG_DEBOUNCE_MINUTES = 5L
+    }
 }
 
 class NetworkSyncWorker(
@@ -111,7 +140,11 @@ class NetworkSyncWorker(
                 applicationContext,
                 NetworkSyncWorkerEntryPoint::class.java,
             ).runner()
-            runner.run(pairId)
+            // 自动同步不弹冲突框；同一文件两边都改过时先跳过保留两份，绝不静默覆盖。
+            runner.run(
+                pairId,
+                conflictResolver = { SyncConflictDecision(SyncConflictChoice.SKIP) },
+            )
             Result.success()
         } catch (e: CancellationException) {
             throw e

@@ -56,7 +56,11 @@ class RemoteMetadataBackfiller @Inject constructor(
 
     suspend fun run(
         profile: ConnectionProfile,
+        /** 非空时只补这一首，供播放时自动补全当前曲使用，避免为了听一首歌扫整库。 */
+        onlySongId: Int? = null,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        /** 单曲强制重读：用于修复旧版本已写入的错误 WAV/AIFF 时长 */
+        force: Boolean = false,
     ): BackfillResult = withContext(Dispatchers.IO) {
         val startedAt = SystemClock.elapsedRealtime()
         val source = when (profile.protocol) {
@@ -65,7 +69,17 @@ class RemoteMetadataBackfiller @Inject constructor(
             ProtocolType.SMB -> SongSource.SMB.ordinal
             ProtocolType.WebDAV -> SongSource.WebDAV.ordinal
         }
-        val rows = dao.remoteMissingMetadata(source)
+        val rows = if (onlySongId != null) {
+            dao.songById(onlySongId)
+                ?.takeIf {
+                    it.source == source &&
+                        (force || MetadataBackfill.needsBackfill(it.durationSeconds, it.artistId))
+                }
+                ?.let { listOf(it) }
+                .orEmpty()
+        } else {
+            dao.remoteMissingMetadata(source)
+        }
         if (rows.isEmpty()) {
             return@withContext BackfillResult(0, 0, 0, 0, SystemClock.elapsedRealtime() - startedAt)
         }
@@ -91,7 +105,7 @@ class RemoteMetadataBackfiller @Inject constructor(
             rows.map { row ->
                 async(workers) {
                     val result = runCatching {
-                        fetch(row, artistNamesById, albumTitlesById, decodeTitle)
+                        fetch(row, artistNamesById, albumTitlesById, decodeTitle, force)
                     }
                     val n = done.incrementAndGet()
                     if (MetadataBackfill.reportsProgress(n, total)) onProgress(n, total)
@@ -129,12 +143,13 @@ class RemoteMetadataBackfiller @Inject constructor(
         artistNamesById: Map<Int, String>,
         albumTitlesById: Map<Int, String>,
         decodeTitle: Boolean,
+        force: Boolean,
     ): Patch? {
         val url = row.filePath
         if (url.isBlank()) return null
-        // SQL 里已经写了同一条判据；这里再走一次纯规则，是为了让规则本身是承重的 ——
-        // 哪天 WHERE 改了而规则没改，多进来的行会被安静地挡掉，而不是白下一轮头
-        if (!MetadataBackfill.needsBackfill(row.durationSeconds, row.artistId)) return null
+        // SQL 的 WHERE 与 :core 的判据是同一条；单曲强制修复（force）时才允许
+        // duration>0、artistId>0 的旧 WAV 行重新下载头部。
+        if (!force && !MetadataBackfill.needsBackfill(row.durationSeconds, row.artistId)) return null
 
         var best: AudioTags? = null
         for (size in MetadataBackfill.headSizes(url)) {
@@ -142,7 +157,14 @@ class RemoteMetadataBackfiller @Inject constructor(
             if (!MetadataBackfill.looksLikeAudio(head)) return null
             val parsed = AudioHeadTags.parse(head, row.fileSize)
             if (MetadataBackfill.hasUseful(parsed)) {
-                return patch(row, parsed, artistNamesById, albumTitlesById, decodeTitle)
+                // WAV 的头部已能算出正确时长；但 ID3（歌手/专辑）经常放在文件尾的
+                // `ID3 ` 块里，头里看不到。缺歌手时再取一次尾部合并，别再依赖文件名。
+                val enriched = if (parsed.artist.isNullOrBlank() && MetadataBackfill.mayHaveId3AtTail(url)) {
+                    readTail(row)?.let { mergeTail(parsed, it) } ?: parsed
+                } else {
+                    parsed
+                }
+                return patch(row, enriched, artistNamesById, albumTitlesById, decodeTitle)
             }
             if (best == null) best = parsed
         }
@@ -153,12 +175,15 @@ class RemoteMetadataBackfiller @Inject constructor(
          * 这是整条链上唯一会下第二**段**内容的情形，所以判据收紧：只有 MP4 家族且文件大小已知才试。
          */
         val tailSize = MetadataBackfill.tailBytes(row.fileSize)
-        if (tailSize > 0L && MetadataBackfill.mayHaveMoovAtTail(url)) {
+        if (tailSize > 0L &&
+            (MetadataBackfill.mayHaveMoovAtTail(url) || MetadataBackfill.mayHaveId3AtTail(url))
+        ) {
             val tail = bytes.tail(url, tailSize, row.fileSize)
             if (tail != null) {
                 val fromTail = AudioHeadTags.parseTail(tail)
                 if (MetadataBackfill.hasUseful(fromTail)) {
-                    return patch(row, fromTail, artistNamesById, albumTitlesById, decodeTitle)
+                    val merged = best?.let { mergeTail(it, fromTail) } ?: fromTail
+                    return patch(row, merged, artistNamesById, albumTitlesById, decodeTitle)
                 }
             }
         }
@@ -166,6 +191,25 @@ class RemoteMetadataBackfiller @Inject constructor(
         val parsed = best?.takeIf { MetadataBackfill.hasUseful(it) } ?: return null
         return patch(row, parsed, artistNamesById, albumTitlesById, decodeTitle)
     }
+
+    private suspend fun readTail(row: SongEntity): AudioTags? {
+        val tailSize = MetadataBackfill.tailBytes(row.fileSize)
+        if (tailSize <= 0L) return null
+        val tail = bytes.tail(row.filePath, tailSize, row.fileSize) ?: return null
+        return AudioHeadTags.parseTail(tail).takeIf { MetadataBackfill.hasUseful(it) }
+    }
+
+    /** 头部给了时长/码率，尾部 ID3 给标签：逐字段取更完整的一边 */
+    private fun mergeTail(head: AudioTags, tail: AudioTags): AudioTags = head.copy(
+        title = tail.title.ifBlank { head.title },
+        artist = tail.artist?.takeIf { it.isNotBlank() } ?: head.artist,
+        album = tail.album.ifBlank { head.album },
+        genre = tail.genre ?: head.genre,
+        durationMs = if (head.durationMs > 0) head.durationMs else tail.durationMs,
+        bitrateKbps = if (head.bitrateKbps > 0) head.bitrateKbps else tail.bitrateKbps,
+        trackNumber = if (tail.trackNumber > 0) tail.trackNumber else head.trackNumber,
+        year = if (tail.year > 0) tail.year else head.year,
+    )
 
     private fun patch(
         row: SongEntity,

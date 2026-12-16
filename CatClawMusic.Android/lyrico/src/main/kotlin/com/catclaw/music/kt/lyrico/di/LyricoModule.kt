@@ -107,7 +107,8 @@ object LyricoModule {
         @ApplicationContext context: Context,
         lyricsReader: LyricsReader,
         refreshBus: LyricsRefreshBus,
-    ): LyricsWriter = LyricsWriter(context, lyricsReader, refreshBus)
+        remoteRewriter: com.catclaw.music.kt.lyrico.write.RemoteAudioRewriter,
+    ): LyricsWriter = LyricsWriter(context, lyricsReader, refreshBus, remoteRewriter)
     @Provides
     @Singleton
     fun provideCoverSearchService(
@@ -122,7 +123,9 @@ object LyricoModule {
         coverSearch: CoverSearchService,
         coverVersion: com.catclaw.music.kt.data.media.CoverVersion,
         dao: LibraryDao,
-    ): CoverWriter = CoverWriter(coverVersion, context, coverSearch, dao)
+        metadataRefreshBus: com.catclaw.music.kt.lyrico.write.SongMetadataRefreshBus,
+        remoteRewriter: com.catclaw.music.kt.lyrico.write.RemoteAudioRewriter,
+    ): CoverWriter = CoverWriter(coverVersion, context, coverSearch, dao, metadataRefreshBus, remoteRewriter)
 
     @Provides
     @Singleton

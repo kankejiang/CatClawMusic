@@ -100,6 +100,12 @@ object TagPicture {
     }
 
     /**
+     * 完整的 ID3v2 标签正文（WAV/AIFF 的 `ID3 ` chunk 内容）。
+     * 远端先由 [RiffId3] 顺着容器块表取出正文，再交这里解 APIC。
+     */
+    fun extractFromId3Tag(tag: ByteArray): Picture? = id3Picture(tag)
+
+    /**
      * MP4 的 `moov` 在文件尾时（非 faststart 的 M4A），封面只能用尾部窗口解。
      * 与 [AudioHeadTags.parseTail] 同一个理由、同一段窗口。
      */

@@ -138,10 +138,12 @@ object PlaybackModule {
                 val fresh = runCatching {
                     libraryDao.coverPathRows(ids).associate { it.id to it.coverArtPath }
                 }.getOrNull() ?: return@collect
-                if (fresh.isEmpty()) return@collect
                 for (song in queued) {
-                    val path = fresh[song.id]
-                    if (!path.isNullOrBlank() && path != song.coverArtPath) {
+                    // 行存在但路径为空 = 数据库明确清掉了外挂封面（选择仅内嵌），
+                    // 队列快照必须跟着清；不在结果里（歌曲已不在库）才保持原样。
+                    if (!fresh.containsKey(song.id)) continue
+                    val path = fresh[song.id]?.takeIf { it.isNotBlank() }
+                    if (path != song.coverArtPath) {
                         updateCoverArt(song.id, path)
                     }
                 }

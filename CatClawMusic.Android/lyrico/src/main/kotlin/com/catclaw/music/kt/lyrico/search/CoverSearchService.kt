@@ -5,11 +5,16 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.catclaw.music.kt.core.model.Song
 import com.catclaw.music.kt.lyrico.search.LyricsTarget
+import com.catclaw.music.kt.lyrico.write.SongMetadataRefreshBus
+import com.catclaw.music.kt.lyrico.write.RemoteAudioRewriter
+import com.catclaw.music.kt.lyrico.write.RewriteOutcome
+import com.catclaw.music.kt.lyrico.write.isRemoteAudioPath
 import com.lonx.audiotag.model.AudioPicture
 import com.lonx.audiotag.rw.AudioTagReader
 import com.catclaw.music.kt.lyrico.write.SafeTagWriter
 import com.lonx.audiotag.rw.AudioTagWriter
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.channelFlow
@@ -33,7 +38,7 @@ data class CoverCandidate(
 
 /** 封面写入结果。 */
 sealed interface CoverWriteOutcome {
-    data class Success(val bytes: Int) : CoverWriteOutcome
+    data class Success(val bytes: Int, val wroteToRemote: Boolean = false) : CoverWriteOutcome
 
     /**
      * 没能写进音频标签（典型：WAV/AIFF 没有 ID3v2 块，TagLib 的 `tag()` 是 TagUnion，
@@ -52,7 +57,8 @@ sealed interface CoverWriteOutcome {
  * 这样一次请求既能补歌词也能补封面，不用额外接口。
  *
  * 写回：下载图片 → 写进音频内嵌封面（Front Cover）→ 回读校验。
- * 与歌词一致，只支持本地/可写路径，远程曲目明确拒绝。
+ * 远程 WebDAV 曲目走 RemoteAudioRewriter 下载临时文件→嵌入→PUT 回 NAS；
+ * SMB / 只读地址退回应用内封面（AppOnly）。
  */
 class CoverSearchService(
     private val okHttpClient: OkHttpClient,
@@ -128,7 +134,7 @@ class CoverSearchService(
     }
 }
 
-/** 把封面写进音频内嵌标签；写不进（WAV/AIFF 等）就落盘成应用内封面。 */
+/** 把封面写进音频内嵌标签（WAV/AIFF 走额外 ID3v2 chunk）；写不进就落盘成应用内封面。 */
 class CoverWriter(
     /**
      * 封面写入后要 bump 版本号，让所有显示封面的地方（播放页大图、列表行、
@@ -138,18 +144,14 @@ class CoverWriter(
     private val context: Context,
     private val coverSearch: CoverSearchService,
     private val dao: com.catclaw.music.kt.data.db.LibraryDao,
+    private val metadataRefreshBus: SongMetadataRefreshBus,
+    private val remoteRewriter: RemoteAudioRewriter,
 ) {
 
     suspend fun write(song: Song, candidate: CoverCandidate): CoverWriteOutcome =
         withContext(Dispatchers.IO) {
             val path = song.filePath
             if (path.isBlank()) return@withContext CoverWriteOutcome.Unsupported("歌曲没有文件路径")
-            val lower = path.lowercase()
-            if (lower.startsWith("http://") || lower.startsWith("https://") ||
-                lower.startsWith("smb://") || lower.startsWith("\\")
-            ) {
-                return@withContext CoverWriteOutcome.Unsupported("远程歌曲不支持写入封面")
-            }
 
             val bytes = coverSearch.download(candidate.url)
                 ?: return@withContext CoverWriteOutcome.Failed("封面下载失败")
@@ -157,14 +159,29 @@ class CoverWriter(
 
             val mime = sniffImageMime(bytes) ?: "image/jpeg"
 
-            // WAV/AIFF 这类容器在 TagLib 里 `tag()` 是 TagUnion，PICTURE 这个复杂属性
-            // 没有实现（默认返回 false），而 JNI 又只把 file->save() 的结果当成功，
-            // 所以「写了但没写进去」。再加上 SafeTagWriter 会整份复制源文件
-            // （75MB 的 WAV 就是 75MB 无谓拷贝），不如直接落盘成应用内封面。
-            // 本地曲的 FilePath 是 content:// URI，格式判定不能看后缀，统一走 CoverFormats。
-            if (com.catclaw.music.kt.data.media.CoverFormats.isRiffId3Format(context, path)) {
-                return@withContext saveAppCover(song.id, bytes, mime, "该格式不支持内嵌封面")
-                    ?: CoverWriteOutcome.Failed("保存应用内封面失败")
+            // 远程曲（WebDAV）：下载原文件 → 在临时文件写内嵌封面 → PUT 回 NAS；
+            // 失败（只读/协议不支持/SMB 代理）时退回应用内封面，界面仍可用。
+            if (isRemoteAudioPath(path)) {
+                val rewritten = remoteRewriter.rewrite(path, song.id, "cover") { temp ->
+                    when (val local = write(song.copy(filePath = temp.absolutePath), candidate)) {
+                        is CoverWriteOutcome.Success -> Unit
+                        is CoverWriteOutcome.AppOnly -> throw IOException(local.reason)
+                        is CoverWriteOutcome.Unsupported -> throw IOException(local.reason)
+                        is CoverWriteOutcome.Failed -> throw IOException(local.message)
+                    }
+                }
+                return@withContext when (rewritten) {
+                    RewriteOutcome.Success -> {
+                        saveAppCover(song.id, bytes, mime, "远程封面已写回 NAS")
+                        CoverWriteOutcome.Success(bytes.size, wroteToRemote = true)
+                    }
+                    is RewriteOutcome.Unsupported, is RewriteOutcome.Failed -> {
+                        val detail = (rewritten as? RewriteOutcome.Unsupported)?.reason
+                            ?: (rewritten as? RewriteOutcome.Failed)?.message
+                        saveAppCover(song.id, bytes, mime, "写回 NAS 未完成：${detail ?: "未知原因"}")
+                            ?: CoverWriteOutcome.Failed("保存应用内封面失败")
+                    }
+                }
             }
 
             val picture = AudioPicture(
@@ -208,6 +225,31 @@ class CoverWriter(
         }
 
     /**
+     * 详情页统一保存用：把已经下载好的封面落到应用内封面并同步 DB。
+     * 不论内嵌是否成功都保存一份，保证详情页/播放页立刻换图（尤其网络曲）。
+     */
+    suspend fun persistAppCover(
+        songId: Int,
+        bytes: ByteArray,
+        mime: String,
+        reason: String = "匹配封面",
+    ): Boolean = saveAppCover(songId, bytes, mime, reason) != null
+
+    /**
+     * 只删除应用内封面缓存文件，不碰数据库。
+     * 用于「歌词与封面仅写内嵌」：清掉旧外挂/旧补全留下的 `remote_covers/<id>.*`，
+     * 否则 CoverArt 的第二级兜底会拿旧图盖住刚写入音频的新内嵌封面。
+     */
+    suspend fun deleteCachedCovers(songId: Int) = withContext(Dispatchers.IO) {
+        if (songId <= 0) return@withContext
+        val dir = File(context.filesDir, APP_COVER_DIR)
+        dir.listFiles()?.forEach { f ->
+            if (f.name.startsWith("$songId.")) runCatching { f.delete() }
+        }
+        Unit
+    }
+
+    /**
      * 把封面存成应用内封面：`filesDir/remote_covers/<歌曲id>.<扩展名>`（与
      * `RemoteCoverBackfiller` 同一目录），并把路径回写 `Songs.CoverArtPath`。
      * 成功后 bump 版本号 —— 数据库路径会让播放器快照与通知栏 artwork 一起换图。
@@ -241,6 +283,7 @@ class CoverWriter(
             }
             dao.setCoverArtPath(songId, target.absolutePath)
             coverVersion.bump()
+            metadataRefreshBus.notifyChanged(songId)
             CoverWriteOutcome.AppOnly(bytes.size, reason)
         }.getOrNull()
     }

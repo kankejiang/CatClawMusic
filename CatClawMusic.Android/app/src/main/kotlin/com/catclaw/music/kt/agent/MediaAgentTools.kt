@@ -241,7 +241,15 @@ class MediaAgentTools @Inject constructor(
             val outcome = runCatching { lyricsWriter.write(song, lyrics, format) }
                 .getOrElse { return writeResult(song, false, "歌词写入失败：${it.message}") }
             return when (outcome) {
-                is LyricsWriteOutcome.Success -> writeResult(song, true, "已写入「${song.title}」的歌词")
+                is LyricsWriteOutcome.Success -> writeResult(
+                    song,
+                    true,
+                    when {
+                        outcome.wroteToRemote -> "已写回 NAS 并应用「${song.title}」的歌词"
+                        outcome.remoteApplied -> "写回 NAS 未完成，已应用「${song.title}」的歌词（保存到应用曲库）"
+                        else -> "已写入「${song.title}」的歌词"
+                    },
+                )
                 is LyricsWriteOutcome.Unsupported -> writeResult(song, false, "这首歌不支持写歌词：${outcome.reason}")
                 is LyricsWriteOutcome.Failed -> writeResult(song, false, "歌词写入失败：${outcome.message}")
             }

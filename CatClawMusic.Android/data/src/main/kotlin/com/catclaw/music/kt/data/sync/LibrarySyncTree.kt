@@ -28,6 +28,11 @@ import kotlinx.coroutines.withContext
 class LibrarySyncTree(
     private val context: Context,
     private val libraryDao: LibraryDao,
+    /**
+     * 非空时表示「释放手机空间」保留云端索引：删掉手机音频后不删曲库行，
+     * 由调用方把该行改成对应 NAS 文件的 WebDAV 云端条目并记录释放清单。
+     */
+    private val releaseToRemote: (suspend (songId: Int, relativePath: String, size: Long) -> Unit)? = null,
 ) : SyncTree {
 
     private data class Entry(
@@ -37,6 +42,7 @@ class LibrarySyncTree(
         val contentUri: Uri?,
         val size: Long,
         val modifiedSeconds: Long,
+        val songId: Int,
     )
 
     private data class MediaMeta(val relativePath: String, val size: Long, val modifiedSeconds: Long)
@@ -70,7 +76,8 @@ class LibrarySyncTree(
     }
 
     /**
-     * 「释放手机存储空间」：上传成功后删掉手机上的源文件，并把这首歌移出音乐库。
+     * 「释放手机存储空间」：上传成功后删掉手机上的源文件，并把这首歌转为 NAS 云端条目
+     * （没有 releaseToRemote 时仍按旧行为把这首歌移出音乐库）。
      * 系统媒体库里的歌走 `ContentResolver.delete`（可能被 ROM 拒绝，会抛错由引擎记警告）。
      */
     override suspend fun delete(relativePath: String) = withContext(Dispatchers.IO) {
@@ -84,8 +91,15 @@ class LibrarySyncTree(
             val file = File(entry.sourcePath)
             if (file.exists() && !file.delete()) throw IOException("无法删除本机文件: $relativePath")
         }
-        libraryDao.deleteSongsByPath(listOf(entry.sourcePath))
-        runCatching { libraryDao.pruneSongArtists() }
+        val release = releaseToRemote
+        if (release != null) {
+            // 不删 Songs 行：把它转成 NAS 云端条目，保留歌名/歌手/专辑和索引，
+            // 之后从「全部歌曲」点播会走 WebDAV 流，而不是尝试读已被删掉的本地路径。
+            release(entry.songId, relativePath, entry.size)
+        } else {
+            libraryDao.deleteSongsByPath(listOf(entry.sourcePath))
+            runCatching { libraryDao.pruneSongArtists() }
+        }
         entries = entries - relativePath
         Unit
     }
@@ -112,6 +126,7 @@ class LibrarySyncTree(
                 contentUri = uri,
                 size = meta.size,
                 modifiedSeconds = meta.modifiedSeconds,
+                songId = song.id,
             )
         }
         val file = File(path)
@@ -125,6 +140,7 @@ class LibrarySyncTree(
             contentUri = null,
             size = file.length(),
             modifiedSeconds = file.lastModified() / 1000L,
+            songId = song.id,
         )
     }
 

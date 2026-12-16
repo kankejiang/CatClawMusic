@@ -11,15 +11,25 @@ import com.catclaw.music.kt.lyrico.lyrics.LyricoLyricsFormat
 import com.lonx.audiotag.rw.AudioTagReader
 import com.lonx.audiotag.rw.AudioTagWriter
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** 写回结果。 */
 sealed interface LyricsWriteOutcome {
     /** 成功：[text] 是实际写入的歌词文本，[format] 是编码格式 */
-    data class Success(val text: String, val format: LyricoLyricsFormat) : LyricsWriteOutcome
+    data class Success(
+        val text: String,
+        val format: LyricoLyricsFormat,
+        /** 远程曲没有改 NAS 文件，而是写入了应用内歌词缓存 */
+        val remoteApplied: Boolean = false,
+        /** 远程曲已成功下载→改标签→上传回 NAS */
+        val wroteToRemote: Boolean = false,
+        /** 远程写回失败时的原因，便于界面展示 */
+        val detail: String? = null,
+    ) : LyricsWriteOutcome
 
-    /** 该歌曲不允许写（远程曲目 / 只读文档 / 不支持的路径形态） */
+    /** 该歌曲不允许写（不支持的路径形态 / 只读文档） */
     data class Unsupported(val reason: String) : LyricsWriteOutcome
 
     /** 写失败（IO / 标签库报错） */
@@ -39,14 +49,17 @@ sealed interface LyricsWriteOutcome {
  *
  * - 本地文件路径：直接以读写方式打开
  * - `content://` 文档：走 ContentResolver 拿可写 fd（SAF 场景）
- * - 远程曲目（http/https、smb://）：**不支持**。写回 NAS 需要协议层支持，
- *   而且用户通常也不希望改远端文件；这里明确返回 Unsupported，由界面提示。
+ * - WebDAV 远程曲目（http/https）：下载到临时文件 → 改内嵌歌词 → PUT 回原路径；
+ *   成功后仍写一层高优先级应用内缓存（[LyricsReader.saveSelected]），避免侧车旧歌词
+ *   或网络抖动覆盖刚写回的结果。
+ * - SMB 远程曲目：暂不支持回写，退化为仅保存应用内歌词缓存。
  */
 class LyricsWriter(
     private val context: Context,
     private val lyricsReader: LyricsReader,
     /** 写入成功后广播，让正在播放的那首歌立刻重载歌词 */
     private val refreshBus: com.catclaw.music.kt.data.lyrics.LyricsRefreshBus,
+    private val remoteRewriter: RemoteAudioRewriter,
 ) {
 
     suspend fun write(
@@ -60,15 +73,40 @@ class LyricsWriter(
         val path = song.filePath
         if (path.isBlank()) return@withContext LyricsWriteOutcome.Unsupported("歌曲没有文件路径")
 
-        val lower = path.lowercase()
-        if (lower.startsWith("http://") || lower.startsWith("https://") ||
-            lower.startsWith("smb://") || lower.startsWith("\\")
-        ) {
-            return@withContext LyricsWriteOutcome.Unsupported("远程歌曲不支持写入标签")
-        }
-
         val text = LyricoLyricsEncoder.encode(lyrics, format)
         if (text.isBlank()) return@withContext LyricsWriteOutcome.Failed("编码后的歌词为空")
+
+        if (isRemoteAudioPath(path)) {
+            if (song.id <= 0) return@withContext LyricsWriteOutcome.Failed("歌曲没有曲库 id")
+            val rewritten = remoteRewriter.rewrite(path, song.id, "lyrics") { temp ->
+                val local = write(song.copy(filePath = temp.absolutePath), lyrics, format)
+                if (local !is LyricsWriteOutcome.Success) {
+                    val reason = (local as? LyricsWriteOutcome.Failed)?.message
+                        ?: (local as? LyricsWriteOutcome.Unsupported)?.reason
+                        ?: "本地临时文件写入失败"
+                    throw IOException(reason)
+                }
+            }
+            val saved = runCatching { lyricsReader.saveSelected(song.id, text) }.isSuccess
+            if (!saved) return@withContext LyricsWriteOutcome.Failed("保存歌词失败")
+            refreshBus.notifyChanged(song.id)
+            return@withContext when (rewritten) {
+                RewriteOutcome.Success -> LyricsWriteOutcome.Success(
+                    text,
+                    format,
+                    remoteApplied = true,
+                    wroteToRemote = true,
+                )
+                is RewriteOutcome.Unsupported, is RewriteOutcome.Failed -> LyricsWriteOutcome.Success(
+                    text,
+                    format,
+                    remoteApplied = true,
+                    wroteToRemote = false,
+                    detail = (rewritten as? RewriteOutcome.Unsupported)?.reason
+                        ?: (rewritten as? RewriteOutcome.Failed)?.message,
+                )
+            }
+        }
 
         val tagWriteStart = System.currentTimeMillis()
         // 安全写入：写临时副本再原子替换。

@@ -46,6 +46,14 @@ data class SyncPairEntity(
      * 只对「本机 → NAS」方向生效；开启后不会因为本机文件被释放而删除 NAS 上的文件。
      */
     @ColumnInfo(name = "FreeLocalSpace") val freeLocalSpace: Boolean = false,
+    /** 方案目的：0=备份到 NAS，1=从 NAS 下载，2=双向同步（高级，后端暂未支持）。 */
+    @ColumnInfo(name = "Mode") val mode: Int = MODE_BACKUP,
+    /** 自动同步是否要求充电（WorkManager 约束）。 */
+    @ColumnInfo(name = "ChargingOnly") val chargingOnly: Boolean = false,
+    /** 仅同步音频文件，跳过封面/歌词/其他侧车。 */
+    @ColumnInfo(name = "AudioOnly") val audioOnly: Boolean = true,
+    /** 跳过 `.hidden` 与系统缩略图目录。 */
+    @ColumnInfo(name = "SkipHidden") val skipHidden: Boolean = true,
     /** 首次同步只合并、不删除，成功后置 true */
     @ColumnInfo(name = "FirstSyncDone") val firstSyncDone: Boolean = false,
     @ColumnInfo(name = "LastSyncAt") val lastSyncAt: Long = 0,
@@ -60,8 +68,32 @@ data class SyncPairEntity(
 
         /** 「同步间隔」的特殊值：不按时间，而是在「音乐库新增歌曲时」触发。 */
         const val INTERVAL_ON_NEW_SONG = -1
+        const val INTERVAL_DAILY = 1440
+        const val INTERVAL_WEEKLY = 10080
+        const val INTERVAL_MONTHLY = 43200
+
+        const val MODE_BACKUP = 0
+        const val MODE_DOWNLOAD = 1
+        const val MODE_TWOWAY = 2
     }
 }
+
+/**
+ * 「释放手机空间」后保留的云端索引条目。
+ *
+ * 上传校验通过、原音频已从手机删除、曲库行已转为 WebDAV 源后写一条；
+ * 方案详情用它列出「仅 NAS」的歌曲，而不是让用户面对空文件夹或空音频占位。
+ */
+@Entity(tableName = "SyncReleasedFiles", primaryKeys = ["PairId", "RelativePath"])
+data class SyncReleasedFileEntity(
+    @ColumnInfo(name = "PairId") val pairId: Long,
+    @ColumnInfo(name = "RelativePath") val relativePath: String,
+    @ColumnInfo(name = "SongId") val songId: Int,
+    @ColumnInfo(name = "Title") val title: String,
+    @ColumnInfo(name = "Size") val size: Long,
+    @ColumnInfo(name = "RemotePath") val remotePath: String,
+    @ColumnInfo(name = "ReleasedAt") val releasedAt: Long,
+)
 
 /**
  * 上次成功同步后的文件指纹。

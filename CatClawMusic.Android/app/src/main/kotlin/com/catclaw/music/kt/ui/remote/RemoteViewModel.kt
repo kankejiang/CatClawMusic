@@ -22,6 +22,7 @@ import com.catclaw.music.kt.data.smb.SmbProbe
 import com.catclaw.music.kt.data.remote.SubsonicImporter
 import com.catclaw.music.kt.data.remote.RemoteMetadataBackfiller
 import com.catclaw.music.kt.data.media.RemoteCoverBackfiller
+import com.catclaw.music.kt.lyrico.write.SongMetadataRefreshBus
 import com.catclaw.music.kt.data.service.PlaybackSessionStarter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -76,6 +77,7 @@ class RemoteViewModel @Inject constructor(
     private val downloader: MusicDownloader,
     private val backfiller: RemoteMetadataBackfiller,
     private val coverBackfiller: RemoteCoverBackfiller,
+    private val metadataRefreshBus: SongMetadataRefreshBus,
 ) : ViewModel() {
 
     val downloadTasks = downloader.tasks
@@ -484,7 +486,10 @@ class RemoteViewModel @Inject constructor(
             _busy.value = true
             try {
                 _message.value = runCatching {
-                    backfiller.run(profile) { done, total -> _progress.value = SyncProgress(done, total) }
+                    backfiller.run(profile, onProgress = { done, total ->
+                        _progress.value = SyncProgress(done, total)
+                    })
+                        .also { if (it.updated > 0) metadataRefreshBus.notifyChanged(0) }
                         .let { RemoteMessage.BackfillResult(it.total, it.updated, it.skipped, it.failed, it.elapsedMs) }
                 }.getOrElse { RemoteMessage.Failed(it.message ?: it.javaClass.simpleName) }
             } finally {
@@ -518,13 +523,16 @@ class RemoteViewModel @Inject constructor(
             var elapsed = 0L
             try {
                 targets.forEach { profile ->
-                    val one = backfiller.run(profile) { done, count -> _progress.value = SyncProgress(done, count) }
+                    val one = backfiller.run(profile, onProgress = { done, count ->
+                        _progress.value = SyncProgress(done, count)
+                    })
                     total += one.total
                     updated += one.updated
                     skipped += one.skipped
                     failed += one.failed
                     elapsed += one.elapsedMs
                 }
+                if (updated > 0) metadataRefreshBus.notifyChanged(0)
                 if (thenCovers) {
                     val cover = runCovers(targets)
                     total += cover.total
@@ -532,6 +540,7 @@ class RemoteViewModel @Inject constructor(
                     skipped += cover.skipped
                     failed += cover.failed
                     elapsed += cover.elapsedMs
+                    if (cover.updated > 0) metadataRefreshBus.notifyChanged(0)
                 }
                 _message.value = RemoteMessage.BackfillResult(total, updated, skipped, failed, elapsed)
             } catch (e: CancellationException) {
@@ -558,6 +567,7 @@ class RemoteViewModel @Inject constructor(
             _busy.value = true
             try {
                 val one = runCovers(targets)
+                if (one.updated > 0) metadataRefreshBus.notifyChanged(0)
                 _message.value = RemoteMessage.BackfillResult(one.total, one.updated, one.skipped, one.failed, one.elapsedMs)
             } catch (e: CancellationException) {
                 throw e

@@ -2,6 +2,7 @@ package com.catclaw.music.kt.data.remote
 
 import com.catclaw.music.kt.core.model.ConnectionProfile
 import com.catclaw.music.kt.core.model.ProtocolType
+import com.catclaw.music.kt.core.model.SongSource
 import com.catclaw.music.kt.data.db.AlbumKey
 import com.catclaw.music.kt.data.db.LibraryDao
 import com.catclaw.music.kt.data.db.NameId
@@ -50,6 +51,7 @@ class RemoteMetadataBackfillerTest {
             calls += method.name
             return when (method.name) {
                 "remoteMissingMetadata" -> rows
+                "songById" -> rows.firstOrNull { it.id == (a[0] as Number).toInt() }
                 "artistNames" -> knownArtists
                 "albumKeys" -> knownAlbums
                 "artistIdByName" -> knownArtists.firstOrNull { it.name == a[0] }?.id
@@ -206,10 +208,11 @@ class RemoteMetadataBackfillerTest {
     /** suspend 的 run 包一层，测试里就能一行触发整轮回填 */
     private fun RemoteMetadataBackfiller.runNow(
         profile: ConnectionProfile,
+        onlySongId: Int? = null,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): BackfillResult {
         val backfiller = this
-        return runBlocking { backfiller.run(profile, onProgress) }
+        return runBlocking { backfiller.run(profile, onlySongId, onProgress) }
     }
 
     private fun requestsOf(head: FakeHead): List<Pair<String, Int>> = head.requests.toList()
@@ -266,6 +269,25 @@ class RemoteMetadataBackfillerTest {
         assertEquals(0, result.updated)
         assertTrue(head.requests.isEmpty())
         assertTrue(dao.writtenSongs.isEmpty())
+    }
+
+    @Test
+    fun onlySongIdBackfillsRequestedSongWithoutScanningLibrary() {
+        val dao = FakeDao(
+            listOf(
+                row(id = 41, path = "/dav/one.mp3").copy(source = SongSource.WebDAV.ordinal),
+                row(id = 42, path = "/dav/two.mp3").copy(source = SongSource.WebDAV.ordinal),
+            ),
+        )
+        val head = FakeHead(mapOf("two.mp3" to id3Head(artist = "播放时补全")))
+        val result = RemoteMetadataBackfiller(dao.build(), head).runNow(webdav, onlySongId = 42)
+
+        assertEquals(1, result.total)
+        assertEquals(1, result.updated)
+        assertEquals(1, head.requests.size)
+        assertEquals(42, dao.writtenSongs.single().id)
+        assertTrue("songById" in dao.calls)
+        assertTrue("remoteMissingMetadata" !in dao.calls)
     }
 
     private fun row(id: Int, path: String, artistId: Int = 0, albumId: Int = 0, size: Long = 3_200_000L) = SongEntity(

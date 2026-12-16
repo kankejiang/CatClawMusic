@@ -141,6 +141,12 @@ class RemoteCoverBackfiller @Inject constructor(
      * M4A 的 `moov` 在文件尾时头部窗口里没有任何图，走尾部窗口（与标签回填同一条判据与同一个上限）。
      */
     private suspend fun extractPicture(url: String, head: ByteArray, fileSize: Long): TagPicture.Picture? {
+        if (RiffId3.containerOf(head) != null) {
+            // WAV/AIFF 的内嵌封面在 RIFF/FORM 的 ID3v2 chunk 里，可能在 data 之后。
+            // 只按块长跳读，Range 取 ID3 正文；没有 ID3 块就没有封面。
+            val id3 = RiffId3.fetchRemotePayload(url, head) ?: return null
+            return TagPicture.extractFromId3Tag(id3)
+        }
         val location = TagPicture.locate(head)
         if (location != null) {
             if (location.end <= head.size) return TagPicture.extract(head)

@@ -65,10 +65,21 @@ object LrcParser {
             }
 
             val inlineWords = parseWordTimestamps(text)
-            val lineText = inlineWords?.joinToString("") { it.word } ?: text
+            val rawLineText = inlineWords?.joinToString("") { it.word } ?: text
+            // 部分歌词站点（MusicLyricApp 等）把译文和原文写在同一行，用 U+2009 细空格分隔。
+            // 不拆的话译文会粘在原文后面、且「译/音」按钮永远不出现；拆成 translation 后
+            // 还能与网易云的罗马音按同一行合并。
+            val split = if (inlineWords == null) splitInlineTranslation(rawLineText) else rawLineText to null
+            val lineText = split.first
+            val inlineTranslation = split.second
 
             for (match in timeMatches) {
-                lyrics.lines += LyricLine(startMs = millisOf(match), text = lineText, wordTimestamps = inlineWords)
+                lyrics.lines += LyricLine(
+                    startMs = millisOf(match),
+                    text = lineText,
+                    translation = inlineTranslation,
+                    wordTimestamps = inlineWords,
+                )
             }
         }
 
@@ -123,6 +134,16 @@ object LrcParser {
             if (segEnd > segStart && line.substring(segStart, segEnd).isNotBlank()) return true
         }
         return false
+    }
+
+    /** `原文\u2009译文` → `原文` + 译文；没有分隔符时原样返回并给 null。 */
+    private fun splitInlineTranslation(text: String): Pair<String, String?> {
+        val separator = text.indexOf('\u2009')
+        if (separator <= 0 || separator >= text.lastIndex) return text to null
+        val original = text.substring(0, separator).trimEnd()
+        val translation = text.substring(separator + 1).trim()
+        if (original.isEmpty() || translation.isEmpty()) return text to null
+        return original to translation
     }
 
     private fun buildInterstitialWords(line: String, matches: List<MatchResult>): List<WordTimestamp> {

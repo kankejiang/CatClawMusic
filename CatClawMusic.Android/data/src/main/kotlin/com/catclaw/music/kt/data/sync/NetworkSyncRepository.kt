@@ -5,6 +5,7 @@ import com.catclaw.music.kt.core.model.ProtocolType
 import com.catclaw.music.kt.data.db.ConnectionDao
 import com.catclaw.music.kt.data.db.LibraryDao
 import com.catclaw.music.kt.data.db.sync.NetworkSyncDao
+import com.catclaw.music.kt.data.db.sync.SyncReleasedFileEntity
 import com.catclaw.music.kt.data.db.sync.SyncPairEntity
 import com.catclaw.music.kt.data.db.toModel
 import com.catclaw.music.kt.data.remote.WebDavClient
@@ -47,24 +48,51 @@ class NetworkSyncRepository @Inject constructor(
         libraryDao.observeLocalSongs().map { songs -> songs.mapTo(HashSet(songs.size)) { it.id } }
 
     suspend fun save(pair: SyncPairEntity): SyncPairEntity {
-        // 音乐库来源固定为「本机 → NAS」且不涉及本机文件夹；释放空间只在权威源=本机时才有意义。
-        val coerced = when {
-            pair.isLibrarySource -> pair.copy(authority = SyncPairEntity.AUTHORITY_LOCAL)
-            pair.authority != SyncPairEntity.AUTHORITY_LOCAL -> pair.copy(freeLocalSpace = false)
-            else -> pair
+        if (pair.mode == SyncPairEntity.MODE_TWOWAY) {
+            throw IOException("双向同步暂未支持（后端合并引擎待接入）")
         }
-        val normalized = coerced.withRootPaths(coerced.rootPaths())
+        val mode = if (pair.mode == SyncPairEntity.MODE_DOWNLOAD) {
+            SyncPairEntity.MODE_DOWNLOAD
+        } else {
+            SyncPairEntity.MODE_BACKUP
+        }
+        // 目的决定方向：备份=本机→NAS，下载=NAS→本机。下载不涉及音乐库/释放空间。
+        // 释放手机空间保留云端索引只对「音乐库 → NAS」成立；文件夹来源仍保留原文件。
+        val normalizedMode = pair.copy(
+            mode = mode,
+            authority = if (mode == SyncPairEntity.MODE_DOWNLOAD) {
+                SyncPairEntity.AUTHORITY_REMOTE
+            } else {
+                SyncPairEntity.AUTHORITY_LOCAL
+            },
+            sourceMode = if (mode == SyncPairEntity.MODE_DOWNLOAD) {
+                SyncPairEntity.SOURCE_FOLDERS
+            } else {
+                pair.sourceMode
+            },
+            freeLocalSpace = pair.freeLocalSpace &&
+                mode == SyncPairEntity.MODE_BACKUP &&
+                pair.sourceMode == SyncPairEntity.SOURCE_LIBRARY,
+            intervalMinutes = if (pair.intervalMinutes in ALLOWED_INTERVALS) {
+                pair.intervalMinutes
+            } else {
+                SyncPairEntity.INTERVAL_DAILY
+            },
+        )
+        val normalized = normalizedMode.withRootPaths(normalizedMode.rootPaths())
         val previous = if (normalized.id > 0) syncDao.pair(normalized.id) else null
         val rootsChanged = previous != null && (
             previous.rootPaths() != normalized.rootPaths() ||
                 previous.remoteRootPath != normalized.remoteRootPath ||
                 previous.connectionId != normalized.connectionId ||
                 previous.layoutMode != normalized.layoutMode ||
-                previous.sourceMode != normalized.sourceMode
+                previous.sourceMode != normalized.sourceMode ||
+                previous.mode != normalized.mode
             )
         if (rootsChanged) {
-            // 换目录后旧基线全部失效；不清掉会让新目录里的文件被当成“远端删除”。
+            // 换目录/换目的后旧基线与云端条目全部失效；不清掉会让新目录里的文件被当成“远端删除”。
             syncDao.clearFiles(normalized.id)
+            syncDao.clearReleased(normalized.id)
         }
         val toSave = if (rootsChanged) {
             normalized.copy(firstSyncDone = false, lastSyncAt = 0, lastResult = null)
@@ -83,13 +111,16 @@ class NetworkSyncRepository @Inject constructor(
 
     suspend fun delete(pair: SyncPairEntity) {
         syncDao.clearFiles(pair.id)
+        syncDao.clearReleased(pair.id)
         syncDao.deletePair(pair.id)
     }
+
+    suspend fun released(pairId: Long): List<SyncReleasedFileEntity> = syncDao.released(pairId)
 
     suspend fun sync(
         pairId: Long,
         direction: SyncDirection? = null,
-        deletePolicy: SyncDeletePolicy = SyncDeletePolicy.MIRROR,
+        deletePolicy: SyncDeletePolicy = SyncDeletePolicy.KEEP,
         conflictResolver: ConflictResolver? = null,
         onProgress: (SyncProgress) -> Unit = {},
     ): SyncReport = runner.run(
@@ -111,6 +142,15 @@ class NetworkSyncRepository @Inject constructor(
                 .sortedBy { it.name.lowercase() }
                 .map { RemoteFolder(name = it.name, path = it.path) }
         }
+
+    private companion object {
+        val ALLOWED_INTERVALS = setOf(
+            SyncPairEntity.INTERVAL_ON_NEW_SONG,
+            SyncPairEntity.INTERVAL_DAILY,
+            SyncPairEntity.INTERVAL_WEEKLY,
+            SyncPairEntity.INTERVAL_MONTHLY,
+        )
+    }
 }
 
 data class RemoteFolder(val name: String, val path: String)

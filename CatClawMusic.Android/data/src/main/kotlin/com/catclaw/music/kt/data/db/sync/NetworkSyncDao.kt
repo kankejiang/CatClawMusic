@@ -31,4 +31,16 @@ interface NetworkSyncDao {
 
     @Upsert
     suspend fun upsertFiles(files: List<SyncFileEntity>)
+
+    @Query("SELECT * FROM SyncReleasedFiles WHERE PairId = :pairId ORDER BY ReleasedAt DESC")
+    suspend fun released(pairId: Long): List<SyncReleasedFileEntity>
+
+    @Upsert
+    suspend fun upsertReleased(file: SyncReleasedFileEntity)
+
+    @Query("DELETE FROM SyncReleasedFiles WHERE PairId = :pairId AND RelativePath = :path")
+    suspend fun deleteReleased(pairId: Long, path: String)
+
+    @Query("DELETE FROM SyncReleasedFiles WHERE PairId = :pairId")
+    suspend fun clearReleased(pairId: Long)
 }

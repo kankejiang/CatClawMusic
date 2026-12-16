@@ -5,9 +5,12 @@ import com.catclaw.music.kt.core.diagnostic.AppLog
 import com.catclaw.music.kt.core.playback.RemoteAuthDataSources
 import com.catclaw.music.kt.data.diagnostic.CrashReporter
 import com.catclaw.music.kt.data.diagnostic.DiagnosticLogStore
+import com.catclaw.music.kt.data.media.CoverVersion
 import com.catclaw.music.kt.data.db.sync.NetworkSyncDao
 import com.catclaw.music.kt.data.netease.NeteaseLoginClient
+import com.catclaw.music.kt.data.remote.RemoteCoverPathRepair
 import com.catclaw.music.kt.data.settings.CacheSettings
+import com.catclaw.music.kt.lyrico.write.SongMetadataRefreshBus
 import com.catclaw.music.kt.ui.screen.NetworkSyncScheduler
 import com.catclaw.music.kt.ui.screen.LibraryNewSongWatcher
 import dagger.hilt.android.HiltAndroidApp
@@ -44,6 +47,15 @@ class CatClawApplication : Application() {
     @Inject
     lateinit var libraryNewSongWatcher: LibraryNewSongWatcher
 
+    @Inject
+    lateinit var remoteCoverPathRepair: RemoteCoverPathRepair
+
+    @Inject
+    lateinit var coverVersion: CoverVersion
+
+    @Inject
+    lateinit var metadataRefreshBus: SongMetadataRefreshBus
+
     /** 会话续期定时器：只在进程存活期间跑，App 被杀就停（下次启动 30 秒后自动续上） */
     private val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -68,6 +80,16 @@ class CatClawApplication : Application() {
                 networkSyncDao.pairs().forEach { pair ->
                     if (pair.autoEnabled) networkSyncScheduler.schedule(pair)
                     else networkSyncScheduler.cancel(pair.id)
+                }
+            }
+        }
+        // 旧 WebDAV/SMB 导入曾把逐曲同名封面错当目录封面，导致同目录所有歌指向同一张图。
+        // 清理这些错配后重新读内嵌封面；正确同名侧车/cover/folder 通用图不受影响。
+        sessionScope.launch {
+            runCatching {
+                if (remoteCoverPathRepair.repairLegacyMisassigned() > 0) {
+                    coverVersion.bump()
+                    metadataRefreshBus.notifyChanged(0)
                 }
             }
         }

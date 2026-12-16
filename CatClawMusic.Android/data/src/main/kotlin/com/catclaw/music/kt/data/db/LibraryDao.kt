@@ -35,6 +35,10 @@ data class SongListItem(
     val protocol: Int,
     /** epoch 秒，0 = 没有这个信息。全部歌曲页的「入库时间」排序读它（列表 SQL 里用 IFNULL 兜 NULL） */
     val dateAdded: Long = 0,
+    /** 远程侧车歌词/在线歌词与播放器识别来源要用；列表投影不能丢，否则入队后又会退化成“只有文件名”。 */
+    val lyricsPath: String? = null,
+    val remoteId: String? = null,
+    val remoteCoverPath: String? = null,
 )
 
 /** 常听排行的一行 */
@@ -59,7 +63,8 @@ interface LibraryDao {
         SELECT s.Id AS id, s.Title AS title, IFNULL(a.Name, '') AS artist,
                IFNULL(al.Title, '') AS album, s.Duration AS durationSeconds,
                s.FilePath AS filePath, s.CoverArtPath AS coverArtPath, s.MediaStoreId AS mediaStoreId,
-               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded
+               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded,
+               s.LyricsPath AS lyricsPath, s.RemoteId AS remoteId, s.RemoteCoverPath AS remoteCoverPath
         FROM Songs s
         LEFT JOIN Artists a ON a.Id = s.ArtistId
         LEFT JOIN Albums al ON al.Id = s.AlbumId
@@ -84,7 +89,8 @@ interface LibraryDao {
         SELECT s.Id AS id, s.Title AS title, IFNULL(a.Name, '') AS artist,
                IFNULL(al.Title, '') AS album, s.Duration AS durationSeconds,
                s.FilePath AS filePath, s.CoverArtPath AS coverArtPath, s.MediaStoreId AS mediaStoreId,
-               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded
+               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded,
+               s.LyricsPath AS lyricsPath, s.RemoteId AS remoteId, s.RemoteCoverPath AS remoteCoverPath
         FROM Songs s
         LEFT JOIN Artists a ON a.Id = s.ArtistId
         LEFT JOIN Albums al ON al.Id = s.AlbumId
@@ -107,7 +113,8 @@ interface LibraryDao {
         SELECT s.Id AS id, s.Title AS title, IFNULL(a.Name, '') AS artist,
                IFNULL(al.Title, '') AS album, s.Duration AS durationSeconds,
                s.FilePath AS filePath, s.CoverArtPath AS coverArtPath, s.MediaStoreId AS mediaStoreId,
-               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded
+               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded,
+               s.LyricsPath AS lyricsPath, s.RemoteId AS remoteId, s.RemoteCoverPath AS remoteCoverPath
         FROM Songs s
         LEFT JOIN Artists a ON a.Id = s.ArtistId
         LEFT JOIN Albums al ON al.Id = s.AlbumId
@@ -186,7 +193,8 @@ interface LibraryDao {
         SELECT s.Id AS id, s.Title AS title, COALESCE(a.Name, '') AS artist,
                COALESCE(al.Title, al.Name, '') AS album, s.Duration AS durationSeconds,
                s.FilePath AS filePath, s.CoverArtPath AS coverArtPath, s.MediaStoreId AS mediaStoreId,
-               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded
+               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded,
+               s.LyricsPath AS lyricsPath, s.RemoteId AS remoteId, s.RemoteCoverPath AS remoteCoverPath
         FROM Songs s
         LEFT JOIN Artists a ON a.Id = s.ArtistId
         LEFT JOIN Albums al ON al.Id = s.AlbumId
@@ -219,18 +227,27 @@ interface LibraryDao {
     @Query("SELECT * FROM Songs WHERE Source = :source AND (CoverArtPath IS NULL OR CoverArtPath = '') ORDER BY Id")
     suspend fun remoteMissingCover(source: Int): List<SongEntity>
 
+    /** 已有 `RemoteCoverPath` 的远程曲：用于一次性修正旧导入器把逐曲同名图当目录封面的记录。 */
+    @Query("SELECT * FROM Songs WHERE Source = :source AND RemoteCoverPath IS NOT NULL AND RemoteCoverPath <> ''")
+    suspend fun remoteCoverCandidates(source: Int): List<SongEntity>
+
     /** 只回写封面列，不动其它字段 —— 封面补全不该触发一次整行 upsert 的副作用 */
     @Query("UPDATE Songs SET CoverArtPath = :path WHERE Id = :id")
     suspend fun setCoverArtPath(id: Int, path: String?)
+
+    /** 侧车封面写回 NAS 后：应用内封面路径和远端封面路径一起更新 */
+    @Query("UPDATE Songs SET CoverArtPath = :coverArtPath, RemoteCoverPath = :remoteCoverPath WHERE Id = :id")
+    suspend fun setRemoteCoverPaths(id: Int, coverArtPath: String?, remoteCoverPath: String?)
 
     /**
      * 批量取这几首当前的封面路径。
      *
      * 播放队列里只有几十首，封面补全后要按 id 把新路径同步回队列快照；
-     * 逐首单查会打几十次 IO，所以一次 `IN` 拿全。只回有封面的行 ——
-     * 调用方按"不在结果里 = 还没补上"处理，不要当成"删掉封面"。
+     * 逐首单查会打几十次 IO，所以一次 `IN` 拿全。
+     * 必须连 `CoverArtPath = NULL` 的行一起返回：保存时选「仅内嵌」会清空外挂封面路径，
+     * 播放器队列快照必须跟着清成 null（否则封面位还指向旧的外挂图/缓存）。
      */
-    @Query("SELECT Id AS id, CoverArtPath AS coverArtPath FROM Songs WHERE Id IN (:ids) AND CoverArtPath IS NOT NULL AND CoverArtPath <> ''")
+    @Query("SELECT Id AS id, CoverArtPath AS coverArtPath FROM Songs WHERE Id IN (:ids)")
     suspend fun coverPathRows(ids: List<Int>): List<CoverPathRow>
 
     /** 远程曲整表：带歌手名/专辑名，直接可播 */
@@ -239,7 +256,8 @@ interface LibraryDao {
         SELECT s.Id AS id, s.Title AS title, COALESCE(a.Name, '') AS artist,
                COALESCE(al.Title, al.Name, '') AS album, s.Duration AS durationSeconds,
                s.FilePath AS filePath, s.CoverArtPath AS coverArtPath, s.MediaStoreId AS mediaStoreId,
-               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded
+               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded,
+               s.LyricsPath AS lyricsPath, s.RemoteId AS remoteId, s.RemoteCoverPath AS remoteCoverPath
         FROM Songs s
         LEFT JOIN Artists a ON a.Id = s.ArtistId
         LEFT JOIN Albums al ON al.Id = s.AlbumId
@@ -357,7 +375,8 @@ interface LibraryDao {
         SELECT s.Id AS id, s.Title AS title, IFNULL(a.Name, '') AS artist,
                IFNULL(al.Title, '') AS album, s.Duration AS durationSeconds,
                s.FilePath AS filePath, s.CoverArtPath AS coverArtPath, s.MediaStoreId AS mediaStoreId,
-               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded
+               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded,
+               s.LyricsPath AS lyricsPath, s.RemoteId AS remoteId, s.RemoteCoverPath AS remoteCoverPath
         FROM Favorites f JOIN Songs s ON s.Id = f.SongId
         LEFT JOIN Artists a ON a.Id = s.ArtistId
         LEFT JOIN Albums al ON al.Id = s.AlbumId
@@ -373,6 +392,9 @@ interface LibraryDao {
 
     @Query("SELECT Content FROM Lyrics WHERE SongId = :songId")
     suspend fun lyricsContent(songId: Int): String?
+
+    @Query("DELETE FROM Lyrics WHERE SongId = :songId")
+    suspend fun deleteLyrics(songId: Int)
 
     // ── 播放历史与统计 ──
 
@@ -542,7 +564,8 @@ interface LibraryDao {
         SELECT s.Id AS id, s.Title AS title, COALESCE(a.Name, '') AS artist,
                COALESCE(al.Title, al.Name, '') AS album, s.Duration AS durationSeconds,
                s.FilePath AS filePath, s.CoverArtPath AS coverArtPath, s.MediaStoreId AS mediaStoreId,
-               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded
+               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded,
+               s.LyricsPath AS lyricsPath, s.RemoteId AS remoteId, s.RemoteCoverPath AS remoteCoverPath
         FROM Favorites f
         JOIN Songs s ON s.Id = f.SongId
         LEFT JOIN Artists a ON a.Id = s.ArtistId
@@ -600,7 +623,8 @@ interface LibraryDao {
         SELECT s.Id AS id, s.Title AS title, COALESCE(a.Name, '') AS artist,
                COALESCE(al.Title, al.Name, '') AS album, s.Duration AS durationSeconds,
                s.FilePath AS filePath, s.CoverArtPath AS coverArtPath, s.MediaStoreId AS mediaStoreId,
-               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded
+               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded,
+               s.LyricsPath AS lyricsPath, s.RemoteId AS remoteId, s.RemoteCoverPath AS remoteCoverPath
         FROM Songs s
         LEFT JOIN Artists a ON a.Id = s.ArtistId
         LEFT JOIN Albums al ON al.Id = s.AlbumId

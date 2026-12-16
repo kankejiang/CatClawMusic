@@ -14,8 +14,11 @@ fun SongListItem.toSong(): Song = Song(
     durationSeconds = durationSeconds,
     filePath = filePath,
     coverArtPath = coverArtPath,
+    lyricsPath = lyricsPath,
     source = SongSource.entries.getOrElse(source) { SongSource.Local },
     protocol = ProtocolType.entries.getOrElse(protocol) { ProtocolType.WebDAV },
+    remoteId = remoteId,
+    remoteCoverPath = remoteCoverPath,
     mediaStoreId = mediaStoreId,
 )
 

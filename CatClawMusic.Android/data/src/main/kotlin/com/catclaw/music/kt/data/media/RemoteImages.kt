@@ -53,6 +53,16 @@ object RemoteImages {
                 }
             } ?: return null
 
+        // WAV/AIFF：封面在 RIFF/FORM 的 ID3v2 chunk 里。ID3 块常在 data 之后，
+        // 头部窗口里只有 fmt/data；先按块长跳过音频，只 Range 取 ID3 块正文再解 APIC。
+        if (RiffId3.containerOf(head) != null) {
+            val id3 = RiffId3.fetchRemotePayload(url, head) ?: run {
+                AppLog.d(TAG, "cover: RIFF/AIFF 里没找到 ID3 封面 ${url.substringAfterLast('/')}")
+                return null
+            }
+            return TagPicture.extractFromId3Tag(id3)?.bytes
+        }
+
         val location = TagPicture.locate(head)
         if (location == null) {
             // Ogg 的图是注释包里的 base64，就在头部窗口内

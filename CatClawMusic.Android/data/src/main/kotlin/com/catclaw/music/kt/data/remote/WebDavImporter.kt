@@ -47,10 +47,20 @@ class WebDavImporter @Inject constructor(
         val all = client.listAll(profile.basePath)
         val audio = all.filter { !it.isDirectory && MediaScanRules.isAudioFile(it.name.ifEmpty { it.path }) }
         onProgress(SyncProgress(0, audio.size))
-        val lyrics = all.filter { isLyricsSidecar(it.name) }.associateBy { sidecarKey(it) }
+        // 同目录同时有 .lrc 与 .ttml 时以 .lrc 为准（应用写回的就是 .lrc）；
+        // associateBy 后出现的覆盖先出现的，所以把 .ttml 排前面。
+        val lyrics = all.filter { isLyricsSidecar(it.name) }
+            .sortedByDescending { it.name.endsWith(".ttml", ignoreCase = true) }
+            .associateBy { sidecarKey(it) }
         val covers = all.filter { isImageSidecar(it.name) }.associateBy { sidecarKey(it) }
-        val dirCovers = all.filter { isImageSidecar(it.name) }
-            .associateBy({ MediaScanRules.parentDir(it.path) }, { it.path })
+        // 只把 cover.jpg / folder.jpg 这类通用名当目录封面；逐曲同名图片只属于那首歌，
+        // 不能再按父目录合并成一张「全目录共用封面」（否则整个目录的歌都会指向同一张图）。
+        val dirCovers = SidecarRules.directoryCoverMap(
+            files = all.filter { !it.isDirectory },
+            parentDir = { MediaScanRules.parentDir(it.path) },
+            fileName = { it.name },
+            path = { it.path },
+        )
 
         val library = db.libraryDao()
         val known = library.remoteKeys().associateBy { it.remoteId }

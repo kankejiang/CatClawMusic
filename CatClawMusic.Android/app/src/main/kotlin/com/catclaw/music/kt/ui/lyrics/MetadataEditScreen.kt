@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.catclaw.music.kt.R
 import com.catclaw.music.kt.lyrico.ui.LyricsMatchTarget
 import com.catclaw.music.kt.lyrico.ui.MetadataEditViewModel
+import com.catclaw.music.kt.lyrico.write.StagedMetadata
 import com.catclaw.music.kt.ui.theme.BackTile
 import com.catclaw.music.kt.ui.theme.GlassSearchField
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
@@ -44,7 +45,7 @@ import com.catclaw.music.kt.ui.theme.glassCard
 import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
 
 /**
- * 元数据编辑页：直接改音频文件里的文本标签，保存后同步曲库。
+ * 元数据编辑页：编辑字段并交回详情页暂存；点详情页右上角「保存」后才写源文件。
  *
  * 入口在歌曲详情页。远程曲目/只读文件会明确提示不可写，而不是让用户点了没反应。
  */
@@ -52,6 +53,8 @@ import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
 fun MetadataEditScreen(
     target: LyricsMatchTarget,
     onBack: () -> Unit,
+    /** 应用编辑后的字段差值：只暂存到详情页，保存时才落盘/上传 */
+    onApply: (StagedMetadata) -> Unit,
     // 详情页已有的库内属性：同步时用来保留未编辑字段
     currentGenre: String? = null,
     currentYear: Int = 0,
@@ -96,12 +99,13 @@ fun MetadataEditScreen(
             }
             if (state.dirty) {
                 PillLabel(
-                    text = if (state.saving) {
-                        stringResource(R.string.tag_edit_saving)
-                    } else {
-                        stringResource(R.string.tag_edit_save)
+                    text = stringResource(R.string.tag_edit_apply),
+                    onClick = {
+                        state.original?.let { original ->
+                            onApply(StagedMetadata(original = original, edited = state.edited))
+                            onBack()
+                        }
                     },
-                    onClick = viewModel::save,
                     filled = true,
                     enabled = !state.saving && state.supported,
                 )
@@ -118,12 +122,6 @@ fun MetadataEditScreen(
                 onClick = viewModel::openSearch,
                 filled = false,
                 enabled = !state.saving,
-            )
-            PillLabel(
-                text = stringResource(R.string.tag_edit_action_filename),
-                onClick = viewModel::writeFilename,
-                filled = false,
-                enabled = !state.saving && !state.renaming && state.supported,
             )
         }
 
@@ -236,7 +234,9 @@ fun MetadataEditScreen(
                 onChange = { v -> viewModel.update { it.copy(comment = v) } },
             )
             Text(
-                text = stringResource(R.string.tag_edit_hint),
+                text = stringResource(
+                    if (state.remote) R.string.tag_edit_hint_remote else R.string.tag_edit_hint,
+                ),
                 fontSize = 11.sp,
                 color = dim,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),

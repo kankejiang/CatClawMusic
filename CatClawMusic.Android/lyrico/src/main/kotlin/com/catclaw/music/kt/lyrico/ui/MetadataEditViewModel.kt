@@ -2,14 +2,13 @@ package com.catclaw.music.kt.lyrico.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.catclaw.music.kt.data.library.LibraryFileRenamer
+import com.catclaw.music.kt.data.db.LibraryDao
 import com.catclaw.music.kt.data.netease.OnlineSong
 import com.catclaw.music.kt.data.repository.netease.NeteaseCatalogRepository
 import com.catclaw.music.kt.lyrico.write.EditableTags
 import com.catclaw.music.kt.lyrico.write.TagEditor
 import com.catclaw.music.kt.lyrico.write.TagReadOutcome
-import com.catclaw.music.kt.lyrico.write.TagSyncService
-import com.catclaw.music.kt.lyrico.write.TagWriteOutcome
+import com.catclaw.music.kt.lyrico.write.isRemoteAudioPath
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +37,9 @@ data class MetadataEditUiState(
     /** 是否已经点过搜索：避免刚打开弹层就显示“没有找到匹配结果” */
     val searchAttempted: Boolean = false,
     val renaming: Boolean = false,
+    /** 远程曲（WebDAV/SMB）：匹配结果落到曲库，不改 NAS 文件、也不重命名 */
+    val remote: Boolean = false,
+    val filenameSupported: Boolean = true,
 ) {
     val dirty: Boolean get() = original != null && original != edited
 }
@@ -45,9 +47,8 @@ data class MetadataEditUiState(
 @HiltViewModel
 class MetadataEditViewModel @Inject constructor(
     private val tagEditor: TagEditor,
-    private val tagSync: TagSyncService,
     private val catalog: NeteaseCatalogRepository,
-    private val fileRenamer: LibraryFileRenamer,
+    private val libraryDao: LibraryDao,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MetadataEditUiState())
@@ -55,7 +56,37 @@ class MetadataEditViewModel @Inject constructor(
 
     fun prepare(target: LyricsMatchTarget) {
         if (_state.value.target?.songId == target.songId) return
-        _state.value = MetadataEditUiState(target = target)
+        _state.value = MetadataEditUiState(target = target, remote = isRemoteAudioPath(target.filePath))
+        if (isRemoteAudioPath(target.filePath)) {
+            _state.update { it.copy(loading = true, filenameSupported = false) }
+            viewModelScope.launch {
+                val row = libraryDao.songById(target.songId)
+                val artistName = row?.artistId?.takeIf { it > 0 }
+                    ?.let { libraryDao.artistName(it) }.orEmpty()
+                val albumName = row?.albumId?.takeIf { it > 0 }
+                    ?.let { libraryDao.albumTitle(it) }.orEmpty()
+                val tags = EditableTags(
+                    title = row?.title ?: target.title,
+                    artist = artistName.ifBlank { target.artist },
+                    album = albumName.ifBlank { target.album },
+                    albumArtist = artistName.ifBlank { target.artist },
+                    genre = row?.genre.orEmpty(),
+                    date = row?.year?.takeIf { it > 0 }?.toString().orEmpty(),
+                    trackNumber = row?.trackNumber?.takeIf { it > 0 }?.toString().orEmpty(),
+                )
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        original = tags,
+                        edited = tags,
+                        supported = true,
+                        remote = true,
+                        filenameSupported = false,
+                    )
+                }
+            }
+            return
+        }
         viewModelScope.launch {
             _state.update { it.copy(loading = true) }
             when (val outcome = tagEditor.read(target.filePath)) {
@@ -143,89 +174,4 @@ class MetadataEditViewModel @Inject constructor(
         )
     }
 
-    // ── 把标签写进文件名 ─────────────────────────────────────────────
-
-    fun writeFilename() {
-        val s = _state.value
-        val target = s.target ?: return
-        if (s.renaming) return
-        viewModelScope.launch {
-            _state.update { it.copy(renaming = true, message = null) }
-            when (val outcome = fileRenamer.renameToTags(
-                songId = target.songId,
-                filePath = target.filePath,
-                title = s.edited.title,
-                artist = s.edited.artist,
-            )) {
-                is LibraryFileRenamer.Result.Success -> _state.update {
-                    it.copy(
-                        renaming = false,
-                        target = it.target?.copy(filePath = outcome.newPath),
-                        message = if (outcome.changed) {
-                            "已重命名为 ${outcome.newName}"
-                        } else {
-                            "文件名已符合「歌手 - 歌名」格式"
-                        },
-                    )
-                }
-                is LibraryFileRenamer.Result.Failure -> _state.update {
-                    it.copy(renaming = false, message = "重命名失败：${outcome.reason}")
-                }
-            }
-        }
-    }
-
-    fun save() {
-        val s = _state.value
-        val target = s.target ?: return
-        val original = s.original ?: return
-        if (s.saving || !s.dirty) return
-        viewModelScope.launch {
-            _state.update { it.copy(saving = true, message = null) }
-            when (val outcome = tagEditor.write(target.filePath, original, s.edited)) {
-                is TagWriteOutcome.Success -> {
-                    if (outcome.changed.isEmpty()) {
-                        _state.update { it.copy(saving = false, message = "没有改动") }
-                        return@launch
-                    }
-                    // 同步曲库：否则回列表还是旧标题
-                    val synced = runCatching {
-                        tagSync.sync(
-                            songId = target.songId,
-                            edited = s.edited,
-                            currentGenre = s.currentGenre,
-                            currentYear = s.currentYear,
-                            currentTrack = s.currentTrack,
-                        )
-                    }.onFailure {
-                        // 之前这里直接 getOrDefault(false)，同步失败被完全吞掉：
-                        // 用户看到「已写入但标题没变」，日志里也没有任何线索。
-                        com.catclaw.music.kt.core.diagnostic.AppLog.w(
-                            "LyricoTagSync",
-                            "曲库同步失败 songId=${target.songId}",
-                            it,
-                        )
-                    }.getOrDefault(false)
-                    _state.update {
-                        it.copy(
-                            saving = false,
-                            original = s.edited,
-                            message = buildString {
-                                append("已写入 ")
-                                append(outcome.changed.size)
-                                append(" 个字段")
-                                if (synced) append("，曲库已同步")
-                            },
-                        )
-                    }
-                }
-                is TagWriteOutcome.Unsupported -> _state.update {
-                    it.copy(saving = false, message = "无法写入：${outcome.reason}")
-                }
-                is TagWriteOutcome.Failed -> _state.update {
-                    it.copy(saving = false, message = "写入失败：${outcome.message}")
-                }
-            }
-        }
-    }
 }

@@ -50,6 +50,7 @@ import com.catclaw.music.kt.lyrico.lyrics.LyricoLyricsFormat
 import com.catclaw.music.kt.lyrico.ui.CandidateUi
 import com.catclaw.music.kt.lyrico.ui.LyricsMatchTarget
 import com.catclaw.music.kt.lyrico.ui.LyricsMatchViewModel
+import com.catclaw.music.kt.lyrico.write.StagedLyrics
 import com.catclaw.music.kt.ui.theme.BackTile
 import com.catclaw.music.kt.ui.theme.GlassChip
 import com.catclaw.music.kt.ui.theme.GlassSearchField
@@ -59,7 +60,7 @@ import com.catclaw.music.kt.ui.theme.glassCard
 import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
 
 /**
- * 歌词匹配页：搜词 → 选候选 → 预览 → 写入音频内嵌标签。
+ * 歌词匹配页：搜词 → 选候选 → 预览 → 把选定内容交回详情页暂存。
  *
  * 入口挂在歌曲详情页（`SongDetailScreen` 覆盖层），所以各页的「歌曲信息」都能进。
  * 该页只负责交互，搜索/排序/写回全在 `:lyrico` 的 `LyricsMatchViewModel` 里。
@@ -68,6 +69,8 @@ import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
 fun LyricsMatchScreen(
     target: LyricsMatchTarget,
     onBack: () -> Unit,
+    /** 应用选中的歌词：只暂存到详情页，点右上角「保存」后才写源文件 */
+    onApply: (StagedLyrics) -> Unit,
     viewModel: LyricsMatchViewModel = hiltViewModel(),
 ) {
     val palette = LocalCatClawPalette.current
@@ -152,10 +155,9 @@ fun LyricsMatchScreen(
                         stringResource(R.string.lyrics_match_write)
                     },
                     onClick = {
-                        if (needsAllFilesAccess(target.filePath)) {
-                            askAllFilesAccess = true
-                        } else {
-                            viewModel.write()
+                        viewModel.buildSelected()?.let {
+                            onApply(it)
+                            onBack()
                         }
                     },
                     filled = true,

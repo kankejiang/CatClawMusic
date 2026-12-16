@@ -91,11 +91,11 @@ class NetworkSyncViewModel @Inject constructor(
     suspend fun remoteFolders(profile: ConnectionProfile, path: String): Result<List<RemoteFolder>> =
         runCatching { repository.remoteFolders(profile, path) }
 
-    fun save(pair: SyncPairEntity, onSaved: () -> Unit = {}) {
+    fun save(pair: SyncPairEntity, onSaved: (SyncPairEntity) -> Unit = {}) {
         viewModelScope.launch {
             val saved = repository.save(pair)
             if (saved.autoEnabled) scheduler.schedule(saved) else scheduler.cancel(saved.id)
-            onSaved()
+            onSaved(saved)
         }
     }
 
@@ -114,6 +114,9 @@ class NetworkSyncViewModel @Inject constructor(
         }
     }
 
+    suspend fun released(pairId: Long): List<com.catclaw.music.kt.data.db.sync.SyncReleasedFileEntity> =
+        repository.released(pairId)
+
     /**
      * 手动同步：用户可在弹窗里覆盖方向、删除策略和同名文件处理方式。
      * 自动同步不调用这里，由 WorkManager 按「权威源」单方向执行。
@@ -121,7 +124,7 @@ class NetworkSyncViewModel @Inject constructor(
     fun sync(
         pair: SyncPairEntity,
         direction: SyncDirection? = null,
-        deletePolicy: SyncDeletePolicy = SyncDeletePolicy.MIRROR,
+        deletePolicy: SyncDeletePolicy = SyncDeletePolicy.KEEP,
         conflictPolicy: SyncConflictPolicy = SyncConflictPolicy.ASK,
         onDone: (SyncReport?) -> Unit = {},
     ) {
