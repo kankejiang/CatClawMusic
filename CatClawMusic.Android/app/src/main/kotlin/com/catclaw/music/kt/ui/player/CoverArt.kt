@@ -157,28 +157,35 @@ private suspend fun load(
     // 表现就是「封面写进去了但界面不变，重启才生效」。带上版本号才会真的重读文件。
     val key = "$coverArtPath|$audioPath|$songId|$maxPx|v$version"
     memoryCache.get(key)?.let { return@withContext it }
-    val attempts = ArrayList<Bitmap?>(3)
+    fun cacheAndReturn(bitmap: Bitmap?): Bitmap? {
+        if (bitmap != null) memoryCache.put(key, bitmap)
+        return bitmap
+    }
     coverArtPath?.takeIf { it.isNotBlank() }?.let { path ->
-        attempts += when {
+        val bitmap = when {
             path.startsWith("http") -> fetchUrl(path)?.let { decodeBytes(it, maxPx) }
             File(path).isFile -> decodeFile(File(path), maxPx)
             else -> null
         }
+        // 侧车图/本地缓存已经成功时直接返回：不再无谓请求远端音频的「内嵌封面」，
+        // 否则没有 PICTURE 的 FLAC 每次取封面都会多一轮 Range 读取并刷失败日志。
+        bitmap?.let { return@withContext cacheAndReturn(it) }
     }
     // 第二级：封面补全**落过盘**的图。
     // 队列页与播放页读的是播放器里的 Song 快照，补全只改了数据库，
     // 快照里的 coverArtPath 仍是空 —— 不查这一级，补完了这张图也永远读不到。
-    cachedCoverFile(context, songId)?.let { attempts += decodeFile(it, maxPx) }
+    cachedCoverFile(context, songId)?.let { decodeFile(it, maxPx) }?.let {
+        return@withContext cacheAndReturn(it)
+    }
     audioPath?.takeIf { it.isNotBlank() }?.let { path ->
-        attempts += if (path.startsWith("http")) {
+        val bitmap = if (path.startsWith("http")) {
             remoteEmbeddedPicture(path, maxPx)
         } else {
             embeddedPicture(context, path, maxPx)
         }
+        bitmap?.let { return@withContext cacheAndReturn(it) }
     }
-    val bitmap = attempts.firstOrNull { it != null } ?: return@withContext null
-    memoryCache.put(key, bitmap)
-    bitmap
+    null
 }
 
 /**

@@ -618,7 +618,7 @@ class SongSaver @Inject constructor(
                         errorHolder = "写入后校验不一致：${mismatched.joinToString()}"
                         return@writeSafely false
                     }
-                    if (edits.lyrics != null && after.lyrics != edits.lyrics.text) {
+                    if (edits.lyrics != null && !lyricsMatchesReadback(edits.lyrics.text, after.lyrics)) {
                         AppLog.w(
                             "SongSaver",
                             "歌词读回不一致：expected=${edits.lyrics.text.length} " +
@@ -736,4 +736,19 @@ class SongSaver @Inject constructor(
     private companion object {
         val COVER_EXTENSIONS = listOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
     }
+}
+
+/**
+ * 歌词写入后的读回校验。
+ *
+ * `AudioTagReader.read()` 会 `trim()` 标签值再交给界面（历史行为，MP3/FLAC/ID3 均如此），
+ * 所以用户匹配的歌词末尾若带换行，写入前 expected 比读回的 actual 多 1 个字符并不是失败：
+ * 标签已经完整写进音频。比较前只归一化行尾与首尾空白，正文内部任何差异仍判失败。
+ */
+internal fun lyricsMatchesReadback(expected: String, actual: String?): Boolean {
+    if (actual == null) return false
+    if (expected == actual) return true
+    fun canonical(text: String): String =
+        text.replace("\r\n", "\n").replace('\r', '\n').trim()
+    return canonical(expected) == canonical(actual)
 }
