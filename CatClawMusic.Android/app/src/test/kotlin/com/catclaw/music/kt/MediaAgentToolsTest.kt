@@ -47,7 +47,7 @@ class MediaAgentToolsTest {
         val store = source("app/src/main/kotlin/com/catclaw/music/kt/agent/AgentCandidateStore.kt")
         assertTrue("没有候选存储", store.contains("lyrics(") && store.contains("cover("))
         assertTrue("写入没按 candidate_id 回查", tools.contains("candidates.lyrics(") && tools.contains("candidates.cover("))
-        assertTrue("写文件没检查所有文件权限", tools.contains("Environment.isExternalStorageManager()"))
+        assertTrue("写文件没检查所有文件权限", tools.contains("StorageAccess.hasAllFilesAccess()"))
         assertTrue("元数据没有先 diff 再写", tools.contains("prepare_metadata_update") && tools.contains("apply_metadata_update"))
     }
 

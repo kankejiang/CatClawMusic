@@ -475,6 +475,7 @@
     <string name="local_scan_add_folder">添加文件夹</string>
     <string name="folder_picker_title">选择音乐文件夹</string>
     <string name="folder_picker_need_permission">需要「所有文件访问」权限才能浏览文件夹</string>
+    <string name="folder_picker_android10_unavailable">Android 10 暂不支持选择公共存储文件夹。网络音乐、在线曲库和系统曲库里的本地歌曲仍可使用；文件夹选择需 Android 11+。</string>
     <string name="folder_picker_grant">去授权</string>
     <string name="folder_picker_up">上一级</string>
     <string name="folder_picker_pick">选择此文件夹</string>

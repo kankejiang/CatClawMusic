@@ -2,6 +2,7 @@ package com.catclaw.music.kt.ui.settings
 
 import android.app.Activity
 import android.content.Context
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -112,7 +113,9 @@ fun PermissionManagementScreen(
             modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
         )
 
-        PermissionInventory.rows(snapshot).forEach { row ->
+        PermissionInventory.rows(snapshot)
+            .filter { row -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || row.kind != PermissionKind.ManageStorage }
+            .forEach { row ->
             PermissionCard(
                 row = row,
                 titleColor = title,

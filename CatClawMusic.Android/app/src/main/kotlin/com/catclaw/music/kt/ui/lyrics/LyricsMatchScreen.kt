@@ -2,7 +2,6 @@ package com.catclaw.music.kt.ui.lyrics
 
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.catclaw.music.kt.R
+import com.catclaw.music.kt.data.permission.StorageAccess
 import com.catclaw.music.kt.lyrico.lyrics.LyricoLyricsFormat
 import com.catclaw.music.kt.lyrico.ui.CandidateUi
 import com.catclaw.music.kt.lyrico.ui.LyricsMatchTarget
@@ -381,7 +381,7 @@ private fun needsAllFilesAccess(filePath: String): Boolean {
     if (filePath.isBlank() || filePath.startsWith("content://")) return false
     val lower = filePath.lowercase()
     if (lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("smb://")) return false
-    return !Environment.isExternalStorageManager()
+    return !StorageAccess.hasAllFilesAccess()
 }
 
 @Composable

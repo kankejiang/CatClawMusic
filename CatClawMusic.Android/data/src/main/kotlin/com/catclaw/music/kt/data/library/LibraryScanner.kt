@@ -1,6 +1,7 @@
 package com.catclaw.music.kt.data.library
 
 import android.content.Context
+import android.os.Build
 import android.provider.MediaStore
 import com.catclaw.music.kt.core.diagnostic.AppLog
 import androidx.room.withTransaction
@@ -245,19 +246,29 @@ class LibraryScanner @Inject constructor(
     }
 
     private fun queryMediaStore(): List<ScanTrack> {
-        val projection = arrayOf(
-            MediaStore.Audio.Media._ID,
-            MediaStore.Audio.Media.TITLE,
-            MediaStore.Audio.Media.ARTIST,
-            MediaStore.Audio.Media.ALBUM,
-            MediaStore.Audio.Media.DURATION,
-            MediaStore.Audio.Media.SIZE,
-            MediaStore.Audio.Media.BITRATE,
-            MediaStore.Audio.Media.TRACK,
-            MediaStore.Audio.Media.YEAR,
-            MediaStore.Audio.Media.GENRE,
-            MediaStore.Audio.Media.DATE_MODIFIED,
-        )
+        // BITRATE 与 GENRE 是 API 30 才加入的 MediaStore 列；Android 10 不能查询，
+        // 否则 MediaProvider 会拒绝整个投影。缺的码率留 0（界面按未知处理），流派留空。
+        // Android 11+ 的投影与之前完全相同。
+        val supportsExtendedColumns = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        val projection = buildList {
+            addAll(
+                listOf(
+                    MediaStore.Audio.Media._ID,
+                    MediaStore.Audio.Media.TITLE,
+                    MediaStore.Audio.Media.ARTIST,
+                    MediaStore.Audio.Media.ALBUM,
+                    MediaStore.Audio.Media.DURATION,
+                    MediaStore.Audio.Media.SIZE,
+                    MediaStore.Audio.Media.TRACK,
+                    MediaStore.Audio.Media.YEAR,
+                    MediaStore.Audio.Media.DATE_MODIFIED,
+                ),
+            )
+            if (supportsExtendedColumns) {
+                add(MediaStore.Audio.Media.BITRATE)
+                add(MediaStore.Audio.Media.GENRE)
+            }
+        }.toTypedArray()
         return context.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
             projection,
@@ -271,10 +282,18 @@ class LibraryScanner @Inject constructor(
             val iAlbum = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
             val iDuration = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
             val iSize = c.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
-            val iBitrate = c.getColumnIndexOrThrow(MediaStore.Audio.Media.BITRATE)
+            val iBitrate = if (supportsExtendedColumns) {
+                c.getColumnIndexOrThrow(MediaStore.Audio.Media.BITRATE)
+            } else {
+                -1
+            }
             val iTrack = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
             val iYear = c.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
-            val iGenre = c.getColumnIndexOrThrow(MediaStore.Audio.Media.GENRE)
+            val iGenre = if (supportsExtendedColumns) {
+                c.getColumnIndexOrThrow(MediaStore.Audio.Media.GENRE)
+            } else {
+                -1
+            }
             val iModified = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
 
             buildList(c.count) {
@@ -297,10 +316,10 @@ class LibraryScanner @Inject constructor(
                             album = c.getString(iAlbum).orEmpty(),
                             durationMs = c.getLong(iDuration),
                             size = c.getLong(iSize),
-                            bitrateKbps = MediaScanRules.bitrateKbps(c.getInt(iBitrate)),
+                            bitrateKbps = if (iBitrate >= 0) MediaScanRules.bitrateKbps(c.getInt(iBitrate)) else 0,
                             trackNumber = c.getInt(iTrack),
                             year = c.getInt(iYear),
-                            genre = if (c.isNull(iGenre)) null else c.getString(iGenre),
+                            genre = if (iGenre < 0 || c.isNull(iGenre)) null else c.getString(iGenre),
                             dateModified = c.getLong(iModified),
                         ),
                     )

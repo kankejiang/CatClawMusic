@@ -13,7 +13,7 @@ android {
     ndkVersion = "27.0.12077973"
 
     defaultConfig {
-        minSdk = 31
+        minSdk = 29
         // 原生 JNI 只能在设备上验证，用 instrumentation 测试跑往返
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")

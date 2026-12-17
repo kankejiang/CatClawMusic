@@ -1,6 +1,5 @@
 package com.catclaw.music.kt.agent
 
-import android.os.Environment
 import com.catclaw.music.kt.core.ai.AgentTool
 import com.catclaw.music.kt.core.ai.AgentToolGroup
 import com.catclaw.music.kt.core.ai.AgentToolRisk
@@ -12,6 +11,7 @@ import com.catclaw.music.kt.data.db.LibraryDao
 import com.catclaw.music.kt.data.db.toSong
 import com.catclaw.music.kt.data.lyrics.LyricsReader
 import com.catclaw.music.kt.data.lyrics.LyricsSettings
+import com.catclaw.music.kt.data.permission.StorageAccess
 import com.catclaw.music.kt.data.netease.OnlineSong
 import com.catclaw.music.kt.data.repository.netease.NeteaseCatalogRepository
 import com.catclaw.music.kt.lyrico.lyrics.LyricoLyricsFormat
@@ -594,12 +594,21 @@ class MediaAgentTools @Inject constructor(
         durationMs = song.durationSeconds * 1000L,
     )
 
-    private fun hasAllFilesAccess(): Boolean = Environment.isExternalStorageManager()
+    private fun hasAllFilesAccess(): Boolean = StorageAccess.hasAllFilesAccess()
 
     private fun permissionError() = buildJsonObject {
         put("success", false)
-        put("error", "需要「所有文件访问」权限才能修改歌词/封面/标签")
-        put("hint", "请到系统设置授予本应用所有文件访问权限后重试")
+        val android11 = StorageAccess.canUseAllFilesAccess()
+        put(
+            "error",
+            if (android11) "需要「所有文件访问」权限才能修改歌词/封面/标签"
+            else "Android 10 暂不支持直接修改公共存储中的歌词/封面/标签",
+        )
+        put(
+            "hint",
+            if (android11) "请到系统设置授予本应用所有文件访问权限后重试"
+            else "Android 10 仍可在线播放、搜索歌词和封面；本地文件写回需 Android 11+",
+        )
     }.toString()
 
     private fun error(message: String, hint: String? = null) = buildJsonObject {

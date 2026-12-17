@@ -475,6 +475,7 @@ Download it from GitHub.</string>
     <string name="local_scan_add_folder">Add folder</string>
     <string name="folder_picker_title">Choose music folder</string>
     <string name="folder_picker_need_permission">"All files access" permission is required to browse folders</string>
+    <string name="folder_picker_android10_unavailable">Android 10 does not support picking shared-storage folders. Network music, online libraries and songs from the system library still work; folder picking requires Android 11+.</string>
     <string name="folder_picker_grant">Grant access</string>
     <string name="folder_picker_up">Up</string>
     <string name="folder_picker_pick">Use this folder</string>

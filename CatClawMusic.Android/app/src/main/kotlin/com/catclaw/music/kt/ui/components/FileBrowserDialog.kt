@@ -53,6 +53,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.catclaw.music.kt.R
+import com.catclaw.music.kt.data.permission.StorageAccess
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.liquidGlass
 import java.io.File
@@ -98,18 +99,19 @@ fun FileBrowserDialog(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val allFilesUnsupported = requireAllFilesAccess && !StorageAccess.canUseAllFilesAccess()
     var allFilesGranted by remember {
-        mutableStateOf(!requireAllFilesAccess || Environment.isExternalStorageManager())
+        mutableStateOf(!requireAllFilesAccess || StorageAccess.hasAllFilesAccess())
     }
     var currentPath by remember { mutableStateOf(initialPath.ifBlank { rootPath }) }
     var entries by remember { mutableStateOf<List<FileBrowserEntry>>(emptyList()) }
-    var loading by remember { mutableStateOf(requireAllFilesAccess && !allFilesGranted) }
+    var loading by remember { mutableStateOf(requireAllFilesAccess && !allFilesGranted && !allFilesUnsupported) }
     var error by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(lifecycleOwner, requireAllFilesAccess) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                allFilesGranted = !requireAllFilesAccess || Environment.isExternalStorageManager()
+                allFilesGranted = !requireAllFilesAccess || StorageAccess.hasAllFilesAccess()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -117,7 +119,7 @@ fun FileBrowserDialog(
     }
 
     LaunchedEffect(currentPath, allFilesGranted) {
-        if (requireAllFilesAccess && !allFilesGranted) {
+        if (allFilesUnsupported || (requireAllFilesAccess && !allFilesGranted)) {
             loading = false
             return@LaunchedEffect
         }
@@ -129,8 +131,27 @@ fun FileBrowserDialog(
         loading = false
     }
 
-    val permissionContent: (@Composable () -> Unit)? =
-        if (requireAllFilesAccess && !allFilesGranted) {
+    val permissionContent: (@Composable () -> Unit)? = when {
+        allFilesUnsupported -> {
+            {
+                Column(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.folder_picker_android10_unavailable),
+                        fontSize = 13.sp,
+                        color = Color(LocalCatClawPalette.current.textSecondary),
+                    )
+                    BrowserButton(
+                        label = stringResource(R.string.folder_picker_cancel),
+                        filled = false,
+                        onClick = onDismiss,
+                    )
+                }
+            }
+        }
+        requireAllFilesAccess && !allFilesGranted -> {
             {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -153,9 +174,9 @@ fun FileBrowserDialog(
                     )
                 }
             }
-        } else {
-            null
         }
+        else -> null
+    }
 
     FileBrowserSheet(
         title = title,

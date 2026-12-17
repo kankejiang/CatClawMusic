@@ -1,5 +1,21 @@
 # 更新日志
 
+## 2.2.6（2026-12-17）
+
+### Android 10 兼容
+
+- 最低安装要求从 Android 12（API 31）降到 **Android 10（API 29）**；Android 12 及以上的存储、下载、扫描和前台服务路径保持原有完整功能。
+- 修复 Android 10 上直接调用 API 30 存储接口的风险：新增 `StorageAccess` 版本边界，不再调用 `Environment.isExternalStorageManager()` 与「所有文件访问」设置页；权限页在 Android 10 隐藏该行，通知授权状态改用 `NotificationManagerCompat` 判断。
+- Android 10 的本地曲库仍可通过系统 MediaStore 扫描与读取歌曲：扫描投影不再查询 API 30 才有的 `BITRATE`/`GENRE` 列，码率显示为未知、流派留空；Android 11+ 仍读取完整字段。
+- Android 10 上选择公共存储文件夹时显示明确的降级提示并可正常关闭，不再打开不存在的授权页或崩溃；自定义文件夹扫描、本地路径同步、公共目录下载、本地歌词/封面/标签写回和 AI 写公共文件在 Android 10 不可用，相关写入入口返回说明提示。
+- Android 10 的「下载音乐」保存目录降级到应用专属外部目录（`Android/data/<包名>/files/Music/CatClawMusic`）；Android 11+ 仍使用公共目录 `/storage/emulated/0/CatClawMusic/Music`。
+- 悬浮球前台服务在 Android 10 使用系统支持的无类型前台服务，避免传入不支持的 `microphone` 类型导致服务退出。
+
+### 工程
+
+- 版本号 `2.2.6`（versionCode 226），仍仅提供 arm64-v8a；minSdk 29，targetSdk 37。
+- 全量 JVM 单元测试通过；Android 10（API 29）模拟器验证启动、权限页、MediaStore 扫描与文件夹降级提示；Android 14（API 34）模拟器启动冒烟通过。
+
 ## 2.2.5（2026-12-16）
 
 ### 保存与标签

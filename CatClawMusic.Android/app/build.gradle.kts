@@ -13,7 +13,7 @@ android {
     defaultConfig {
         // 与 MAUI 版（com.catclaw.music / .debug）刻意分开：三包共存，A/B 对拍不被覆盖
         applicationId = "com.catclaw.music.kt"
-        minSdk = 31
+        minSdk = 29
         targetSdk = 37
         versionCode = 225
         versionName = "2.2.5"

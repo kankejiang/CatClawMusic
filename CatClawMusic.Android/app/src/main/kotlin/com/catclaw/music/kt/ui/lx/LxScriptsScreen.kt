@@ -125,7 +125,9 @@ fun LxScriptsScreen(
             modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
         )
 
-        if (!com.catclaw.music.kt.data.download.PublicMusicDir.canWrite(context)) {
+        if (com.catclaw.music.kt.data.permission.StorageAccess.canUseAllFilesAccess() &&
+            !com.catclaw.music.kt.data.download.PublicMusicDir.canWrite(context)
+        ) {
             GlassChip(
                 label = stringResource(R.string.lx_allow_all_files),
                 selected = false,

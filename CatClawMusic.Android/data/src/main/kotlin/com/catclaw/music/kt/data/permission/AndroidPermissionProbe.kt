@@ -8,8 +8,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.catclaw.music.kt.data.lyrics.OverlayPermission
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -31,9 +31,13 @@ class AndroidPermissionProbe @Inject constructor(
     fun snapshot(): PermissionSnapshot = PermissionSnapshot(
         recordAudio = granted(Manifest.permission.RECORD_AUDIO) && recordAudioAppOpAllowed(),
         audio = granted(audioPermission()),
-        manageStorage = Environment.isExternalStorageManager(),
+        manageStorage = StorageAccess.hasAllFilesAccess(),
         overlay = OverlayPermission.granted(appContext),
-        notification = granted(Manifest.permission.POST_NOTIFICATIONS),
+        notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            granted(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            NotificationManagerCompat.from(appContext).areNotificationsEnabled()
+        },
         localNetwork = localNetworkGranted(),
     )
 
@@ -43,10 +47,14 @@ class AndroidPermissionProbe @Inject constructor(
      */
     fun requestIntent(kind: PermissionKind): Intent? = when (kind) {
         PermissionKind.Overlay -> OverlayPermission.requestIntent(appContext)
-        PermissionKind.ManageStorage -> Intent(
-            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-            Uri.parse("package:" + appContext.packageName),
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        PermissionKind.ManageStorage -> if (StorageAccess.canUseAllFilesAccess()) {
+            Intent(
+                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                Uri.parse("package:" + appContext.packageName),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } else {
+            null
+        }
         PermissionKind.Notification -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, appContext.packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

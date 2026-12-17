@@ -49,10 +49,12 @@ class FloatingBallOverlayService : Service() {
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
-        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        // MICROPHONE 这个前台服务类型是 API 30 才公开的；Android 10 仍按普通前台服务运行，
+        // 否则传入系统不认识的类型会让 startForeground 失败，悬浮球直接被 stopSelf 掉。
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         } else {
-            0
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE
         }
         runCatching {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
