@@ -121,7 +121,7 @@ class SmbImporter @Inject constructor(
         )
 
         val library = db.libraryDao()
-        val known = library.remoteKeys().associateBy { it.remoteId }
+        val known = library.remoteSongsBySource(SongSource.SMB.ordinal).associateBy { it.remoteId }
         var inserted = 0
         var updated = 0
         var done = 0
@@ -144,16 +144,26 @@ class SmbImporter @Inject constructor(
                 val key = SidecarRules.sidecarKey(parent, file.name)
                 val sidecarCoverPath = covers[key]?.path ?: dirCovers[parent]
                 val sidecarLyrics = lyricSidecars[key]
+                val freshCover = sidecarCoverPath?.let { urlFor(it) }
+                val keptLocalCover = prev?.coverArtPath?.takeIf {
+                    it.isNotBlank() && !it.startsWith("http://") && !it.startsWith("https://")
+                }
                 rows += SongEntity(
                     id = prev?.id ?: 0,
-                    title = MediaScanRules.titleFromFileName(file.name),
-                    durationSeconds = 0,
+                    title = prev?.title?.takeIf { it.isNotBlank() } ?: MediaScanRules.titleFromFileName(file.name),
+                    artistId = prev?.artistId ?: 0,
+                    albumId = prev?.albumId ?: 0,
+                    durationSeconds = prev?.durationSeconds ?: 0,
                     // 代理地址在循环外统一取：httpUrlFor 内部是 @Synchronized，
                     // 每首调一次就是每次拿锁 —— 上千首时这笔开销不可忽略。
                     filePath = urlFor(file.path),
+                    bitrate = prev?.bitrate ?: 0,
+                    trackNumber = prev?.trackNumber ?: 0,
+                    year = prev?.year ?: 0,
+                    genre = prev?.genre,
                     // 侧车图/歌词也走本地代理 URL，播放器的封面与歌词加载器都只认 http(s)
-                    coverArtPath = sidecarCoverPath?.let { urlFor(it) },
-                    lyricsPath = sidecarLyrics?.let { urlFor(it.path) },
+                    coverArtPath = freshCover ?: keptLocalCover,
+                    lyricsPath = sidecarLyrics?.let { urlFor(it.path) } ?: prev?.lyricsPath,
                     remoteCoverPath = sidecarCoverPath,
                     fileSize = file.size,
                     dateAdded = prev?.dateAdded ?: now,

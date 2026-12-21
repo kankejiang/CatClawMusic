@@ -350,6 +350,16 @@
     <string name="about_edition">Kotlin native edition</string>
     <string name="about_reward_title">Support the author</string>
     <string name="about_reward_hint">If CatClaw kept you company, buy the author a coffee</string>
+    <string name="reward_dialog_hint">Choose WeChat or Alipay to show the QR code</string>
+    <string name="reward_wechat">WeChat</string>
+    <string name="reward_alipay">Alipay</string>
+    <string name="reward_qr_wechat_desc">WeChat reward QR code</string>
+    <string name="reward_qr_alipay_desc">Alipay reward QR code</string>
+    <string name="reward_qr_save">Save</string>
+    <string name="reward_qr_close">Close</string>
+    <string name="reward_qr_saving">Saving…</string>
+    <string name="reward_qr_saved">QR code saved to gallery</string>
+    <string name="reward_qr_save_failed">Could not save, please try again</string>
     <string name="about_license">Licenses</string>
     <string name="about_version">Version</string>
     <string name="about_package">Package</string>

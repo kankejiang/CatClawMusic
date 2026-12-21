@@ -7,7 +7,6 @@ import com.catclaw.music.kt.core.diagnostic.AppLog
 import com.catclaw.music.kt.core.model.ProtocolType
 import com.catclaw.music.kt.core.model.SongSource
 import com.catclaw.music.kt.core.net.RemoteHttp
-import com.catclaw.music.kt.core.net.UrlCredentials
 import com.catclaw.music.kt.data.db.LibraryDao
 import com.catclaw.music.kt.data.db.entity.SongEntity
 import com.catclaw.music.kt.data.lyrics.LyricsReader
@@ -345,7 +344,9 @@ class SongSaver @Inject constructor(
             .build()
         return SidecarTarget(
             url = built.toString(),
-            remotePath = UrlCredentials.percentDecode(newPath),
+            // 与 WebDavImporter 的 RemoteId/RemoteCoverPath 保持同一种形态（URL 编码后的路径）；
+            // 以前写解码后的中文路径，会把启动时的旧封面错配自愈误触发，重启后把刚保存的封面清掉。
+            remotePath = newPath,
         )
     }
 

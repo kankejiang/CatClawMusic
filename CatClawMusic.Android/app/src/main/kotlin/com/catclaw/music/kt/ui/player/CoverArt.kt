@@ -33,6 +33,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import java.io.File
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -119,16 +120,6 @@ private suspend fun embeddedPicture(context: Context, audioPath: String, maxPx: 
 }
 
 /**
- * 远程音频的**内嵌**封面：只在 [audioPath] 是 http(s) 时有意义。
- *
- * 为什么单列一条：远程曲库入库时没有侧车图（实测某台 NAS 1227 个文件里图片扩展名为 0），
- * `CoverArtPath` 因此为空。但图就在音频标签里（FLAC 的 PICTURE / MP3 的 APIC）——
- * 定位与 Range 补取都在 [RemoteImages] 里，这里只负责解码成 Bitmap。
- */
-private fun remoteEmbeddedPicture(url: String, maxPx: Int): Bitmap? =
-    remoteEmbeddedPicture(url)?.let { decodeBytes(it, maxPx) }
-
-/**
  * 远程曲封面补全的落盘目录名。与 `RemoteCoverBackfiller.DIR_NAME` 必须一致 ——
  * 那里写、这里读，改一处漏一处就会「补完了还是不出图」。
  */
@@ -142,6 +133,64 @@ private fun cachedCoverFile(context: Context, songId: Int): File? {
     val prefix = "$songId."
     val hit = names.firstOrNull { it.startsWith(prefix) && !it.endsWith(".tmp") } ?: return null
     return File(dir, hit).takeIf { it.isFile && it.length() > 0 }
+}
+
+/** 网络封面（侧车 URL / 内嵌 Range 取回）的持久磁盘缓存；目录在 filesDir，重启后仍在。 */
+private const val REMOTE_URL_COVER_CACHE_DIR = "remote_cover_cache"
+private const val EMBEDDED_SOURCE_PREFIX = "embedded|"
+
+/**
+ * 纯函数，便于单测：按歌曲 id + 来源 URL/音频 URL 生成稳定的缓存文件名。
+ * 来源里可能带 WebDAV 账号密码，只存 SHA-256 前 12 字节，不把 URL 本身写进文件名。
+ */
+internal fun remoteCoverCacheName(songId: Int, sourceKey: String): String {
+    val digest = MessageDigest.getInstance("SHA-256").digest(sourceKey.toByteArray(Charsets.UTF_8))
+    val hex = "0123456789abcdef"
+    val sb = StringBuilder(songId.toString()).append('_')
+    for (i in 0 until 12) {
+        val v = digest[i].toInt() and 0xFF
+        sb.append(hex[v ushr 4]).append(hex[v and 0x0F])
+    }
+    return sb.append(".img").toString()
+}
+
+private fun remoteCoverCacheFile(context: Context, songId: Int, sourceKey: String): File? {
+    if (songId <= 0 || sourceKey.isBlank()) return null
+    val dir = File(context.filesDir, REMOTE_URL_COVER_CACHE_DIR)
+    return File(dir, remoteCoverCacheName(songId, sourceKey))
+}
+
+private fun readRemoteCoverCache(
+    context: Context,
+    songId: Int,
+    sourceKey: String,
+    maxPx: Int,
+): Bitmap? {
+    val file = remoteCoverCacheFile(context, songId, sourceKey) ?: return null
+    if (!file.isFile || file.length() == 0L) return null
+    val bitmap = decodeFile(file, maxPx)
+    if (bitmap == null) runCatching { file.delete() }
+    return bitmap
+}
+
+private fun writeRemoteCoverCache(context: Context, songId: Int, sourceKey: String, bytes: ByteArray) {
+    if (bytes.isEmpty()) return
+    runCatching {
+        val target = remoteCoverCacheFile(context, songId, sourceKey) ?: return
+        val dir = target.parentFile ?: return
+        if (!dir.exists() && !dir.mkdirs()) return
+        val tmp = File.createTempFile("${target.name}.", ".tmp", dir)
+        try {
+            tmp.writeBytes(bytes)
+            if (!tmp.renameTo(target)) {
+                target.writeBytes(bytes)
+                tmp.delete()
+            }
+        } catch (t: Throwable) {
+            tmp.delete()
+            throw t
+        }
+    }
 }
 
 private suspend fun load(
@@ -163,7 +212,12 @@ private suspend fun load(
     }
     coverArtPath?.takeIf { it.isNotBlank() }?.let { path ->
         val bitmap = when {
-            path.startsWith("http") -> fetchUrl(path)?.let { decodeBytes(it, maxPx) }
+            path.startsWith("http") -> readRemoteCoverCache(context, songId, path, maxPx) ?: run {
+                val bytes = fetchUrl(path)
+                val decoded = bytes?.let { decodeBytes(it, maxPx) }
+                if (bytes != null && decoded != null) writeRemoteCoverCache(context, songId, path, bytes)
+                decoded
+            }
             File(path).isFile -> decodeFile(File(path), maxPx)
             else -> null
         }
@@ -179,7 +233,13 @@ private suspend fun load(
     }
     audioPath?.takeIf { it.isNotBlank() }?.let { path ->
         val bitmap = if (path.startsWith("http")) {
-            remoteEmbeddedPicture(path, maxPx)
+            val sourceKey = EMBEDDED_SOURCE_PREFIX + path
+            readRemoteCoverCache(context, songId, sourceKey, maxPx) ?: run {
+                val bytes = remoteEmbeddedPicture(path)
+                val decoded = bytes?.let { decodeBytes(it, maxPx) }
+                if (bytes != null && decoded != null) writeRemoteCoverCache(context, songId, sourceKey, bytes)
+                decoded
+            }
         } else {
             embeddedPicture(context, path, maxPx)
         }

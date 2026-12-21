@@ -246,6 +246,11 @@ class CoverWriter(
         dir.listFiles()?.forEach { f ->
             if (f.name.startsWith("$songId.")) runCatching { f.delete() }
         }
+        // 侧车 URL / 远程内嵌封面的磁盘缓存也要一起失效，否则新封面写入后还会命中旧图。
+        val urlCacheDir = File(context.filesDir, REMOTE_COVER_CACHE_DIR)
+        urlCacheDir.listFiles()?.forEach { f ->
+            if (f.name.startsWith("${songId}_")) runCatching { f.delete() }
+        }
         Unit
     }
 
@@ -303,5 +308,7 @@ class CoverWriter(
     private companion object {
         /** 与应用侧 `CoverArt.REMOTE_COVER_DIR` / `RemoteCoverBackfiller.DIR_NAME` 保持一致 */
         const val APP_COVER_DIR = "remote_covers"
+        /** 与应用侧 CoverArt 的远程 URL/内嵌图磁盘缓存目录保持一致 */
+        const val REMOTE_COVER_CACHE_DIR = "remote_cover_cache"
     }
 }

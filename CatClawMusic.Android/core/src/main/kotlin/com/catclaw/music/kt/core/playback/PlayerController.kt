@@ -970,6 +970,8 @@ class PlayerController(
         // 队列流与状态里的 currentSong 都是 UI 的读取源，一起换掉
         publishQueue(queue.songs())
         if (queue.currentSong?.id == songId) publish(queue.currentSong)
+        // 队列快照落盘，重启后不需要重新等一次封面才能恢复这张图
+        save()
     }
 
     /**
@@ -1001,6 +1003,9 @@ class PlayerController(
         queue.replaceSong(songId, merged)
         publishQueue(queue.songs())
         if (queue.currentSong?.id == songId) publish(queue.currentSong)
+        // 补全/改写后的标题、歌手、专辑与封面路径一并进入队列快照，
+        // 避免进程重启后恢复到补全前的骨架行
+        save()
         return true
     }
 

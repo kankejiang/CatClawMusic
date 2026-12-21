@@ -3,22 +3,32 @@ package com.catclaw.music.kt.ui.settings
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,10 +36,12 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -37,6 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -47,6 +61,7 @@ import com.catclaw.music.kt.ui.theme.BackTile
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.PillLabel
 import com.catclaw.music.kt.ui.theme.glassCard
+import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Calendar
@@ -116,6 +131,7 @@ fun AboutScreen(
 ) {
     val palette = LocalCatClawPalette.current
     var licensesOpen by remember { mutableStateOf(false) }
+    var rewardOpen by remember { mutableStateOf(false) }
     if (licensesOpen) {
         com.catclaw.music.kt.ui.lyrics.OpenSourceLicensesScreen(onBack = { licensesOpen = false })
         return
@@ -234,33 +250,35 @@ fun AboutScreen(
             }
         }
 
-        // ── 打赏卡：微信 / 支付宝收款码并排（2026-11-10 用户提供的收款页截图）
+        // ── 打赏入口：点击后再弹窗选择微信 / 支付宝并展示对应收款码
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 12.dp)
                 .glassCard(palette = palette, corner = 22)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .clickable { rewardOpen = true }
+                .padding(horizontal = 16.dp, vertical = 15.dp),
         ) {
-            Text(
-                text = stringResource(R.string.about_reward_title),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color(palette.textPrimary),
-            )
-            Text(
-                text = stringResource(R.string.about_reward_hint),
-                fontSize = 11.5.sp,
-                color = Color(palette.textSecondary),
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                RewardQr(R.drawable.reward_wechat, Modifier.weight(1f))
-                RewardQr(R.drawable.reward_alipay, Modifier.weight(1f))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.about_reward_title),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(palette.textPrimary),
+                    )
+                    Text(
+                        text = stringResource(R.string.about_reward_hint),
+                        fontSize = 11.5.sp,
+                        color = Color(palette.textSecondary),
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Text("›", fontSize = 18.sp, color = Color(palette.textSecondary))
             }
         }
 
@@ -289,6 +307,10 @@ fun AboutScreen(
                 PillLabel(text = stringResource(R.string.Cancel), onClick = { pendingDialog = null }, filled = false)
             },
         )
+    }
+
+    if (rewardOpen) {
+        RewardDialog(onDismiss = { rewardOpen = false })
     }
 }
 
@@ -353,19 +375,227 @@ private fun AboutHairline(palette: com.catclaw.music.kt.core.theme.CatClawPalett
 }
 
 /**
- * 打赏收款码：白底衬一层再圆角裁切 —— 收款页截图本身是白底，压在玻璃卡上需要这层白，
- * 否则二维码的静区被玻璃染暗，扫码识别率会掉。两张统一 196dp 高，并排时底边齐。
+ * 打赏弹窗：先给微信 / 支付宝两个按钮，选中后在同一张面板里展示对应收款码；
+ * 展示二维码后底部才出现「保存 / 关闭」。保存走 MediaStore，不依赖公共存储权限。
  */
 @Composable
-private fun RewardQr(iconRes: Int, modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(iconRes),
-        contentDescription = null,
-        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+private fun RewardDialog(onDismiss: () -> Unit) {
+    val palette = LocalCatClawPalette.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var selected by remember { mutableStateOf<RewardQr?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf(false) }
+    val ink = Color(palette.textPrimary)
+    val secondary = Color(palette.textSecondary)
+
+    Dialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.52f))
+                .clickable(enabled = !saving, onClick = onDismiss)
+                .systemBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val shape = RoundedCornerShape(28.dp)
+            val qrHeight = (maxHeight * 0.48f).coerceIn(190.dp, 340.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 380.dp)
+                    .heightIn(max = maxHeight)
+                    .clip(shape)
+                    .background(Color(palette.backgroundStops.last().argb).copy(alpha = 0.98f))
+                    .border(1.dp, ink.copy(alpha = 0.14f), shape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    )
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.about_reward_title),
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ink,
+                        )
+                        Text(
+                            text = stringResource(R.string.reward_dialog_hint),
+                            fontSize = 12.sp,
+                            color = secondary,
+                            modifier = Modifier.padding(top = 3.dp),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = !saving, onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("✕", fontSize = 18.sp, color = secondary)
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    RewardQr.entries.forEach { qr ->
+                        RewardProviderButton(
+                            qr = qr,
+                            selected = selected == qr,
+                            enabled = !saving,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                selected = qr
+                                saved = false
+                            },
+                        )
+                    }
+                }
+                selected?.let { qr ->
+                    Spacer(Modifier.height(14.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(qrHeight)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color.White)
+                            .padding(8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(qr.imageRes),
+                            contentDescription = stringResource(qr.contentDescriptionRes),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        RewardActionButton(
+                            label = if (saving) stringResource(R.string.reward_qr_saving) else stringResource(R.string.reward_qr_save),
+                            primary = true,
+                            enabled = !saving,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                if (saving) return@RewardActionButton
+                                saving = true
+                                saved = false
+                                scope.launch {
+                                    val ok = saveRewardQr(context.applicationContext, qr)
+                                    saving = false
+                                    saved = ok
+                                    Toast.makeText(
+                                        context.applicationContext,
+                                        context.getString(if (ok) R.string.reward_qr_saved else R.string.reward_qr_save_failed),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            },
+                        )
+                        RewardActionButton(
+                            label = stringResource(R.string.reward_qr_close),
+                            primary = false,
+                            enabled = !saving,
+                            modifier = Modifier.weight(1f),
+                            onClick = onDismiss,
+                        )
+                    }
+                    if (saved) {
+                        Text(
+                            text = stringResource(R.string.reward_qr_saved),
+                            fontSize = 12.sp,
+                            color = Color(highlightOnGlassCard(palette)),
+                            modifier = Modifier.padding(top = 10.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RewardProviderButton(
+    qr: RewardQr,
+    selected: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val palette = LocalCatClawPalette.current
+    val ink = Color(palette.textPrimary)
+    val shape = RoundedCornerShape(16.dp)
+    Row(
         modifier = modifier
-            .height(196.dp)
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
-            .background(Color.White)
-            .padding(6.dp),
-    )
+            .height(46.dp)
+            .clip(shape)
+            .background(ink.copy(alpha = if (selected) 0.18f else 0.06f))
+            .border(1.dp, ink.copy(alpha = if (selected) 0.45f else 0.14f), shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(if (qr == RewardQr.WeChat) Color(0xFF07C160) else Color(0xFF1677FF)),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = stringResource(qr.labelRes),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = ink.copy(alpha = if (enabled) 1f else 0.45f),
+        )
+    }
+}
+
+@Composable
+private fun RewardActionButton(
+    label: String,
+    primary: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val palette = LocalCatClawPalette.current
+    val ink = Color(palette.textPrimary)
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        modifier = modifier
+            .height(46.dp)
+            .clip(shape)
+            .background(if (primary) ink.copy(alpha = if (enabled) 0.18f else 0.06f) else Color.Transparent)
+            .border(1.dp, ink.copy(alpha = if (primary) 0.34f else 0.16f), shape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = ink.copy(alpha = if (enabled) 1f else 0.45f),
+        )
+    }
 }

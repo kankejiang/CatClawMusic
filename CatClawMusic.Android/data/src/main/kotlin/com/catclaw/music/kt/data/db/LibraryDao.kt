@@ -208,6 +208,10 @@ interface LibraryDao {
     @Query("SELECT Id AS id, RemoteId AS remoteId, DateAdded AS dateAdded FROM Songs WHERE Source <> 0 AND RemoteId IS NOT NULL")
     suspend fun remoteKeys(): List<RemoteSongKey>
 
+    /** 重新导入已有远程曲时用来保留补全过的元数据与应用内封面/歌词，不让 upsert 把它们盖回骨架。 */
+    @Query("SELECT * FROM Songs WHERE Source = :source AND RemoteId IS NOT NULL")
+    suspend fun remoteSongsBySource(source: Int): List<SongEntity>
+
     /**
      * 待补元数据的远程曲 —— 时长没填**或**艺术家没建关联。
      * 判据本身在 `MetadataBackfill.needsBackfill`（对着 C# 的同名查询写的），这里只是把它落进 SQL。

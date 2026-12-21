@@ -63,7 +63,7 @@ class WebDavImporter @Inject constructor(
         )
 
         val library = db.libraryDao()
-        val known = library.remoteKeys().associateBy { it.remoteId }
+        val known = library.remoteSongsBySource(SongSource.WebDAV.ordinal).associateBy { it.remoteId }
         var inserted = 0
         var updated = 0
         var done = 0
@@ -78,25 +78,36 @@ class WebDavImporter @Inject constructor(
                 if (prev == null) inserted++ else updated++
                 val nameNoExt = MediaScanRules.titleFromFileName(file.name)
                 val parent = MediaScanRules.parentDir(file.path)
+                val sidecarCover = covers["$parent/$nameNoExt"]?.path ?: dirCovers[parent]
+                // 应用内封面（补全封面 / 封面匹配的 remote_covers/<id>.*）以及补全过的元数据，
+                // 不能因为重新导入被骨架行覆盖；新的同名/目录侧车图出现时仍以 NAS 上的为准。
+                val keptLocalCover = prev?.coverArtPath?.takeIf {
+                    it.isNotBlank() && !it.startsWith("http://") && !it.startsWith("https://")
+                }
                 rows += SongEntity(
                         id = prev?.id ?: 0,
-                        title = nameNoExt,
-                        durationSeconds = 0,
+                        title = prev?.title?.takeIf { it.isNotBlank() } ?: nameNoExt,
+                        artistId = prev?.artistId ?: 0,
+                        albumId = prev?.albumId ?: 0,
+                        durationSeconds = prev?.durationSeconds ?: 0,
                         filePath = client.streamUrlFor(file.path),
                         fileSize = file.size,
+                        bitrate = prev?.bitrate ?: 0,
+                        trackNumber = prev?.trackNumber ?: 0,
+                        year = prev?.year ?: 0,
+                        genre = prev?.genre,
                         dateAdded = prev?.dateAdded ?: now,
                         dateModified = now,
                         // 封面列存的是 **URL**，不是远端路径 —— 与 Subsonic / 猫爪服务器两个导入器一致
                         // （`SubsonicImporter` 写 `track.coverArtUrl`、`CatClawServerImporter` 写 `assetUrl(...)`）。
                         // 这条以前写的是 `file.path`（音频自己的远端路径）：`CoverTile` 只认 http(s) 直链或本地文件，
                         // 于是 WebDAV 曲目的封面永远显示首字母。`remoteCoverPath` 那列仍存远端路径，两者分工不变
-                        coverArtPath = (covers["$parent/$nameNoExt"]?.path ?: dirCovers[parent])
-                            ?.let { client.streamUrlFor(it) },
-                        lyricsPath = lyrics["$parent/$nameNoExt"]?.let { client.streamUrlFor(it.path) },
+                        coverArtPath = sidecarCover?.let { client.streamUrlFor(it) } ?: keptLocalCover,
+                        lyricsPath = lyrics["$parent/$nameNoExt"]?.let { client.streamUrlFor(it.path) } ?: prev?.lyricsPath,
                     source = SongSource.WebDAV.ordinal,
                     protocol = profile.protocol.ordinal,
                     remoteId = file.path,
-                    remoteCoverPath = covers["$parent/$nameNoExt"]?.path ?: dirCovers[parent],
+                    remoteCoverPath = sidecarCover,
                 )
                 done++
                 if (done % PROGRESS_STEP == 0 || done == audio.size) {

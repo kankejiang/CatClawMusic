@@ -350,6 +350,16 @@
     <string name="about_edition">Kotlin 原生版</string>
     <string name="about_reward_title">打赏作者</string>
     <string name="about_reward_hint">如果猫爪陪到过你，请作者喝杯咖啡</string>
+    <string name="reward_dialog_hint">选择微信或支付宝查看收款码</string>
+    <string name="reward_wechat">微信</string>
+    <string name="reward_alipay">支付宝</string>
+    <string name="reward_qr_wechat_desc">微信打赏收款码</string>
+    <string name="reward_qr_alipay_desc">支付宝打赏收款码</string>
+    <string name="reward_qr_save">保存</string>
+    <string name="reward_qr_close">关闭</string>
+    <string name="reward_qr_saving">保存中…</string>
+    <string name="reward_qr_saved">收款码已保存到相册</string>
+    <string name="reward_qr_save_failed">保存失败，请重试</string>
     <string name="about_license">开源协议</string>
     <string name="about_version">版本</string>
     <string name="about_package">包名</string>

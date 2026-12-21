@@ -163,6 +163,8 @@ class SettingsViewModel @Inject constructor(
         context.cacheDir.listFiles()?.forEach { dir ->
             if (dir.name !in managed) runCatching { dir.deleteRecursively() }
         }
+        // 远程封面 URL/内嵌图缓存放在 filesDir（重启、离线仍可显示），清缓存时一并清掉。
+        runCatching { File(context.filesDir, "remote_cover_cache").deleteRecursively() }
     }
 
     fun downloadDirectory(): String = downloader.directoryPath()

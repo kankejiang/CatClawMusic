@@ -2,6 +2,7 @@ package com.catclaw.music.kt.data.remote
 
 import com.catclaw.music.kt.core.library.SidecarRules
 import com.catclaw.music.kt.core.model.SongSource
+import com.catclaw.music.kt.core.net.UrlCredentials
 import com.catclaw.music.kt.data.db.LibraryDao
 import com.catclaw.music.kt.data.smb.parseSmbUrl
 import javax.inject.Inject
@@ -19,6 +20,8 @@ import kotlinx.coroutines.withContext
  *
  * 判定保守：只有「封面与音频在同一目录、封面是逐曲图片名、去掉扩展名后与音频名不同」
  * 才清；正确同名侧车和 cover/folder 等通用目录封面都不会被碰。
+ * 已落盘的应用内封面（封面匹配 / 补全封面得到的 filesDir 图片）必须保留，只清除
+ * 旧的错误远端路径；否则升级后第一次重启会把用户后来补好的封面一并抹掉。
  */
 @Singleton
 class RemoteCoverPathRepair @Inject constructor(
@@ -29,7 +32,10 @@ class RemoteCoverPathRepair @Inject constructor(
         for (source in listOf(SongSource.WebDAV.ordinal, SongSource.SMB.ordinal)) {
             for (song in dao.remoteCoverCandidates(source)) {
                 if (isLegacyMisassignedSidecarCover(song.remoteId, song.remoteCoverPath)) {
-                    dao.setRemoteCoverPaths(song.id, null, null)
+                    // 只有封面列本身仍指向那张错误的远端侧车图时才清掉它；
+                    // 若 CoverArtPath 已是应用内落盘图片（或其它有效本地图），保留它，仅清 RemoteCoverPath。
+                    val keepCover = !coverArtPointsToRemoteCover(song.coverArtPath, song.remoteCoverPath)
+                    dao.setRemoteCoverPaths(song.id, if (keepCover) song.coverArtPath else null, null)
                     changed++
                 }
             }
@@ -41,12 +47,15 @@ class RemoteCoverPathRepair @Inject constructor(
 /** 纯函数方便单测：当前库里这条 `RemoteCoverPath` 是不是旧导入器的错配侧车封面。 */
 internal fun isLegacyMisassignedSidecarCover(remoteId: String?, coverPath: String?): Boolean {
     if (remoteId.isNullOrBlank() || coverPath.isNullOrBlank()) return false
-    val audioPath = when {
+    val audioRaw = when {
         remoteId.startsWith("smb://", ignoreCase = true) ->
             parseSmbUrl(remoteId)?.remotePath ?: return false
         else -> remoteId
-    }.replace('\\', '/').trim('/')
-    val cover = coverPath.replace('\\', '/').trim('/')
+    }
+    fun normalize(raw: String): String =
+        UrlCredentials.percentDecode(raw.replace('\\', '/')).trim('/')
+    val audioPath = normalize(audioRaw)
+    val cover = normalize(coverPath)
     val audioName = audioPath.substringAfterLast('/')
     val coverName = cover.substringAfterLast('/')
     if (audioName.isBlank() || coverName.isBlank()) return false
@@ -58,4 +67,24 @@ internal fun isLegacyMisassignedSidecarCover(remoteId: String?, coverPath: Strin
     val audioStem = audioName.substringBeforeLast('.', audioName).lowercase()
     val coverStem = coverName.substringBeforeLast('.', coverName).lowercase()
     return audioStem != coverStem
+}
+
+/**
+ * CoverArtPath 是否就是 RemoteCoverPath 对应的那张远端侧车图。
+ *
+ * 旧版 WebDAV 导入把远端路径存进 RemoteCoverPath、把可访问 URL 存进 CoverArtPath；
+ * 若用户后来用封面匹配/补全把 CoverArtPath 改成了 filesDir 下的应用内图片，就不能再清它。
+ * 这里只把「空值 / 指向同一远端侧车图的 URL」视为可清；本地路径与其它有效图都保留。
+ */
+internal fun coverArtPointsToRemoteCover(coverArtPath: String?, remoteCoverPath: String?): Boolean {
+    if (coverArtPath.isNullOrBlank()) return true
+    if (remoteCoverPath.isNullOrBlank()) return false
+    val cover = coverArtPath.substringBefore('#').substringBefore('?')
+    if (!cover.startsWith("http://", ignoreCase = true) && !cover.startsWith("https://", ignoreCase = true)) {
+        return false
+    }
+    val decodedCover = UrlCredentials.percentDecode(cover).replace('\\', '/').trimEnd('/')
+    val decodedRemote = UrlCredentials.percentDecode(remoteCoverPath).replace('\\', '/').trim('/')
+    if (decodedRemote.isEmpty()) return false
+    return decodedCover == decodedRemote || decodedCover.endsWith("/$decodedRemote")
 }
