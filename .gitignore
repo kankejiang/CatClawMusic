@@ -505,3 +505,6 @@ CatClawMusic.Android/lyrico-audiotag/.cxx/
 /design/network-sync/
 /design/remote-audio-sync/
 /design/settings-sync/
+
+# 签名密钥仅保留在本地，不纳入版本控制，也不上传到 GitHub
+/catclaw.keystore
