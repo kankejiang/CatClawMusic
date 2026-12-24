@@ -621,22 +621,8 @@ interface LibraryDao {
     @Query(SQL_NEW_ARRIVALS)
     fun observeNewArrivals(limit: Int): Flow<List<SongListItem>>
 
-    /** 每日推荐：C# 侧是「随机抽一批」，这里同样随机，只是限定本地曲且限量 */
-    @Query(
-        """
-        SELECT s.Id AS id, s.Title AS title, COALESCE(a.Name, '') AS artist,
-               COALESCE(al.Title, al.Name, '') AS album, s.Duration AS durationSeconds,
-               s.FilePath AS filePath, s.CoverArtPath AS coverArtPath, s.MediaStoreId AS mediaStoreId,
-               s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded,
-               s.LyricsPath AS lyricsPath, s.RemoteId AS remoteId, s.RemoteCoverPath AS remoteCoverPath
-        FROM Songs s
-        LEFT JOIN Artists a ON a.Id = s.ArtistId
-        LEFT JOIN Albums al ON al.Id = s.AlbumId
-        WHERE s.Source = 0
-        ORDER BY RANDOM()
-        LIMIT :limit
-        """,
-    )
+    /** 每日推荐：从整个曲库（本地 + 网络曲）随机抽一批，限量。见 [SQL_DAILY_RECOMMENDATION] */
+    @Query(SQL_DAILY_RECOMMENDATION)
     suspend fun dailyRecommendation(limit: Int): List<SongListItem>
 
     /** PlaySession 只保留最近 N 条（C# 侧为 2000） */

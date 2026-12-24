@@ -132,7 +132,15 @@ class SearchViewModel @Inject constructor(
     init {
         viewModelScope.launch { dao.observeArtists().collect { _artists.value = it } }
         viewModelScope.launch { dao.observeFavorites().collect { _favorites.value = it } }
-        viewModelScope.launch { dao.observeAllSongs().collect { _allSongs.value = it } }
+        viewModelScope.launch {
+            dao.observeAllSongs().collect {
+                _allSongs.value = it
+                // 曲库变动（扫描本地、导入网络源、删除歌曲）后重新抽推荐：
+                // 页面常驻 Pager，不会重建；不跟着刷新的话会一直停在首次 activate 的旧快照，
+                // 新导入的网络音乐在发现页的「每日推荐」里永远不出现。
+                if (activated) reload()
+            }
+        }
         viewModelScope.launch { dao.observeAlbums().collect { _albums.value = it } }
         // LX 引擎冷启动要加载脚本（首次 10-20s）：提前在后台预热，避免统一搜索第一次等太久
         viewModelScope.launch {

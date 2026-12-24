@@ -102,6 +102,44 @@ class LibraryDaoSqlTest {
         assertEquals("没有播放历史就不该凭空冒出歌", emptyList<Int>(), ids(SQL_RECENT_SONGS, 5))
     }
 
+    // ── dailyRecommendation（发现页「每日推荐」） ───────────────
+
+    @Test
+    fun dailyRecommendationCoversNetworkSongsToo() {
+        // 本地曲 + 三种网络来源都塞进推荐池：只有本地曲的推荐在这类曲库上会整个为空
+        addSong(1, "本地歌", source = 0)
+        addSong(2, "网络 WebDAV", source = 1)
+        addSong(3, "网络 SMB", source = 2)
+        addSong(4, "缓存曲", source = 3)
+
+        val picked = ids(SQL_DAILY_RECOMMENDATION, 10)
+        assertEquals(
+            "推荐池要同时覆盖本地曲与网络曲，否则横屏发现页的「每日推荐」大卡只会显示曲库为空",
+            setOf(1, 2, 3, 4), picked.toSet(),
+        )
+        assertEquals("一首歌只能出现一次", picked.size, picked.distinct().size)
+    }
+
+    @Test
+    fun dailyRecommendationWorksOnNetworkOnlyLibrary() {
+        addSong(2, "只有网络曲", source = 1)
+        assertEquals(
+            "曲库里只有网络音乐时也要推荐出歌",
+            listOf(2), ids(SQL_DAILY_RECOMMENDATION, 20),
+        )
+    }
+
+    @Test
+    fun dailyRecommendationHonoursLimit() {
+        (1..5).forEach { addSong(it, "歌$it") }
+        assertEquals("LIMIT 要生效", 3, ids(SQL_DAILY_RECOMMENDATION, 3).size)
+    }
+
+    @Test
+    fun dailyRecommendationOnEmptyLibraryReturnsNothing() {
+        assertEquals("空曲库返回空列表，不抛异常", emptyList<Int>(), ids(SQL_DAILY_RECOMMENDATION, 20))
+    }
+
     // ── searchSongs ─────────────────────────────────────────────
 
     private fun addArtist(id: Int, name: String) {

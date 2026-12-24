@@ -218,6 +218,27 @@ s.LyricsPath AS lyricsPath, s.RemoteId AS remoteId, s.RemoteCoverPath AS remoteC
     LIMIT :limit
 """
 
+/**
+ * 发现页「每日推荐」：从**整个曲库**（本地曲 + 网络曲）随机抽一批。
+ *
+ * 以前这里带 `WHERE s.Source = 0`，只抽本地曲。曲库里只有网络音乐时，
+ * 每日推荐永远为空 —— 发现页（尤其横屏左侧那张大卡）就一直落进
+ * 「曲库为空，先在音乐库里扫描本地音乐」的分支，网络音乐在推荐里一首都不出现。
+ * 推荐是发现页的主内容，用户能播的歌都该进推荐池，所以不再按来源过滤。
+ */
+internal const val SQL_DAILY_RECOMMENDATION = """
+    SELECT s.Id AS id, s.Title AS title, COALESCE(a.Name, '') AS artist,
+           COALESCE(al.Title, al.Name, '') AS album, s.Duration AS durationSeconds,
+           s.FilePath AS filePath, s.CoverArtPath AS coverArtPath, s.MediaStoreId AS mediaStoreId,
+           s.Source AS source, s.Protocol AS protocol, IFNULL(s.DateAdded, 0) AS dateAdded,
+           s.LyricsPath AS lyricsPath, s.RemoteId AS remoteId, s.RemoteCoverPath AS remoteCoverPath
+    FROM Songs s
+    LEFT JOIN Artists a ON a.Id = s.ArtistId
+    LEFT JOIN Albums al ON al.Id = s.AlbumId
+    ORDER BY RANDOM()
+    LIMIT :limit
+"""
+
 internal const val SQL_ALBUMS = """
     SELECT al.Id AS id, al.Title AS title, IFNULL(a.Name, '') AS artist,
            al.CoverArtPath AS coverArtPath,
