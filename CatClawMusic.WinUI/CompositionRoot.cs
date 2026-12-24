@@ -47,6 +47,8 @@ public static class CompositionRoot
         services.AddSingleton<IMusicScanService, FileLibraryScanner>();
         services.AddSingleton<ILyricsService, LyricsService>();
         services.AddSingleton<ISettingsStore, JsonSettingsStore>();
+        // 主窗口「上次关闭时的尺寸」：window-state.json，启动时同步读、关闭时同步写。
+        services.AddSingleton<IWindowStateStore, WindowStateStore>();
         // Yuki 人格词库（wordlib.db 随构建输出；缺失时 IYukiWordSource 返回空列表，助手降级无语气样本）。
         services.AddSingleton<IYukiWordSource>(_ => new SqliteWordSource());
         // 播放队列快照持久化（启动恢复/退出落盘由 WinUI 启动服务接线）。
