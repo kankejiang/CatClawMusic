@@ -7,6 +7,21 @@ namespace CatClawMusic.Data.Repositories;
 
 public sealed class LibraryRepository(CatClawDatabase db) : ILibraryRepository
 {
+    /// <summary>
+    /// 专辑展示封面的取值表达式：专辑自己的 CoverArtPath → 旧字段 Cover → 同专辑第一首带封面的歌。
+    ///
+    /// 扫描器只回写 Songs.CoverArtPath，Albums 的封面列一直是 NULL；桌面端列表/货架只读专辑列，
+    /// 结果整排都是占位碟片（点进详情页反而有回退所以有封面）。这里统一回退到歌曲封面，
+    /// 与 Android `AlbumListItem.sampleFilePath` 从歌曲取图的兜底一致。
+    /// </summary>
+    private const string AlbumCoverExpr = """
+        COALESCE(NULLIF(al.CoverArtPath, ''), NULLIF(al.Cover, ''),
+                 (SELECT s.CoverArtPath FROM Songs s
+                  WHERE s.AlbumId = al.Id AND s.CoverArtPath IS NOT NULL AND s.CoverArtPath <> ''
+                  ORDER BY CASE WHEN s.TrackNumber > 0 THEN 0 ELSE 1 END, s.TrackNumber ASC, s.Id ASC
+                  LIMIT 1))
+        """;
+
     public async Task<IReadOnlyList<Song>> GetSongsAsync(CancellationToken ct = default)
     {
         await db.EnsureInitializedAsync(ct).ConfigureAwait(false);
@@ -21,11 +36,13 @@ public sealed class LibraryRepository(CatClawDatabase db) : ILibraryRepository
         await db.EnsureInitializedAsync(ct).ConfigureAwait(false);
         using var connection = db.Open();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            SELECT Id, Title, COALESCE(Name, ''), COALESCE(Artist, ''), CoverArtPath, COALESCE(SongCount, 0),
-                   COALESCE(Year, 0), COALESCE(ArtistId, 0), Cover, COALESCE(ReleaseYear, 0)
-            FROM Albums
-            ORDER BY COALESCE(NULLIF(Title, ''), Name, '') COLLATE NOCASE, Id
+        cmd.CommandText = $"""
+            SELECT al.Id, al.Title, COALESCE(al.Name, ''), COALESCE(al.Artist, ''),
+                   {AlbumCoverExpr} AS CoverArtPath,
+                   COALESCE(al.SongCount, 0), COALESCE(al.Year, 0), COALESCE(al.ArtistId, 0), al.Cover,
+                   COALESCE(al.ReleaseYear, 0)
+            FROM Albums al
+            ORDER BY COALESCE(NULLIF(al.Title, ''), al.Name, '') COLLATE NOCASE, al.Id
             """;
         using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         var result = new List<Album>();
@@ -83,8 +100,9 @@ public sealed class LibraryRepository(CatClawDatabase db) : ILibraryRepository
         await db.EnsureInitializedAsync(ct).ConfigureAwait(false);
         using var connection = db.Open();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            SELECT al.Id, al.Title, COALESCE(al.Name, ''), COALESCE(al.Artist, ''), al.CoverArtPath,
+        cmd.CommandText = $"""
+            SELECT al.Id, al.Title, COALESCE(al.Name, ''), COALESCE(al.Artist, ''),
+                   {AlbumCoverExpr} AS CoverArtPath,
                    (SELECT COUNT(*) FROM Songs s WHERE s.AlbumId = al.Id) AS SongCount,
                    COALESCE(al.Year, 0), COALESCE(al.ArtistId, 0), al.Cover, COALESCE(al.ReleaseYear, 0)
             FROM Albums al
@@ -127,8 +145,9 @@ public sealed class LibraryRepository(CatClawDatabase db) : ILibraryRepository
         await db.EnsureInitializedAsync(ct).ConfigureAwait(false);
         using var connection = db.Open();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            SELECT al.Id, al.Title, COALESCE(al.Name, ''), COALESCE(al.Artist, ''), al.CoverArtPath,
+        cmd.CommandText = $"""
+            SELECT al.Id, al.Title, COALESCE(al.Name, ''), COALESCE(al.Artist, ''),
+                   {AlbumCoverExpr} AS CoverArtPath,
                    (SELECT COUNT(*) FROM Songs s WHERE s.AlbumId = al.Id) AS SongCount,
                    COALESCE(al.Year, 0), COALESCE(al.ArtistId, 0), al.Cover, COALESCE(al.ReleaseYear, 0)
             FROM Albums al
