@@ -110,6 +110,10 @@ fun FrostedFlowBackground(
             // 2026-11-06 用户要求：启动就要看到雾面动态背景，而不是等开始播放才出现；
             // 暂停时也先渲染一帧（下面的循环出完第一帧就 break），只有播放时才继续跑动画。
             if (bufferW <= 0 || bufferH <= 0) return@LaunchedEffect
+            // 尺寸快照：bufferW/bufferH 是 Compose state，软键盘弹出等视口变化会改它们；
+            // 若在 withContext 里再读，可能出现「argb 按旧尺寸分配、Bitmap 按新尺寸 setPixels」→ ArrayIndexOutOfBounds 崩溃。
+            val frameW = bufferW
+            val frameH = bufferH
             val colors = FloatArray(16)
             var lastNanos = withFrameNanos { it }
             while (true) {
@@ -121,25 +125,25 @@ fun FrostedFlowBackground(
                     // 快照当前阶段/时钟，纯计算放后台（MAUI TryDispatchBackgroundRender 的线程池拆分）
                     val stage = animator.colorStage
                     val time = animator.animTime
-                    val argb = IntArray(bufferW * bufferH)
+                    val argb = IntArray(frameW * frameH)
                     if (coverFlow != null) {
                         // 封面流：同一张低分辨率画布上做「过饱和封面三层旋转平铺 + 两趟盒式模糊」
                         val f = CoverFlowProcessor.render(
                             src = coverFlow,
-                            outW = bufferW,
-                            outH = bufferH,
+                            outW = frameW,
+                            outH = frameH,
                             timeMs = (animator.animTime * 1000f).toLong(),
                             blur = 42f,
                             accentArgb = accentArgb,
                             isDark = isDark,
                         )
-                        if (f.pixels.isNotEmpty()) f.pixels.copyInto(argb) else argb.fill(0xFF000000.toInt())
+                        if (f.pixels.size >= argb.size) f.pixels.copyInto(argb) else argb.fill(0xFF000000.toInt())
                     } else {
                         FrostedFlowProcessor.interpolateColors(preset, stage, colors)
-                        FrostedFlowProcessor.render(argb, bufferW, bufferH, preset, colors, time, 0f, 0f, 1f, 1f, FROSTED_FLOW_BASE_ARGB)
+                        FrostedFlowProcessor.render(argb, frameW, frameH, preset, colors, time, 0f, 0f, 1f, 1f, FROSTED_FLOW_BASE_ARGB)
                     }
-                    Bitmap.createBitmap(bufferW, bufferH, Bitmap.Config.ARGB_8888).also {
-                        it.setPixels(argb, 0, bufferW, 0, 0, bufferW, bufferH)
+                    Bitmap.createBitmap(frameW, frameH, Bitmap.Config.ARGB_8888).also {
+                        it.setPixels(argb, 0, frameW, 0, 0, frameW, frameH)
                     }
                 }
                 val image = bitmap.asImageBitmap()

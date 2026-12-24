@@ -34,15 +34,42 @@ class NetworkProtocolFilterTest {
 
     @Test
     fun `没有 全部服务 这一档`() {
-        // 枚举里只有三个具体服务 —— 加回 All 会让"一次只有一个生效"失去保证
+        // 枚举里只有具体的服务 —— 加回 All 会让"一次只有一个生效"失去保证
         assertEquals(
             listOf(
                 NetworkProtocolFilter.WebDAV,
                 NetworkProtocolFilter.Navidrome,
                 NetworkProtocolFilter.SMB,
+                NetworkProtocolFilter.Emby,
+                NetworkProtocolFilter.Jellyfin,
+                NetworkProtocolFilter.Plex,
+                NetworkProtocolFilter.Dlna,
+                NetworkProtocolFilter.Nfs,
+                NetworkProtocolFilter.Ftp,
+                NetworkProtocolFilter.Sftp,
             ),
             NetworkProtocolFilter.entries.toList(),
         )
+    }
+
+    @Test
+    fun `Emby Jellyfin Plex 各自只留自己协议的远程曲`() {
+        // 三种媒体服务器协议的 ordinal 必须等于 ProtocolType 里追加的位置（3/4/5）
+        val extra = listOf(
+            Row(21, source = 1, protocol = 3), // Emby
+            Row(22, source = 1, protocol = 4), // Jellyfin
+            Row(23, source = 1, protocol = 5), // Plex
+        )
+        fun pick(mode: NetworkProtocolFilter) = filterByNetworkProtocol(
+            extra, mode, protocolOf = { it.protocol }, sourceOf = { it.source },
+        ).map { it.id }
+        assertEquals(listOf(21), pick(NetworkProtocolFilter.Emby))
+        assertEquals(listOf(22), pick(NetworkProtocolFilter.Jellyfin))
+        assertEquals(listOf(23), pick(NetworkProtocolFilter.Plex))
+        // 老协议不会把这三种勾走
+        assertTrue(pick(NetworkProtocolFilter.WebDAV).isEmpty())
+        assertTrue(pick(NetworkProtocolFilter.Navidrome).isEmpty())
+        assertTrue(pick(NetworkProtocolFilter.SMB).isEmpty())
     }
 
     @Test
@@ -89,10 +116,17 @@ class NetworkProtocolFilterTest {
 
     @Test
     fun `of 按 ProtocolType ordinal 反查`() {
-        // ProtocolType { WebDAV(0), Navidrome(1), SMB(2) }
+        // ProtocolType { WebDAV(0), Navidrome(1), SMB(2), Emby(3), Jellyfin(4), Plex(5) }
         assertEquals(NetworkProtocolFilter.WebDAV, NetworkProtocolFilter.of(0))
         assertEquals(NetworkProtocolFilter.Navidrome, NetworkProtocolFilter.of(1))
         assertEquals(NetworkProtocolFilter.SMB, NetworkProtocolFilter.of(2))
+        assertEquals(NetworkProtocolFilter.Emby, NetworkProtocolFilter.of(3))
+        assertEquals(NetworkProtocolFilter.Jellyfin, NetworkProtocolFilter.of(4))
+        assertEquals(NetworkProtocolFilter.Plex, NetworkProtocolFilter.of(5))
+        assertEquals(NetworkProtocolFilter.Dlna, NetworkProtocolFilter.of(6))
+        assertEquals(NetworkProtocolFilter.Nfs, NetworkProtocolFilter.of(7))
+        assertEquals(NetworkProtocolFilter.Ftp, NetworkProtocolFilter.of(8))
+        assertEquals(NetworkProtocolFilter.Sftp, NetworkProtocolFilter.of(9))
     }
 
     @Test

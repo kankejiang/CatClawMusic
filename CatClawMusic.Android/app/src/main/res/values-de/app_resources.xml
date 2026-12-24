@@ -98,7 +98,7 @@
     <string name="RecommendedArtists">Empfohlene Künstler</string>
     <string name="RemoteMusic">Entfernter Musikdienst</string>
     <string name="RemoteMusicSection">Entfernte Musik</string>
-    <string name="RemoteMusicSubtitle">Konfigurieren Sie WebDAV-/Navidrome-/SMB-Verbindungen, um von entfernten Bibliotheken abzuspielen.</string>
+    <string name="RemoteMusicSubtitle">Konfigurieren Sie WebDAV-/Navidrome-/Emby-/Jellyfin-/Plex-/SMB-/DLNA-/NFS-/FTP-/SFTP-Verbindungen, um von entfernten Bibliotheken abzuspielen.</string>
     <string name="Remove">Entfernen</string>
     <string name="Reset">Zurücksetzen</string>
     <string name="ResetSettings">Einstellungen zurücksetzen</string>

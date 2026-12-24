@@ -64,7 +64,7 @@
     <string name="NewArrivals">신곡</string>
     <string name="NewArrivalsDesc">새로 추가된 음악</string>
     <string name="NoConnections">아직 구성된 연결이 없습니다</string>
-    <string name="NoConnectionsHint">오른쪽 상단의 +를 탭하여 WebDAV / Navidrome / SMB 서비스를 추가하세요</string>
+    <string name="NoConnectionsHint">오른쪽 상단의 +를 탭하여 WebDAV / Navidrome / Emby / Jellyfin / Plex / SMB 서비스를 추가하세요</string>
     <string name="NoContent">아직 아무것도 없습니다</string>
     <string name="NoPlugins">사용 가능한 플러그인이 없습니다</string>
     <string name="NoPluginsHint">플러그인 시스템이 준비되었습니다; 향후 패키지를 통해 기능을 확장할 수 있습니다</string>
@@ -98,7 +98,7 @@
     <string name="RecommendedArtists">추천 아티스트</string>
     <string name="RemoteMusic">원격 음악 서비스</string>
     <string name="RemoteMusicSection">원격 음악</string>
-    <string name="RemoteMusicSubtitle">WebDAV / Navidrome / SMB 연결을 구성하여 원격 라이브러리에서 재생하세요.</string>
+    <string name="RemoteMusicSubtitle">WebDAV / Navidrome / Emby / Jellyfin / Plex / SMB / DLNA / NFS / FTP / SFTP 연결을 구성하여 원격 라이브러리에서 재생하세요.</string>
     <string name="Remove">제거</string>
     <string name="Reset">재설정</string>
     <string name="ResetSettings">설정 재설정</string>

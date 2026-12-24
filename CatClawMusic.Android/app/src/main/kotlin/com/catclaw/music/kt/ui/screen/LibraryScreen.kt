@@ -904,6 +904,13 @@ internal fun networkProtocolLabelRes(filter: NetworkProtocolFilter): Int = when 
     NetworkProtocolFilter.WebDAV -> R.string.net_proto_webdav
     NetworkProtocolFilter.Navidrome -> R.string.net_proto_navidrome
     NetworkProtocolFilter.SMB -> R.string.net_proto_smb
+    NetworkProtocolFilter.Emby -> R.string.net_proto_emby
+    NetworkProtocolFilter.Jellyfin -> R.string.net_proto_jellyfin
+    NetworkProtocolFilter.Plex -> R.string.net_proto_plex
+    NetworkProtocolFilter.Dlna -> R.string.net_proto_dlna
+    NetworkProtocolFilter.Nfs -> R.string.net_proto_nfs
+    NetworkProtocolFilter.Ftp -> R.string.net_proto_ftp
+    NetworkProtocolFilter.Sftp -> R.string.net_proto_sftp
 }
 
 /** 排序 chip 的文案。五档都有，所以这个 `when` 不带 else —— 加一档编译就会停在这 */

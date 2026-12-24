@@ -64,7 +64,7 @@
     <string name="NewArrivals">Nuovi arrivi</string>
     <string name="NewArrivalsDesc">Musica appena aggiunta</string>
     <string name="NoConnections">Nessuna connessione configurata ancora</string>
-    <string name="NoConnectionsHint">Tocca + in alto a destra per aggiungere servizi WebDAV / Navidrome / SMB</string>
+    <string name="NoConnectionsHint">Tocca + in alto a destra per aggiungere servizi WebDAV / Navidrome / Emby / Jellyfin / Plex / SMB</string>
     <string name="NoContent">Ancora niente qui</string>
     <string name="NoPlugins">Nessun plugin disponibile</string>
     <string name="NoPluginsHint">Il sistema di plugin è pronto; le funzionalità potranno essere estese tramite pacchetti in futuro</string>
@@ -98,7 +98,7 @@
     <string name="RecommendedArtists">Artisti consigliati</string>
     <string name="RemoteMusic">Servizio musicale remoto</string>
     <string name="RemoteMusicSection">Musica remota</string>
-    <string name="RemoteMusicSubtitle">Configura connessioni WebDAV / Navidrome / SMB per riprodurre da librerie remote.</string>
+    <string name="RemoteMusicSubtitle">Configura connessioni WebDAV / Navidrome / Emby / Jellyfin / Plex / SMB / DLNA / NFS / FTP / SFTP per riprodurre da librerie remote.</string>
     <string name="Remove">Rimuovi</string>
     <string name="Reset">Ripristina</string>
     <string name="ResetSettings">Ripristina impostazioni</string>

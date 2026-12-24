@@ -12,12 +12,22 @@ public enum SongSource
     Cache = 3,
 }
 
-/// <summary>与 DB 的 Protocol 列对齐：远程协议，用于区分 WebDAV 与 Navidrome。</summary>
+/// <summary>
+/// 与 DB 的 Protocol 列对齐：远程协议，用于区分 WebDAV 与 Navidrome / Emby / Jellyfin / Plex。
+/// 只能往后追加（ordinal 就是库里的整数值），并与 Android <c>ProtocolType</c> 逐位一致。
+/// </summary>
 public enum ProtocolType
 {
     WebDAV = 0,
     Navidrome = 1,
     SMB = 2,
+    Emby = 3,
+    Jellyfin = 4,
+    Plex = 5,
+    Dlna = 6,
+    Nfs = 7,
+    Ftp = 8,
+    Sftp = 9,
 }
 
 /// <summary>

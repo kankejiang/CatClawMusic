@@ -56,7 +56,13 @@ class RemoteAudioRewriter @Inject constructor(
         if (protocol != null && protocol != ProtocolType.WebDAV.ordinal) {
             return@withContext when (protocol) {
                 ProtocolType.Navidrome.ordinal -> RewriteOutcome.Unsupported("Navidrome/Subsonic 不支持写回")
+                ProtocolType.Emby.ordinal, ProtocolType.Jellyfin.ordinal -> RewriteOutcome.Unsupported("Emby/Jellyfin 不支持写回")
+                ProtocolType.Plex.ordinal -> RewriteOutcome.Unsupported("Plex 不支持写回")
                 ProtocolType.SMB.ordinal -> RewriteOutcome.Unsupported("SMB 写回暂未支持")
+                ProtocolType.Dlna.ordinal -> RewriteOutcome.Unsupported("DLNA 不支持写回")
+                ProtocolType.Nfs.ordinal -> RewriteOutcome.Unsupported("NFS 写回暂未支持")
+                ProtocolType.Ftp.ordinal -> RewriteOutcome.Unsupported("FTP 写回暂未支持")
+                ProtocolType.Sftp.ordinal -> RewriteOutcome.Unsupported("SFTP 写回暂未支持")
                 else -> RewriteOutcome.Unsupported("该协议不支持写回")
             }
         }

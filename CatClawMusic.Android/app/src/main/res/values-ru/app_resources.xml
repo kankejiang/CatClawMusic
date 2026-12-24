@@ -64,7 +64,7 @@
     <string name="NewArrivals">Новинки</string>
     <string name="NewArrivalsDesc">Недавно добавленная музыка</string>
     <string name="NoConnections">Подключения ещё не настроены</string>
-    <string name="NoConnectionsHint">Нажмите + в правом верхнем углу, чтобы добавить сервисы WebDAV / Navidrome / SMB</string>
+    <string name="NoConnectionsHint">Нажмите + в правом верхнем углу, чтобы добавить сервисы WebDAV / Navidrome / Emby / Jellyfin / Plex / SMB</string>
     <string name="NoContent">Здесь пока ничего нет</string>
     <string name="NoPlugins">Плагины недоступны</string>
     <string name="NoPluginsHint">Система плагинов готова; функциональность можно будет расширять через пакеты в будущем</string>
@@ -98,7 +98,7 @@
     <string name="RecommendedArtists">Рекомендуемые исполнители</string>
     <string name="RemoteMusic">Удалённый музыкальный сервис</string>
     <string name="RemoteMusicSection">Удалённая музыка</string>
-    <string name="RemoteMusicSubtitle">Настройте подключения WebDAV / Navidrome / SMB для воспроизведения из удалённых библиотек.</string>
+    <string name="RemoteMusicSubtitle">Настройте подключения WebDAV / Navidrome / Emby / Jellyfin / Plex / SMB / DLNA / NFS / FTP / SFTP для воспроизведения из удалённых библиотек.</string>
     <string name="Remove">Убрать</string>
     <string name="Reset">Сбросить</string>
     <string name="ResetSettings">Сбросить настройки</string>

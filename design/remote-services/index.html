@@ -1,0 +1,2159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CatClaw Music · 远程音乐服务 UI 提案</title>
+<style>
+  *{box-sizing:border-box;}
+  html,body{margin:0;min-height:100%;}
+  :root{
+    --page-bg:#070b12;
+    --ink:#f4f7fd;
+    --ink-2:rgba(230,238,252,.68);
+    --ink-3:rgba(222,233,250,.43);
+    --line:rgba(198,220,255,.115);
+    --line-strong:rgba(198,220,255,.2);
+    --primary:#8FA3CC;
+    --primary-2:#BCCFF2;
+    --accent:#7ED8C3;
+    --ndr:#B79BFF;
+    --dav:#7ED8C3;
+    --smb:#FFB37F;
+    --danger:#FF8B8B;
+    --success:#76E0AE;
+  }
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;}
+  button:disabled{cursor:default;}
+  input{font:inherit;}
+  .svg-sprite{position:absolute;width:0;height:0;overflow:hidden;}
+  .icon{width:18px;height:18px;flex:0 0 auto;display:inline-block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;overflow:visible;vertical-align:middle;}
+  .hidden{display:none !important;}
+
+  body{
+    color:var(--ink);
+    font-family:"HarmonyOS Sans SC","PingFang SC","MiSans","Segoe UI Variable","Microsoft YaHei",system-ui,sans-serif;
+    background:
+      radial-gradient(1040px 680px at 90% -12%, rgba(89,136,214,.20), transparent 62%),
+      radial-gradient(860px 680px at -8% 108%, rgba(126,216,195,.075), transparent 62%),
+      linear-gradient(158deg,#080c14 0%,#090e17 52%,#070b12 100%);
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.11;
+    background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+    mix-blend-mode:soft-light;
+  }
+
+  /* ── presentation shell ─────────────────────────────────────── */
+  .page{
+    position:relative;z-index:1;
+    max-width:1250px;margin:0 auto;
+    padding:46px clamp(24px,4vw,64px) 70px;
+    display:grid;grid-template-columns:minmax(0,1fr) 414px;
+    align-items:start;gap:clamp(32px,5vw,82px);
+  }
+  .brief{max-width:560px;min-width:0;padding-top:8px;}
+  .brandline{display:flex;align-items:center;gap:10px;color:#dbe6f7;font-size:11.5px;font-weight:600;letter-spacing:.04em;}
+  .brandmark{
+    width:28px;height:28px;border-radius:9px;display:grid;place-items:center;
+    background:linear-gradient(145deg,rgba(153,177,222,.36),rgba(255,255,255,.05));
+    border:1px solid rgba(205,220,255,.2);color:#cbdcf9;
+  }
+  .brandmark .icon{width:16px;height:16px;}
+  .brandline .slash{color:#46566d;}
+  .brandline .dim{color:#8194ad;font-weight:500;}
+  .overline{
+    display:flex;align-items:center;gap:10px;margin:42px 0 0;
+    color:var(--accent);font-size:10px;font-weight:700;letter-spacing:.22em;
+  }
+  .overline::before{content:"";width:22px;height:1px;background:currentColor;opacity:.75;}
+  .brief-title{
+    margin:15px 0 0;font-size:clamp(40px,4.4vw,58px);line-height:1.12;
+    letter-spacing:-.04em;font-weight:760;color:#f3f7fd;
+  }
+  .brief-title em{
+    font-style:normal;
+    background:linear-gradient(108deg,#c6d8f8 8%,#8fb2e5 44%,#7ed8c3 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .lede{margin:20px 0 0;max-width:515px;font-size:13px;line-height:1.9;color:#95a8c0;}
+  .changes{
+    margin-top:28px;display:flex;flex-direction:column;
+    border-top:1px solid rgba(190,215,244,.10);
+  }
+  .change{
+    display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;
+    padding:14px 0 13px;border-bottom:1px solid rgba(190,215,244,.08);
+  }
+  .change .num{color:var(--accent);font-size:10px;font-weight:700;letter-spacing:.08em;padding-top:3px;}
+  .change b{display:block;color:#e8f0fb;font-size:12.5px;font-weight:640;line-height:1.5;}
+  .change p{margin:5px 0 0;color:#7e91a9;font-size:11.5px;line-height:1.8;}
+  .preset-box{margin-top:25px;}
+  .nav-caption{margin-bottom:9px;color:#61738b;font-size:9.5px;font-weight:700;letter-spacing:.18em;}
+  .presets{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:470px;}
+  .preset{
+    display:flex;align-items:center;gap:8px;height:41px;padding:0 13px;
+    border-radius:12px;border:1px solid rgba(190,215,244,.11);
+    background:rgba(255,255,255,.028);color:#9fb2ca;font-size:11.5px;font-weight:550;
+    transition:border-color .18s,background .18s,color .18s,box-shadow .18s;
+    text-align:left;white-space:nowrap;
+  }
+  .preset .idx{color:#6a7f98;font-size:9px;font-weight:650;letter-spacing:.05em;}
+  .preset .pr-arrow{margin-left:auto;color:#556a84;font-size:13px;line-height:1;}
+  .preset:hover{border-color:rgba(190,215,244,.23);color:#e2edfc;background:rgba(255,255,255,.05);}
+  .preset.active{
+    border-color:rgba(143,163,204,.58);background:linear-gradient(150deg,rgba(143,163,204,.22),rgba(143,163,204,.09));
+    color:#f1f6ff;box-shadow:0 0 0 3px rgba(143,163,204,.075),inset 0 1px 0 rgba(255,255,255,.12);
+  }
+  .preset.active .idx{color:#c3d4ef;}
+  .preset.active .pr-arrow{color:#b9cdeb;}
+  .side-hint{margin:15px 0 0;max-width:470px;color:#5f738c;font-size:10.5px;line-height:1.75;}
+
+  .stage{width:414px;justify-self:end;display:flex;flex-direction:column;align-items:center;}
+  .stage-bar{
+    width:100%;display:flex;align-items:center;justify-content:space-between;
+    padding:0 8px 15px;color:#7d90a8;font-size:10.5px;
+  }
+  .stage-status{display:flex;align-items:center;gap:8px;min-width:0;}
+  .stage-status #modeName{color:#b2c5dd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .stage-status .sep{width:1px;height:10px;background:rgba(190,215,244,.18);flex:none;}
+  .stage-reset{
+    display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:9px;
+    border:1px solid rgba(190,215,244,.11);background:rgba(255,255,255,.03);color:#8396ae;font-size:10.5px;
+    transition:.18s;flex:none;
+  }
+  .stage-reset:hover{color:#e1ecfb;border-color:rgba(190,215,244,.22);background:rgba(255,255,255,.055);}
+  .stage-reset .icon{width:12px;height:12px;}
+  .stage-note{
+    margin-top:19px;max-width:394px;text-align:center;color:#637891;font-size:10.5px;line-height:1.75;
+  }
+  .kbd{
+    display:inline-block;margin-right:4px;padding:1px 5px;border-radius:5px;
+    border:1px solid rgba(190,215,244,.14);background:rgba(255,255,255,.03);
+    color:#9fb5d1;font-size:8.5px;font-weight:700;letter-spacing:.08em;vertical-align:1px;
+  }
+
+  /* ── device frame ───────────────────────────────────────────── */
+  .device{
+    position:relative;width:414px;height:868px;padding:12px;border-radius:56px;flex:none;
+    background:linear-gradient(148deg,#2d3344 0%,#10141d 24%,#080b11 68%,#1c2232 100%);
+    box-shadow:0 0 0 1px rgba(255,255,255,.085),0 0 0 5px #070a10,0 0 0 6px rgba(255,255,255,.06),
+      0 55px 110px -38px rgba(0,0,0,.9),0 0 100px -34px rgba(103,148,228,.32);
+  }
+  .device::before{
+    content:"";position:absolute;left:-3px;top:172px;width:3px;height:46px;border-radius:3px 0 0 3px;
+    background:#1b2130;box-shadow:0 68px 0 #1b2130;
+  }
+  .device::after{
+    content:"";position:absolute;right:-3px;top:196px;width:3px;height:88px;border-radius:0 3px 3px 0;
+    background:#1b2130;
+  }
+  .screen{
+    position:relative;width:390px;height:844px;border-radius:44px;overflow:hidden;
+    background:#11141d;isolation:isolate;
+  }
+  .phone-bg{
+    position:absolute;inset:0;z-index:0;
+    background:
+      radial-gradient(330px 290px at 88% 3%, rgba(85,214,255,.16), transparent 69%),
+      radial-gradient(360px 330px at 2% 98%, rgba(126,216,195,.085), transparent 71%),
+      linear-gradient(162deg,#11141d 0%,#171c2a 55%,#1e2536 100%);
+  }
+  .phone-bg::after{
+    content:"";position:absolute;inset:0;opacity:.06;pointer-events:none;
+    background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");
+    background-size:160px 160px;mix-blend-mode:soft-light;
+  }
+  .app{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;}
+  .gesture-bar{
+    position:absolute;left:50%;bottom:8px;z-index:70;width:116px;height:4px;border-radius:99px;
+    background:rgba(255,255,255,.58);transform:translateX(-50%);pointer-events:none;
+  }
+
+  /* ── in-phone common ────────────────────────────────────────── */
+  .statusbar{
+    height:44px;flex:none;display:flex;align-items:flex-start;justify-content:space-between;
+    padding:11px 21px 0 26px;position:relative;z-index:5;color:rgba(255,255,255,.94);
+    font-size:13px;font-weight:650;letter-spacing:.2px;
+  }
+  .status-right{display:flex;align-items:center;gap:5px;line-height:1;}
+  .status-right svg{display:block;}
+  .view{flex:1;min-height:0;display:flex;flex-direction:column;position:relative;}
+  .appbar{flex:none;display:flex;align-items:center;gap:12px;padding:6px 20px 12px;position:relative;z-index:4;}
+  .back-btn{
+    width:38px;height:38px;border-radius:13px;display:grid;place-items:center;flex:none;
+    color:rgba(238,245,255,.82);background:rgba(255,255,255,.055);
+    border:1px solid rgba(205,220,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.11);transition:.18s;
+  }
+  .back-btn:hover{background:rgba(255,255,255,.09);}
+  .back-btn .icon{width:17px;height:17px;stroke-width:2;}
+  .appbar-text{flex:1;min-width:0;}
+  .appbar h1{margin:0;font-size:21px;line-height:1.15;font-weight:700;letter-spacing:-.015em;color:#f7faff;}
+  .appbar p{margin:4px 0 0;color:var(--ink-3);font-size:11.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+  .scroll{
+    flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
+    padding:8px 18px 44px;
+    -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 12px,#000 calc(100% - 8px),transparent 100%);
+    mask-image:linear-gradient(180deg,transparent 0,#000 12px,#000 calc(100% - 8px),transparent 100%);
+  }
+  .scroll::-webkit-scrollbar{display:none;}
+  .glass{
+    border-radius:24px;border:1px solid rgba(205,222,250,.135);
+    background:linear-gradient(165deg,rgba(255,255,255,.075) 0%,rgba(255,255,255,.032) 46%,rgba(255,255,255,.055) 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(0,0,0,.2),0 22px 44px -32px rgba(0,0,0,.85);
+    -webkit-backdrop-filter:blur(20px) saturate(140%);backdrop-filter:blur(20px) saturate(140%);
+  }
+  .live-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(126,216,195,.12);flex:none;}
+
+  /* ── home: hero ─────────────────────────────────────────────── */
+  .hero{
+    position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;
+    min-height:140px;padding:18px 16px 16px 20px;overflow:hidden;margin-bottom:22px;
+  }
+  .hero::before{
+    content:"";position:absolute;width:250px;height:250px;right:-78px;top:-118px;border-radius:50%;
+    background:radial-gradient(circle,rgba(116,167,255,.24),transparent 66%);pointer-events:none;
+  }
+  .hero-copy{position:relative;z-index:1;min-width:0;}
+  .hero-overline{display:inline-flex;align-items:center;gap:7px;font-size:10.5px;font-weight:600;letter-spacing:.09em;color:var(--ink-2);}
+  .hero-count{
+    display:flex;align-items:baseline;gap:5px;margin-top:12px;
+    font-size:38px;line-height:1;font-weight:760;letter-spacing:-.04em;color:#f7faff;
+    font-variant-numeric:tabular-nums;text-shadow:0 2px 22px rgba(143,163,204,.28);
+  }
+  .hero-count span{font-size:12px;font-weight:600;color:var(--ink-2);letter-spacing:0;}
+  .hero-meta{margin:9px 0 0;font-size:11px;color:var(--ink-3);letter-spacing:.02em;}
+  .hero-art{position:relative;width:126px;height:118px;flex:none;margin-right:2px;}
+  .hero-art .orbit{position:absolute;border-radius:50%;border:1px solid rgba(186,209,240,.13);}
+  .hero-art .o1{width:118px;height:118px;left:4px;top:0;}
+  .hero-art .o2{width:90px;height:90px;left:18px;top:14px;border-color:rgba(186,209,240,.18);}
+  .hero-art .disc{
+    position:absolute;left:37px;top:33px;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;
+    color:#eaf6ff;background:radial-gradient(circle at 32% 28%,rgba(214,233,255,.48),rgba(143,163,204,.22) 46%,rgba(33,45,68,.86) 100%);
+    box-shadow:0 0 0 1px rgba(216,234,255,.25),inset 0 1px 3px rgba(255,255,255,.45),0 14px 30px -10px rgba(95,150,230,.55);
+  }
+  .hero-art .disc::before{content:"";position:absolute;inset:7px;border-radius:50%;border:1px dashed rgba(255,255,255,.14);}
+  .hero-art .disc .icon{width:22px;height:22px;stroke-width:1.7;position:relative;}
+  .hero-art .sat{
+    position:absolute;width:28px;height:28px;border-radius:10px;display:grid;place-items:center;
+    font-size:8px;font-weight:750;letter-spacing:.02em;
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 18px -8px rgba(0,0,0,.7);
+    animation:floaty 5.8s ease-in-out infinite;
+  }
+  .hero-art .sat.ndr{right:0;top:8px;color:#e2d7ff;background:linear-gradient(150deg,rgba(183,155,255,.42),rgba(76,58,124,.45));border:1px solid rgba(183,155,255,.4);}
+  .hero-art .sat.dav{left:1px;bottom:9px;color:#c9f6ee;background:linear-gradient(150deg,rgba(126,216,195,.36),rgba(38,87,86,.48));border:1px solid rgba(126,216,195,.34);animation-delay:-2s;}
+  .hero-art .sat.smb{right:15px;bottom:0;color:#ffe0c8;background:linear-gradient(150deg,rgba(255,179,127,.34),rgba(107,68,39,.48));border:1px solid rgba(255,179,127,.35);animation-delay:-4s;}
+
+  /* ── home: sections / connections ───────────────────────────── */
+  .section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 2px;margin:0 0 11px;}
+  .section-title{display:flex;align-items:center;gap:8px;}
+  .section-title h2{margin:0;font-size:14.5px;font-weight:650;letter-spacing:.01em;}
+  .count-chip{
+    display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:99px;
+    font-size:10px;font-weight:650;color:var(--ink-2);background:rgba(255,255,255,.07);border:1px solid rgba(205,220,255,.1);
+  }
+  .btn-add{
+    display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 11px 0 9px;border-radius:99px;
+    color:#111a2a;font-size:11.5px;font-weight:650;letter-spacing:.01em;
+    background:linear-gradient(135deg,#bacdf0,#8fa3cc);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 8px 18px -10px rgba(143,163,204,.8);
+    transition:transform .16s,filter .16s,opacity .16s;
+  }
+  .btn-add:hover{filter:brightness(1.06);}
+  .btn-add:active{transform:scale(.97);}
+  .btn-add:disabled{opacity:.45;}
+  .btn-add .icon{width:14px;height:14px;stroke-width:2.2;}
+
+  .conn-list{display:flex;flex-direction:column;gap:10px;}
+  .conn-card{padding:14px 14px 7px;border-radius:24px;transition:border-color .2s,box-shadow .2s;}
+  .conn-card.is-off{
+    border-color:rgba(205,222,250,.09);
+    background:linear-gradient(165deg,rgba(255,255,255,.042),rgba(255,255,255,.018));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 16px 30px -26px rgba(0,0,0,.7);
+  }
+  .conn-top{display:flex;align-items:center;gap:12px;}
+  .conn-badge{width:44px;height:44px;border-radius:14px;flex:none;display:grid;place-items:center;position:relative;}
+  .conn-badge .icon{width:21px;height:21px;stroke-width:1.7;}
+  .conn-badge.ndr{color:#d9cbff;background:linear-gradient(150deg,rgba(183,155,255,.34),rgba(183,155,255,.08));box-shadow:inset 0 0 0 1px rgba(183,155,255,.28),0 12px 20px -14px rgba(183,155,255,.55);}
+  .conn-badge.dav{color:#bff1e9;background:linear-gradient(150deg,rgba(126,216,195,.30),rgba(126,216,195,.07));box-shadow:inset 0 0 0 1px rgba(126,216,195,.25),0 12px 20px -14px rgba(126,216,195,.5);}
+  .conn-badge.smb{color:#ffd2ae;background:linear-gradient(150deg,rgba(255,179,127,.30),rgba(255,179,127,.07));box-shadow:inset 0 0 0 1px rgba(255,179,127,.26),0 12px 20px -14px rgba(255,179,127,.5);}
+  .conn-card.is-off .conn-badge{filter:saturate(.5);opacity:.7;}
+  .conn-ident{flex:1;min-width:0;}
+  .conn-name-line{display:flex;align-items:center;gap:8px;min-width:0;}
+  .conn-name{flex:0 1 auto;min-width:0;margin:0;font-size:15px;font-weight:640;letter-spacing:.01em;color:#f5f8fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .conn-card.is-off .conn-name{color:rgba(238,245,255,.72);}
+  .run-state{
+    display:inline-flex;align-items:center;gap:4px;flex:none;font-size:9px;font-weight:600;letter-spacing:.02em;
+    padding:2px 6px 2px 5px;border-radius:99px;
+  }
+  .run-state::before{content:"";width:4px;height:4px;border-radius:50%;background:currentColor;}
+  .run-state.on{color:#8fe7c9;background:rgba(118,224,174,.09);border:1px solid rgba(118,224,174,.17);}
+  .run-state.off{color:#93a3b8;background:rgba(160,180,205,.08);border:1px solid rgba(180,200,230,.12);}
+  .conn-address{
+    margin:4px 0 0;font-size:10.5px;line-height:1.3;color:var(--ink-3);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;
+  }
+  .conn-card.is-off .conn-address{color:rgba(222,233,250,.3);}
+  .conn-tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0 56px;}
+  .tag{
+    display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:99px;
+    font-size:9.5px;font-weight:550;color:var(--ink-2);background:rgba(255,255,255,.048);
+    border:1px solid rgba(205,220,255,.085);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;
+  }
+  .tag.ndr{color:#d7c8ff;background:rgba(183,155,255,.11);border-color:rgba(183,155,255,.18);}
+  .tag.dav{color:#b5eee5;background:rgba(126,216,195,.10);border-color:rgba(126,216,195,.17);}
+  .tag.smb{color:#ffd0ab;background:rgba(255,179,127,.10);border-color:rgba(255,179,127,.17);}
+  .conn-card.is-off .tag{opacity:.62;}
+  .conn-actions{display:flex;align-items:center;gap:2px;margin-top:11px;padding-top:4px;border-top:1px solid rgba(205,222,250,.07);}
+  .link-action{
+    display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 7px;border-radius:9px;
+    font-size:11px;font-weight:550;color:var(--ink-2);white-space:nowrap;
+    transition:background .16s,color .16s,opacity .16s;
+  }
+  .link-action:hover{background:rgba(255,255,255,.055);color:var(--ink);}
+  .link-action .icon{width:13px;height:13px;stroke-width:1.9;}
+  .link-action:disabled{opacity:.38;}
+  .actions-right{margin-left:auto;display:flex;align-items:center;gap:1px;}
+  .icon-action{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--ink-3);transition:background .16s,color .16s,opacity .16s;}
+  .icon-action:hover{background:rgba(255,255,255,.06);color:var(--ink);}
+  .icon-action.danger:hover{color:var(--danger);background:rgba(255,139,139,.10);}
+  .icon-action .icon{width:14px;height:14px;}
+  .icon-action:disabled{opacity:.3;}
+
+  .switch{
+    position:relative;flex:none;display:inline-block;width:42px;height:26px;border-radius:99px;
+    background:rgba(170,190,220,.17);box-shadow:inset 0 1px 2px rgba(0,0,0,.24);
+    transition:background .22s,opacity .2s;vertical-align:middle;
+  }
+  .switch::after{
+    content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;
+    background:linear-gradient(160deg,#ffffff,#dbe5f7);box-shadow:0 2px 5px rgba(0,0,0,.35);
+    transition:transform .22s cubic-bezier(.3,1.4,.5,1);
+  }
+  .switch[aria-checked="true"]{
+    background:linear-gradient(135deg,#a9bee6,#7e96c4);
+    box-shadow:inset 0 1px 1px rgba(255,255,255,.25),0 0 16px -4px rgba(143,163,204,.55);
+  }
+  .switch[aria-checked="true"]::after{transform:translateX(16px);}
+  .switch:disabled{opacity:.5;}
+
+  /* ── home: maintenance + cache ──────────────────────────────── */
+  .maint-card{margin-top:16px;padding:15px 15px 13px;}
+  .card-head{display:flex;align-items:center;gap:11px;}
+  .head-glyph{
+    width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none;color:#c3f1e9;
+    background:linear-gradient(150deg,rgba(126,216,195,.20),rgba(126,216,195,.05));border:1px solid rgba(126,216,195,.18);
+  }
+  .head-glyph .icon{width:17px;height:17px;}
+  .card-head h3{margin:0;font-size:13.5px;font-weight:640;color:#f3f7fd;}
+  .card-head p{margin:3px 0 0;font-size:10px;line-height:1.55;color:var(--ink-3);}
+  .maint-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid rgba(205,222,250,.075);margin-top:12px;}
+  .maint-row + .maint-row{margin-top:0;padding-top:9px;padding-bottom:10px;}
+  .maint-copy{flex:1;min-width:0;}
+  .maint-copy b{display:block;font-size:12px;font-weight:600;color:var(--ink);}
+  .maint-copy span{display:block;margin-top:3px;font-size:10px;line-height:1.5;color:var(--ink-3);}
+  .btn-line{
+    flex:none;display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 12px;
+    border-radius:99px;border:1px solid rgba(205,222,250,.15);background:rgba(255,255,255,.035);
+    color:var(--ink-2);font-size:11px;font-weight:600;white-space:nowrap;transition:.16s;
+  }
+  .btn-line:hover{background:rgba(255,255,255,.075);border-color:rgba(205,222,250,.25);color:var(--ink);}
+  .btn-line:disabled{opacity:.4;}
+  .maint-tip{
+    display:flex;align-items:flex-start;gap:6px;margin:0;padding-top:10px;
+    border-top:1px solid rgba(205,222,250,.075);font-size:9.5px;line-height:1.65;color:var(--ink-3);
+  }
+  .maint-tip .icon{width:12px;height:12px;margin-top:1px;flex:none;color:var(--accent);opacity:.8;}
+
+  .cache-card{margin-top:12px;display:flex;align-items:center;gap:11px;padding:13px 14px;border-radius:22px;}
+  .cache-icon{
+    width:38px;height:38px;border-radius:12px;flex:none;display:grid;place-items:center;color:#c3d8fb;
+    background:linear-gradient(150deg,rgba(143,163,204,.24),rgba(143,163,204,.06));border:1px solid rgba(180,205,245,.17);
+  }
+  .cache-icon .icon{width:18px;height:18px;}
+  .cache-copy{flex:1;min-width:0;}
+  .cache-title{display:flex;align-items:center;gap:7px;}
+  .cache-title b{font-size:12.5px;font-weight:620;color:#f2f7fe;}
+  .num-pill{
+    font-size:9.5px;font-weight:600;color:#c3d5f5;background:rgba(143,163,204,.14);
+    border:1px solid rgba(160,185,230,.16);border-radius:99px;padding:2px 7px;white-space:nowrap;
+  }
+  .cache-copy p{margin:4px 0 0;font-size:10px;line-height:1.5;color:var(--ink-3);}
+  .link-danger{flex:none;font-size:11px;font-weight:600;color:var(--danger);height:30px;padding:0 8px;border-radius:9px;transition:background .16s,opacity .16s;}
+  .link-danger:hover{background:rgba(255,139,139,.10);}
+  .link-danger:disabled{opacity:.35;}
+  .home-foot{margin:15px 0 0;text-align:center;font-size:9.5px;letter-spacing:.03em;color:rgba(222,233,250,.27);}
+
+  /* ── home: empty ────────────────────────────────────────────── */
+  .empty-scroll{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px 48px;}
+  .empty{display:flex;flex-direction:column;align-items:center;}
+  .empty-art{position:relative;width:172px;height:172px;margin-bottom:8px;}
+  .empty-orbit{position:absolute;border-radius:50%;border:1px solid rgba(190,214,245,.12);}
+  .empty-orbit.eo1{inset:2px;}
+  .empty-orbit.eo2{inset:24px;border-style:dashed;border-color:rgba(190,214,245,.13);}
+  .empty-orbit.eo3{inset:48px;border-color:rgba(190,214,245,.17);}
+  .empty-core{
+    position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:22px;
+    display:grid;place-items:center;color:#e9f3ff;
+    background:linear-gradient(145deg,rgba(193,216,250,.24),rgba(78,105,152,.28));
+    border:1px solid rgba(213,231,255,.25);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 20px 42px -18px rgba(104,149,230,.6);
+  }
+  .empty-core .icon{width:29px;height:29px;stroke-width:1.6;}
+  .empty-sat{
+    position:absolute;width:34px;height:34px;border-radius:12px;display:grid;place-items:center;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 10px 20px -10px rgba(0,0,0,.7);
+    animation:floaty 6s ease-in-out infinite;
+  }
+  .empty-sat .icon{width:16px;height:16px;}
+  .empty-sat.ndr{top:10px;left:11px;color:#ded1ff;background:linear-gradient(150deg,rgba(183,155,255,.34),rgba(78,61,128,.50));border:1px solid rgba(183,155,255,.35);}
+  .empty-sat.dav{right:2px;top:46px;color:#c5f4ec;background:linear-gradient(150deg,rgba(126,216,195,.28),rgba(40,91,90,.5));border:1px solid rgba(126,216,195,.3);animation-delay:-2s;}
+  .empty-sat.smb{bottom:10px;left:36px;color:#ffd8b8;background:linear-gradient(150deg,rgba(255,179,127,.3),rgba(110,70,42,.5));border:1px solid rgba(255,179,127,.32);animation-delay:-4s;}
+  .empty h2{margin:13px 0 0;font-size:21px;font-weight:700;letter-spacing:-.02em;color:#f4f8fe;}
+  .empty-copy{margin:9px 0 0;max-width:280px;font-size:12px;line-height:1.8;color:var(--ink-2);}
+  .empty .btn.primary{margin-top:22px;flex:none;height:46px;padding:0 22px;}
+  .support-strip{margin-top:25px;display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;font-size:10px;color:var(--ink-3);}
+  .support-chip{
+    display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 8px;border-radius:99px;
+    border:1px solid rgba(205,222,250,.10);background:rgba(255,255,255,.035);
+    color:var(--ink-2);font-size:10px;font-weight:550;
+  }
+  .support-chip i{display:block;width:5px;height:5px;border-radius:50%;}
+
+  /* ── buttons ────────────────────────────────────────────────── */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;height:46px;padding:0 18px;
+    border-radius:15px;font-size:13px;font-weight:650;letter-spacing:.01em;white-space:nowrap;
+    transition:transform .15s,filter .15s,background .15s,opacity .15s,color .15s;
+  }
+  .btn:active{transform:scale(.985);}
+  .btn:disabled{opacity:.42;}
+  .btn.primary{
+    flex:1;color:#0f1829;
+    background:linear-gradient(135deg,#bccff2 0%,#93a9d4 55%,#819bc9 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 14px 30px -14px rgba(111,145,205,.8);
+  }
+  .btn.primary:hover{filter:brightness(1.05);}
+  .btn.ghost{
+    flex:none;min-width:86px;color:var(--ink-2);background:rgba(255,255,255,.045);
+    border:1px solid rgba(205,222,250,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .btn.ghost:hover{background:rgba(255,255,255,.075);color:var(--ink);}
+  .btn.danger{
+    flex:1;color:#2b1114;background:linear-gradient(135deg,#ffb3b3,#ff8585);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 12px 26px -14px rgba(255,110,110,.55);
+  }
+  .btn.danger:hover{filter:brightness(1.04);}
+  .btn.text{background:transparent;color:var(--ink-2);height:40px;}
+  .btn.text:hover{color:var(--ink);}
+  .btn .icon{width:16px;height:16px;}
+  .btn.primary .icon{width:15px;height:15px;stroke-width:2;}
+
+  /* ── wizard ─────────────────────────────────────────────────── */
+  .wizard-bar{padding-bottom:8px;}
+  .text-btn{flex:none;height:36px;padding:0 6px;font-size:12px;font-weight:550;color:var(--ink-2);border-radius:9px;}
+  .text-btn:hover{color:var(--ink);}
+  .stepper{
+    list-style:none;margin:0 20px;padding:2px 0 11px;display:grid;gap:0;flex:none;position:relative;z-index:3;
+  }
+  .stepper li{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;}
+  .stepper li:not(:last-child)::after{
+    content:"";position:absolute;left:28px;right:2px;top:10px;height:1px;background:rgba(205,220,255,.12);
+  }
+  .stepper li.done:not(:last-child)::after{background:rgba(126,216,195,.4);}
+  .step-dot{
+    position:relative;z-index:1;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
+    font-size:8.5px;font-weight:650;letter-spacing:.01em;color:var(--ink-3);
+    background:rgba(255,255,255,.055);border:1px solid rgba(205,220,255,.14);transition:.2s;
+  }
+  .step-dot .icon{width:11px;height:11px;stroke-width:2.6;}
+  .stepper li.active .step-dot{
+    color:#0e1724;background:linear-gradient(135deg,#c0d3f6,#8fa3cc);border-color:transparent;
+    box-shadow:0 0 0 4px rgba(143,163,204,.14);
+  }
+  .stepper li.done .step-dot{color:var(--accent);background:rgba(126,216,195,.12);border-color:rgba(126,216,195,.3);}
+  .step-label{font-size:10.5px;font-weight:500;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .stepper li.active .step-label{color:var(--ink);font-weight:600;}
+  .stepper li.done .step-label{color:var(--ink-2);}
+
+  .wiz-scroll{
+    flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
+    padding:10px 20px 20px;
+    -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 8px),transparent 100%);
+    mask-image:linear-gradient(180deg,#000 calc(100% - 8px),transparent 100%);
+  }
+  .wiz-scroll::-webkit-scrollbar{display:none;}
+  .step-head{padding:4px 2px 16px;}
+  .step-kicker{display:flex;align-items:center;gap:8px;font-size:9.5px;font-weight:700;letter-spacing:.15em;color:var(--accent);}
+  .step-kicker::before{content:"";width:16px;height:1px;background:currentColor;opacity:.8;}
+  .step-head h2{margin:8px 0 0;font-size:24px;line-height:1.22;font-weight:720;letter-spacing:-.025em;color:#f7faff;}
+  .step-head p{margin:8px 0 0;font-size:11.5px;line-height:1.75;color:var(--ink-2);}
+  .wiz-footer{
+    flex:none;display:flex;gap:10px;align-items:center;padding:14px 20px 27px;position:relative;z-index:4;
+    background:linear-gradient(180deg,rgba(22,28,43,0) 0%,rgba(22,28,43,.86) 36%,rgba(25,32,48,.97) 100%);
+  }
+
+  /* step 1 */
+  .service-list{display:flex;flex-direction:column;gap:10px;}
+  .service-option{
+    position:relative;display:flex;align-items:flex-start;gap:12px;width:100%;text-align:left;
+    padding:13px 12px 13px 13px;border-radius:22px;border:1px solid rgba(205,222,250,.125);
+    background:linear-gradient(160deg,rgba(255,255,255,.065),rgba(255,255,255,.025));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.09);
+    transition:border-color .18s,background .18s,transform .15s,box-shadow .18s;
+    -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  }
+  .service-option:hover{border-color:rgba(205,222,250,.22);background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.035));}
+  .service-option:active{transform:scale(.99);}
+  .service-option.selected{
+    border-color:rgba(163,188,230,.72);
+    background:linear-gradient(160deg,rgba(143,163,204,.22),rgba(143,163,204,.065));
+    box-shadow:0 0 0 3px rgba(143,163,204,.10),inset 0 1px 0 rgba(255,255,255,.16);
+  }
+  .service-icon{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;flex:none;}
+  .service-icon .icon{width:22px;height:22px;stroke-width:1.7;}
+  .service-icon.ndr{color:#d9cbff;background:linear-gradient(150deg,rgba(183,155,255,.34),rgba(183,155,255,.08));box-shadow:inset 0 0 0 1px rgba(183,155,255,.28);}
+  .service-icon.dav{color:#bff1e9;background:linear-gradient(150deg,rgba(126,216,195,.30),rgba(126,216,195,.07));box-shadow:inset 0 0 0 1px rgba(126,216,195,.25);}
+  .service-icon.smb{color:#ffd2ae;background:linear-gradient(150deg,rgba(255,179,127,.30),rgba(255,179,127,.07));box-shadow:inset 0 0 0 1px rgba(255,179,127,.26);}
+  .service-copy{flex:1;min-width:0;display:block;}
+  .service-name-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
+  .service-name{font-size:14px;font-weight:650;letter-spacing:.01em;color:var(--ink);line-height:1.3;}
+  .service-rec{font-size:8.5px;font-weight:700;letter-spacing:.05em;padding:2.5px 6px;border-radius:6px;color:#0f1b20;background:linear-gradient(135deg,#bfe7dc,#7ed8c3);line-height:1;}
+  .service-tag{font-size:9px;color:var(--ink-3);border:1px solid rgba(205,222,250,.11);border-radius:6px;padding:2px 5px;line-height:1.2;white-space:nowrap;}
+  .service-desc{display:block;margin:5px 0 0;font-size:10.5px;line-height:1.65;color:var(--ink-2);}
+  .pick-radio{
+    width:20px;height:20px;border-radius:50%;border:1.5px solid rgba(205,220,255,.27);flex:none;margin-top:2px;
+    display:grid;place-items:center;color:#111a2a;transition:.18s;
+  }
+  .pick-radio .icon{width:12px;height:12px;stroke-width:2.8;opacity:0;}
+  .service-option.selected .pick-radio{background:linear-gradient(135deg,#c0d3f6,#8fa3cc);border-color:transparent;}
+  .service-option.selected .pick-radio .icon{opacity:1;}
+  .tip-card{
+    display:flex;gap:9px;align-items:flex-start;margin-top:14px;padding:11px 12px;border-radius:16px;
+    background:rgba(255,255,255,.035);border:1px solid rgba(205,222,250,.075);
+  }
+  .tip-card .icon{width:15px;height:15px;color:var(--accent);margin-top:1px;}
+  .tip-card p{margin:0;font-size:10px;line-height:1.7;color:var(--ink-3);}
+  .tip-card b{color:var(--ink-2);font-weight:600;}
+
+  /* step 2 */
+  .form-card{padding:14px 14px 12px;border-radius:24px;}
+  .form-stack{display:flex;flex-direction:column;gap:12px;}
+  .field-row{display:flex;gap:8px;align-items:flex-end;}
+  .field-row > .field{flex:1;min-width:0;}
+  .field-row > .field.port-field{flex:none;width:82px;}
+  .field{display:flex;flex-direction:column;gap:6px;min-width:0;}
+  .field > label,.field-label{font-size:10.5px;font-weight:550;color:var(--ink-2);padding-left:2px;letter-spacing:.01em;}
+  .input-shell{
+    display:flex;align-items:center;gap:6px;height:46px;padding:0 12px;border-radius:14px;
+    border:1px solid rgba(198,220,255,.105);background:rgba(4,8,16,.26);
+    transition:border-color .18s,box-shadow .18s,background .18s;
+  }
+  .input-shell:focus-within{
+    border-color:rgba(148,173,216,.9);box-shadow:0 0 0 3px rgba(143,163,204,.13);background:rgba(4,8,16,.35);
+  }
+  .input-shell input{
+    flex:1;width:100%;min-width:0;height:100%;border:0;outline:0;background:transparent;
+    color:var(--ink);font:inherit;font-size:12.5px;letter-spacing:.01em;
+  }
+  .input-shell input::placeholder{color:rgba(222,233,250,.3);}
+  .field.err .input-shell{border-color:rgba(255,139,139,.8);box-shadow:0 0 0 3px rgba(255,139,139,.1);}
+  .field-error{display:block;font-size:10px;color:#ffabab;padding-left:2px;}
+  .peek{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:var(--ink-3);flex:none;}
+  .peek:hover{color:var(--ink);background:rgba(255,255,255,.06);}
+  .peek .icon{width:15px;height:15px;}
+  .switch-line{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:1px;padding:10px 2px 0;border-top:1px solid rgba(205,222,250,.075);}
+  .switch-line b{display:block;font-size:11.5px;font-weight:600;color:var(--ink);}
+  .switch-line span{display:block;margin-top:3px;font-size:9.5px;line-height:1.5;color:var(--ink-3);}
+  .advanced{margin-top:11px;border-top:1px solid rgba(205,222,250,.075);padding-top:10px;}
+  .advanced summary{
+    list-style:none;display:flex;align-items:center;justify-content:space-between;cursor:pointer;
+    padding:0 2px;font-size:10.5px;font-weight:550;color:var(--ink-3);user-select:none;
+  }
+  .advanced summary::-webkit-details-marker{display:none;}
+  .advanced summary .icon{width:13px;height:13px;transition:transform .2s;}
+  .advanced[open] summary .icon{transform:rotate(180deg);}
+  .advanced-body{padding-top:10px;display:flex;flex-direction:column;gap:6px;}
+  .advanced-note{margin:0;font-size:9.5px;line-height:1.5;color:var(--ink-3);padding-left:2px;}
+  .test-btn{
+    display:flex;align-items:center;justify-content:center;gap:7px;width:100%;height:44px;margin-top:11px;
+    border-radius:14px;border:1px solid rgba(205,222,250,.14);background:rgba(255,255,255,.04);
+    color:var(--ink-2);font-size:12px;font-weight:600;transition:.16s;
+  }
+  .test-btn:hover{background:rgba(255,255,255,.07);color:var(--ink);}
+  .test-btn:disabled{opacity:.75;}
+  .test-btn .icon{width:15px;height:15px;}
+  .test-result{
+    display:flex;align-items:flex-start;gap:7px;margin-top:9px;padding:10px 12px;border-radius:13px;
+    font-size:10.5px;line-height:1.55;
+  }
+  .test-result .icon{width:14px;height:14px;margin-top:1px;flex:none;}
+  .test-result.ok{color:#9beacf;background:rgba(118,224,174,.09);border:1px solid rgba(118,224,174,.18);}
+  .test-result.fail{color:#ffb3b3;background:rgba(255,139,139,.08);border:1px solid rgba(255,139,139,.2);}
+
+  /* step 3 */
+  .dir-card{overflow:hidden;border-radius:22px;padding:0;}
+  .crumb-row{
+    display:flex;align-items:center;gap:2px;padding:12px 13px;font-size:10.5px;color:var(--ink-2);
+    overflow-x:auto;white-space:nowrap;scrollbar-width:none;border-bottom:1px solid rgba(205,222,250,.08);
+  }
+  .crumb-row::-webkit-scrollbar{display:none;}
+  .crumb{
+    display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 6px;border-radius:8px;
+    color:var(--ink-2);font-size:10.5px;font-weight:550;flex:none;transition:background .15s,color .15s;
+  }
+  .crumb:hover{background:rgba(255,255,255,.06);color:var(--ink);}
+  .crumb.root{color:var(--ink);}
+  .crumb.root .icon{width:13px;height:13px;}
+  .crumb-sep{color:rgba(222,233,250,.24);flex:none;display:grid;place-items:center;}
+  .crumb-sep .icon{width:11px;height:11px;stroke-width:2;}
+  .dir-list{padding:4px 7px 6px;}
+  .dir-row{display:flex;align-items:center;gap:10px;width:100%;padding:10px 7px;border-radius:13px;text-align:left;transition:background .15s;}
+  .dir-row:hover{background:rgba(255,255,255,.055);}
+  .dir-icon{
+    width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;color:#bfe6ff;
+    background:rgba(130,180,235,.10);border:1px solid rgba(150,195,245,.13);
+  }
+  .dir-icon .icon{width:17px;height:17px;}
+  .dir-row b{flex:1;min-width:0;font-size:12.5px;font-weight:550;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .dir-row .chev{color:rgba(222,233,250,.3);width:15px;height:15px;}
+  .dir-empty{padding:28px 16px 30px;text-align:center;color:var(--ink-3);font-size:10.5px;line-height:1.7;}
+  .dir-empty .icon{width:23px;height:23px;display:block;margin:0 auto 8px;opacity:.5;}
+  .path-preview{
+    display:flex;align-items:center;gap:7px;margin-top:11px;padding:0 3px;
+    font-size:10px;color:var(--ink-3);min-width:0;flex-wrap:wrap;
+  }
+  .path-preview .icon{width:13px;height:13px;color:var(--accent);flex:none;}
+  .path-preview code{
+    font-family:"JetBrains Mono","SFMono-Regular",Consolas,monospace;font-size:10.5px;color:#c6dcf6;
+    background:rgba(143,163,204,.11);border:1px solid rgba(160,190,235,.12);border-radius:7px;
+    padding:3px 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px;
+  }
+
+  /* step 4 (review) */
+  .review-field{margin-bottom:12px;}
+  .review-card{padding:14px 14px 4px;border-radius:22px;}
+  .review-head{display:flex;align-items:center;gap:11px;}
+  .review-head .service-icon{width:40px;height:40px;border-radius:13px;}
+  .review-head .service-icon .icon{width:19px;height:19px;}
+  .review-head-copy{flex:1;min-width:0;}
+  .review-head-copy b{display:block;font-size:13px;font-weight:640;color:var(--ink);}
+  .review-head-copy span{display:block;margin-top:3px;font-size:10px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .review-rows{margin:13px 0 0;padding:0;}
+  .review-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid rgba(205,222,250,.07);}
+  .review-row dt{margin:0;flex:none;font-size:10.5px;color:var(--ink-3);}
+  .review-row dd{margin:0;min-width:0;font-size:10.5px;font-weight:550;color:var(--ink-2);text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+  .enable-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin-top:11px;border-radius:18px;}
+  .enable-card b{display:block;font-size:11.5px;font-weight:600;color:var(--ink);}
+  .enable-card span{display:block;margin-top:4px;font-size:9.5px;line-height:1.5;color:var(--ink-3);}
+  .assurance{display:flex;gap:7px;align-items:flex-start;margin:12px 0 0;padding:0 3px;font-size:9.8px;line-height:1.6;color:var(--ink-3);}
+  .assurance .icon{width:14px;height:14px;color:var(--accent);margin-top:1px;flex:none;}
+
+  /* ── done / importing screen ───────────────────────────────── */
+  .done-scroll{
+    flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:18px 22px 40px;
+    display:flex;flex-direction:column;align-items:center;text-align:center;
+  }
+  .done-scroll::-webkit-scrollbar{display:none;}
+  .done-art{position:relative;width:138px;height:138px;margin-top:24px;display:grid;place-items:center;flex:none;}
+  .done-ring{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(126,216,195,.22);}
+  .done-ring::before{content:"";position:absolute;inset:12px;border-radius:50%;border:1px dashed rgba(126,216,195,.18);}
+  .done-view[data-phase="listing"] .done-ring,
+  .done-view[data-phase="importing"] .done-ring{animation:softPulse 2.2s ease-in-out infinite;}
+  .done-core{
+    position:relative;width:70px;height:70px;border-radius:50%;display:grid;place-items:center;color:#0e1a20;
+    background:linear-gradient(145deg,#d2f7ed,#7ed8c3);
+    box-shadow:0 0 0 7px rgba(126,216,195,.09),0 16px 40px -12px rgba(126,216,195,.55);
+  }
+  .done-core .icon{width:30px;height:30px;stroke-width:2.4;}
+  .done-core.working{
+    color:#dffaf3;background:linear-gradient(145deg,rgba(197,233,225,.35),rgba(93,143,131,.3));
+    box-shadow:0 0 0 7px rgba(126,216,195,.07),0 16px 40px -12px rgba(126,216,195,.3);
+    border:1px solid rgba(170,230,213,.3);
+  }
+  .done-view h2{margin:11px 0 0;font-size:24px;line-height:1.25;font-weight:720;letter-spacing:-.02em;color:#f7faff;}
+  .done-sub{margin:8px 0 0;max-width:300px;font-size:12px;line-height:1.7;color:var(--ink-2);}
+  .done-card{width:100%;margin-top:24px;padding:14px;border-radius:22px;text-align:left;}
+  .done-stat{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:13px;padding-top:12px;border-top:1px solid rgba(205,222,250,.075);font-size:11px;color:var(--ink-2);}
+  .done-stat b{font-size:15px;font-weight:680;color:var(--ink);font-variant-numeric:tabular-nums;}
+  .done-track{height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:10px;position:relative;}
+  .done-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(126,216,195,.35),#7ed8c3);box-shadow:0 0 10px rgba(126,216,195,.35);transition:width .18s linear;}
+  .done-track.unknown i{width:38%;animation:indeterminate 1.15s ease-in-out infinite;}
+  .done-actions{width:100%;margin-top:22px;display:flex;flex-direction:column;gap:6px;align-items:stretch;}
+  .done-wait{margin:16px 0 0;font-size:10px;line-height:1.6;color:var(--ink-3);}
+
+  /* ── overlays inside the phone ─────────────────────────────── */
+  .spinner{
+    display:inline-block;width:16px;height:16px;border-radius:50%;flex:none;
+    border:2px solid rgba(255,255,255,.16);border-top-color:var(--accent);
+    animation:spin .8s linear infinite;
+  }
+  .spinner.tiny{width:12px;height:12px;border-width:1.6px;}
+  .spinner.big{width:26px;height:26px;border-width:2.6px;border-color:rgba(223,250,243,.2);border-top-color:#dffaf3;}
+
+  .task-dock{
+    position:absolute;left:14px;right:14px;bottom:22px;z-index:20;padding:12px 14px 13px;border-radius:20px;
+    box-shadow:0 24px 48px -18px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.14);
+  }
+  .task-line{display:flex;align-items:center;gap:10px;}
+  .task-copy{flex:1;min-width:0;}
+  .task-copy b{display:block;font-size:11.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .task-copy span{display:block;margin-top:3px;font-size:9.5px;color:var(--ink-3);}
+  .task-pct{font-size:10.5px;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums;}
+  .task-track{height:3px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:10px;position:relative;}
+  .task-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(126,216,195,.3),#7ed8c3);transition:width .12s linear;}
+  .task-track.unknown i{width:38%;animation:indeterminate 1.1s ease-in-out infinite;}
+
+  .toast{
+    position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:35;
+    display:flex;align-items:flex-start;gap:7px;width:max-content;max-width:calc(100% - 36px);
+    padding:10px 14px 10px 11px;border-radius:15px;font-size:10.5px;line-height:1.55;font-weight:550;
+    color:#eef6ff;background:rgba(17,24,38,.93);border:1px solid rgba(205,222,250,.16);
+    box-shadow:0 18px 40px -16px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.1);
+    -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+    animation:toastIn .26s ease both;
+  }
+  .toast .icon{width:15px;height:15px;margin-top:1px;flex:none;}
+  .toast.ok .icon{color:#8fe7c9;}
+  .toast.info .icon{color:#b8cbee;}
+  .toast.fail .icon{color:#ffb3b3;}
+
+  .sheet-layer{position:absolute;inset:0;z-index:40;display:flex;align-items:flex-end;}
+  .sheet-backdrop{
+    position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;cursor:pointer;
+    background:rgba(3,6,12,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
+    animation:fadeIn .22s ease both;
+  }
+  .sheet{
+    position:relative;z-index:1;width:calc(100% - 20px);margin:0 10px 10px;padding:10px 18px 18px;
+    border-radius:28px;border:1px solid rgba(200,220,255,.16);
+    background:linear-gradient(170deg,rgba(32,42,62,.97),rgba(19,26,41,.985));
+    box-shadow:0 34px 70px -22px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.13);
+    animation:sheetUp .28s cubic-bezier(.2,.8,.2,1) both;
+  }
+  .sheet-grab{width:36px;height:4px;border-radius:99px;background:rgba(255,255,255,.18);margin:0 auto 15px;}
+  .sheet-icon{
+    width:38px;height:38px;border-radius:13px;display:grid;place-items:center;margin-bottom:11px;
+  }
+  .sheet-icon.danger{color:#ffb3b3;background:rgba(255,139,139,.12);border:1px solid rgba(255,139,139,.22);}
+  .sheet-icon.primary{color:#b7e9df;background:rgba(126,216,195,.13);border:1px solid rgba(126,216,195,.22);}
+  .sheet-icon .icon{width:18px;height:18px;}
+  .sheet h3{margin:0;font-size:17px;line-height:1.3;font-weight:680;letter-spacing:-.01em;color:#f7faff;}
+  .sheet p{margin:8px 0 0;font-size:11.5px;line-height:1.75;color:var(--ink-2);}
+  .sheet-actions{display:flex;gap:10px;margin-top:18px;}
+  .sheet-actions .btn{height:44px;font-size:12px;}
+
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+  @keyframes sheetUp{from{transform:translateY(26px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+  @keyframes toastIn{from{transform:translate(-50%,10px);opacity:0;}to{transform:translate(-50%,0);opacity:1;}}
+  @keyframes floaty{0%,100%{transform:translateY(0);}50%{transform:translateY(-5px);}}
+  @keyframes softPulse{0%,100%{opacity:.75;transform:scale(.98);}50%{opacity:1;transform:scale(1.02);}}
+  @keyframes indeterminate{0%{transform:translateX(-110%);}100%{transform:translateX(290%);}}
+
+  @media (max-width:1080px){
+    .page{grid-template-columns:1fr;gap:38px;padding-top:30px;}
+    .brief{max-width:680px;margin:0 auto;}
+    .stage{justify-self:center;}
+  }
+  @media (max-width:470px){
+    .page{padding-left:12px;padding-right:12px;padding-top:22px;}
+    .brief-title{font-size:38px;}
+    .presets{grid-template-columns:1fr;}
+    .stage{width:100%;max-width:414px;}
+    .device{transform:scale(.86);transform-origin:top center;margin-bottom:-118px;}
+    .stage-bar{padding-left:4px;padding-right:4px;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important;}
+  }
+</style>
+</head>
+<body>
+<svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-paw" viewBox="0 0 24 24">
+    <path d="M12 13.2c-2.6 0-5.2 2-5.2 4.4 0 1.6 1.2 2.4 2.8 2.4 1 0 1.6-.5 2.4-.5s1.4.5 2.4.5c1.6 0 2.8-.8 2.8-2.4 0-2.4-2.6-4.4-5.2-4.4Z" fill="currentColor" stroke="none"/>
+    <ellipse cx="5.2" cy="10" rx="2" ry="2.7" transform="rotate(-18 5.2 10)" fill="currentColor" stroke="none"/>
+    <ellipse cx="9.2" cy="6.1" rx="2" ry="2.8" fill="currentColor" stroke="none"/>
+    <ellipse cx="14.8" cy="6.1" rx="2" ry="2.8" fill="currentColor" stroke="none"/>
+    <ellipse cx="18.8" cy="10" rx="2" ry="2.7" transform="rotate(18 18.8 10)" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.8 5.7L19.5 10.5l-5.7 1.8L12 18l-1.8-5.7L4.5 10.5l5.7-1.8L12 3z"/><path d="M19 16v4M17 18h4"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.7-9.95 6.5 6.5 0 0 1 12.5 1.45A4.25 4.25 0 0 1 18 18H7z"/></symbol>
+  <symbol id="i-cloud-download" viewBox="0 0 24 24"><path d="M7 16.5a4.5 4.5 0 0 1-.8-8.93 6 6 0 0 1 11.65 1.1A3.9 3.9 0 0 1 18 16.5"/><path d="M12 11v8M9 16l3 3 3-3"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.2a2 2 0 0 1 2-2h3.9l2 2.2h7.1a2 2 0 0 1 2 2v7.9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.2z"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h5M11 16.5h5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.2-2.8 7.7-7 9.5-4.2-1.8-7-5.3-7-9.5V6l7-3z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.7 9.7 0 0 1 12 6c6 0 9.5 6 9.5 6a16.4 16.4 0 0 1-3.1 3.9M6.4 6.9C4 8.6 2.5 12 2.5 12s3.5 6 9.5 6c1.4 0 2.7-.3 3.9-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></symbol>
+</svg>
+
+<div class="page">
+  <aside class="brief">
+    <div class="brandline">
+      <span class="brandmark"><svg class="icon" aria-hidden="true"><use href="#i-paw"></use></svg></span>
+      <span>CatClaw Music</span><span class="slash">/</span><span class="dim">交互原型</span>
+    </div>
+    <p class="overline">REMOTE MUSIC · UI REFRESH</p>
+    <h1 class="brief-title">把 NAS 接进来，<br>本该<em>很简单</em>。</h1>
+    <p class="lede">远程音乐服务的一次界面重整：连接管理一眼能看懂，新建连接从一张长表单，变成一步一步的轻量引导。</p>
+    <div class="changes">
+      <div class="change">
+        <span class="num">01</span>
+        <div>
+          <b>服务总览 · 先看状态，再管理</b>
+          <p>顶部用一句话汇总已启用的连接与网络歌曲；每张连接卡片用协议色图标、地址和标签呈现，测试、编辑、删除不再挤成一行。</p>
+        </div>
+      </div>
+      <div class="change">
+        <span class="num">02</span>
+        <div>
+          <b>引导式新建连接 · 每一步只做一件事</b>
+          <p>选服务 → 连服务器 → 选目录 → 确认保存。只显示当前协议需要的字段，保存前能看到最终配置，并可直接测试连接。</p>
+        </div>
+      </div>
+      <div class="change">
+        <span class="num">03</span>
+        <div>
+          <b>把维护收进一张卡</b>
+          <p>补全元数据与封面统一收进「整理音乐库」，离线缓存独立成卡；卡片的层次更清楚，按钮也不再四散。</p>
+        </div>
+      </div>
+      <div class="change">
+        <span class="num">04</span>
+        <div>
+          <b>空状态也是入口</b>
+          <p>没有连接时不再只留一块空白：三种协议用一句话讲清，直接开始第一个连接。</p>
+        </div>
+      </div>
+    </div>
+    <div class="preset-box">
+      <div class="nav-caption">原型页面 / SCREENS</div>
+      <div class="presets" id="presets">
+        <button type="button" class="preset" data-preset="home"><span class="idx">01</span>服务首页<span class="pr-arrow">→</span></button>
+        <button type="button" class="preset" data-preset="wizard"><span class="idx">02</span>新建连接 · 引导<span class="pr-arrow">→</span></button>
+        <button type="button" class="preset" data-preset="edit"><span class="idx">03</span>编辑已有连接<span class="pr-arrow">→</span></button>
+        <button type="button" class="preset" data-preset="empty"><span class="idx">04</span>空状态<span class="pr-arrow">→</span></button>
+      </div>
+    </div>
+    <p class="side-hint">手机框内可以直接点按，完整走一遍新建流程。演示数据已预填、均为虚构；可在「连接信息」里修改地址或账号。</p>
+  </aside>
+
+  <main class="stage">
+    <div class="stage-bar">
+      <div class="stage-status"><span class="live-dot"></span><span>可交互原型</span><span class="sep"></span><span id="modeName">服务首页</span></div>
+      <button type="button" class="stage-reset" id="resetBtn"><svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>重置</button>
+    </div>
+    <div class="device">
+      <div class="screen">
+        <div class="phone-bg"></div>
+        <div class="app" id="app"></div>
+        <div class="gesture-bar"></div>
+      </div>
+    </div>
+    <div class="stage-note"><span class="kbd">TIP</span>在手机框里点按操作 · 从「新建连接」开始体验引导式流程</div>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const appEl = document.getElementById('app');
+  const modeEl = document.getElementById('modeName');
+
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+  const icon = (name, cls) => `<svg class="icon${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+  const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+  const now = new Date();
+  const clockText = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+  /* ── data ─────────────────────────────────────────────────── */
+  const PROTOCOLS = {
+    Navidrome: {
+      key: 'Navidrome', label: 'Navidrome', short: 'Navidrome', tint: 'ndr', icon: 'music',
+      tagline: '音乐服务器', recommended: true,
+      desc: 'Navidrome / Subsonic 这类成品音乐服务器。曲库自带歌手、专辑、封面与歌词，导入后立即可用。',
+      host: 'navidrome.local', defaultPort: 4535, https: true, user: 'music', pass: 'catclaw', api: '1.16.1',
+      mockSongs: 642, successDetail: '连接成功 · Navidrome 0.54.3 · API 1.16.1',
+    },
+    WebDAV: {
+      key: 'WebDAV', label: 'WebDAV', short: 'WebDAV', tint: 'dav', icon: 'cloud',
+      tagline: '通用 NAS 协议',
+      desc: '群晖、威联通、Nextcloud、Alist 等都支持。按文件夹读取歌曲，缺的元数据与封面可以再补全。',
+      host: '192.168.1.20', defaultPort: 5006, https: true, user: 'music', pass: 'catclaw',
+      mockSongs: 860, successDetail: '连接成功 · WebDAV 服务正常（/dav）',
+    },
+    SMB: {
+      key: 'SMB', label: 'SMB', short: 'SMB', tint: 'smb', icon: 'monitor',
+      tagline: '局域网共享',
+      desc: 'Windows 文件共享、路由器或 NAS 的共享文件夹。适合局域网里已经共享出来的音乐目录。',
+      host: '192.168.1.20', defaultPort: 445, https: false, user: 'music', pass: 'catclaw',
+      mockSongs: 320, successDetail: '连接成功 · SMB 共享可访问',
+    },
+  };
+
+  const DAV_TREE = {
+    '/': ['Music', 'Podcast'],
+    '/Music': ['华语', '欧美', '原声带', '有声书'],
+    '/Music/华语': ['周杰伦', '王菲', '田馥甄', '孙燕姿'],
+    '/Music/欧美': ['Adele', 'Coldplay', 'Taylor Swift'],
+    '/Music/原声带': ['你的名字', '爱乐之城', '星际穿越'],
+    '/Music/有声书': [],
+    '/Podcast': [],
+  };
+  const SMB_TREE = {
+    '': ['Music', 'Movies', 'Backup'],
+    'Music': ['华语', '欧美', '原声带', '有声书'],
+    'Music/华语': ['周杰伦', '王菲', '田馥甄', '孙燕姿'],
+    'Music/欧美': ['Adele', 'Coldplay', 'Taylor Swift'],
+    'Music/原声带': ['你的名字', '爱乐之城', '星际穿越'],
+    'Music/有声书': [],
+    'Movies': [],
+    'Backup': [],
+  };
+
+  const STEP_LABELS = { type: '选服务', connect: '连接信息', directory: '选目录', review: '确认保存' };
+
+  let serial = 100;
+
+  function seedConnections() {
+    return [
+      { id: 1, proto: 'Navidrome', name: '家里的小主机', host: 'navidrome.local', port: 4535, https: true, user: 'music', pass: 'catclaw', api: '1.16.1', basePath: '', share: '', domain: '', enabled: true, songs: 1086 },
+      { id: 2, proto: 'WebDAV', name: 'NAS 音乐盘', host: '192.168.1.20', port: 5006, https: true, user: 'music', pass: 'catclaw', api: '', basePath: '/Music', share: '', domain: '', enabled: true, songs: 198 },
+      { id: 3, proto: 'SMB', name: '书房的共享盘', host: '192.168.1.20', port: 445, https: false, user: 'music', pass: 'catclaw', api: '', basePath: 'Music', share: 'Music', domain: 'WORKGROUP', enabled: false, songs: 420 },
+    ];
+  }
+
+  let state = {
+    screen: 'home',               // home | wizard | done
+    connections: seedConnections(),
+    cached: 12,
+    busy: null,                   // task in progress
+    testingId: null,
+    toast: null,
+    sheet: null,
+    wizard: null,
+    done: null,
+  };
+
+  let taskTimer = null, taskToken = 0;
+  let toastTimer = null, toastSeq = 0;
+  let testSeq = 0;
+  let doneTimer = null, doneToken = 0;
+  let wizardTestToken = 0;
+
+  /* ── path / draft helpers ─────────────────────────────────── */
+  function normPath(proto, raw) {
+    let p = String(raw || '').replace(/\\/g, '/').replace(/\/+/g, '/');
+    if (proto === 'SMB') {
+      p = p.replace(/^\/+|\/+$/g, '');
+    } else {
+      if (!p.startsWith('/')) p = '/' + p;
+      p = p.replace(/\/+$/, '');
+      if (!p) p = '/';
+    }
+    return p;
+  }
+
+  function childPath(proto, path, name) {
+    if (path === '') return name;
+    if (proto === 'SMB') return path + '/' + name;
+    return path === '/' ? '/' + name : path + '/' + name;
+  }
+
+  function originOf(c) {
+    if (c.proto === 'SMB') {
+      const first = (normPath('SMB', c.basePath || '') || c.share || '').split('/')[0];
+      return `smb://${c.host}${first ? '/' + first : ''}`;
+    }
+    const scheme = c.https === false ? 'http' : 'https';
+    return `${scheme}://${c.host}:${c.port}`;
+  }
+
+  function displayDir(c) {
+    if (c.proto === 'SMB') {
+      const p = normPath('SMB', c.basePath || '');
+      return p ? '/' + p : '/';
+    }
+    return normPath('WebDAV', c.basePath || '/');
+  }
+
+  function newDraft(proto) {
+    const p = PROTOCOLS[proto];
+    return {
+      proto,
+      name: '',
+      host: p.host,
+      port: String(p.defaultPort),
+      https: !!p.https,
+      user: p.user,
+      pass: p.pass,
+      api: proto === 'Navidrome' ? (p.api || '1.16.1') : '',
+      basePath: proto === 'WebDAV' ? '/Music' : '',
+      domain: '',
+      share: '',
+      enabled: true,
+    };
+  }
+
+  function defaultName(proto) {
+    if (proto === 'Navidrome') return '我的 Navidrome';
+    if (proto === 'WebDAV') return 'NAS 音乐库';
+    return '共享音乐库';
+  }
+
+  function wizardSteps() {
+    const w = state.wizard;
+    if (!w) return [];
+    const keys = [];
+    if (!w.editId) keys.push('type');
+    keys.push('connect');
+    if (w.draft.proto === 'WebDAV' || w.draft.proto === 'SMB') keys.push('directory');
+    keys.push('review');
+    return keys;
+  }
+
+  function stepKicker(w) {
+    const keys = wizardSteps();
+    const idx = Math.max(0, keys.indexOf(w.step));
+    return `STEP ${String(idx + 1).padStart(2, '0')} / ${STEP_LABELS[w.step]}`;
+  }
+
+  function wizardNextDisabled(w) {
+    if (w.testing) return true;
+    if (w.step === 'type') return !w.draft.proto;
+    if (w.step === 'directory' && w.draft.proto === 'SMB') return !normPath('SMB', w.draft.basePath || '');
+    return false;
+  }
+
+  function wizardPrimaryLabel(w) {
+    const d = w.draft;
+    if (w.step === 'type') return d.proto ? '下一步' : '请先选择服务';
+    if (w.step === 'directory' && d.proto === 'SMB' && !normPath('SMB', d.basePath || '')) return '先选择文件夹';
+    if (w.step === 'review') return w.editId ? '保存修改' : (d.enabled ? '保存并导入' : '保存连接');
+    return '下一步';
+  }
+
+  function validateConnect(d) {
+    const host = String(d.host || '').trim();
+    if (!host) return { field: 'host', msg: '请填写服务器地址' };
+    if (/\s/.test(host)) return { field: 'host', msg: '服务器地址中不要包含空格' };
+    const port = String(d.port || '').trim();
+    if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+      return { field: 'port', msg: '请输入 1–65535 的端口' };
+    }
+    return null;
+  }
+
+  function invalidateWizardTest(w) {
+    wizardTestToken++;
+    if (w) { w.testing = false; w.test = null; }
+  }
+
+  /* ── status bar + chrome ──────────────────────────────────── */
+  function statusbar() {
+    return '<div class="statusbar"><span class="time">' + clockText + '</span><span class="status-right">'
+      + '<svg width="15" height="11" viewBox="0 0 15 11" aria-hidden="true"><g fill="currentColor"><rect x="0" y="7" width="2.4" height="4" rx="1"/><rect x="4" y="5" width="2.4" height="6" rx="1"/><rect x="8" y="2.5" width="2.4" height="8.5" rx="1"/><rect x="12" y="0" width="2.4" height="11" rx="1"/></g></svg>'
+      + '<svg width="15" height="11" viewBox="0 0 16 11" aria-hidden="true"><path d="M8 9.6l1.8-2.1a2.8 2.8 0 0 0-3.6 0L8 9.6z" fill="currentColor"/><path d="M3.2 4.9a7.3 7.3 0 0 1 9.6 0M1.1 2.7a10.2 10.2 0 0 1 13.8 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'
+      + '<svg width="24" height="12" viewBox="0 0 24 12" aria-hidden="true"><rect x="0.75" y="1" width="18.5" height="10" rx="3" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.2"/><rect x="2.6" y="2.85" width="12" height="6.3" rx="1.6" fill="currentColor"/><rect x="20.2" y="4.1" width="1.7" height="3.8" rx=".85" fill="currentColor" fill-opacity=".55"/></svg>'
+      + '</span></div>';
+  }
+
+  function currentPreset() {
+    if (state.screen === 'wizard') return state.wizard && state.wizard.editId ? 'edit' : 'wizard';
+    if (state.screen === 'done') return 'wizard';
+    return state.connections.length ? 'home' : 'empty';
+  }
+
+  function modeLabel() {
+    if (state.screen === 'wizard' && state.wizard) {
+      const keys = wizardSteps();
+      const idx = Math.max(0, keys.indexOf(state.wizard.step));
+      return `${state.wizard.editId ? '编辑连接' : '新建连接'} · ${idx + 1}/${keys.length} ${STEP_LABELS[state.wizard.step]}`;
+    }
+    if (state.screen === 'done' && state.done) {
+      return state.done.phase === 'done' ? '新建连接 · 完成' : '新建连接 · 导入曲库';
+    }
+    return state.connections.length ? '服务首页 · 已连接' : '服务首页 · 空状态';
+  }
+
+  function updateChrome() {
+    document.querySelectorAll('.preset').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.preset === currentPreset());
+    });
+    if (modeEl) modeEl.textContent = modeLabel();
+  }
+
+  function render(opts) {
+    opts = opts || {};
+    const prevScroll = appEl.querySelector('.scroll, .wiz-scroll, .done-scroll');
+    const scrollTop = opts.resetScroll ? 0 : (prevScroll ? prevScroll.scrollTop : 0);
+    let html;
+    if (state.screen === 'wizard' && state.wizard) html = renderWizard();
+    else if (state.screen === 'done' && state.done) html = renderDone();
+    else html = renderHome();
+    appEl.innerHTML = html;
+    const nextScroll = appEl.querySelector('.scroll, .wiz-scroll, .done-scroll');
+    if (nextScroll) nextScroll.scrollTop = scrollTop;
+    if (opts.focusSel) {
+      const focusEl = appEl.querySelector(opts.focusSel);
+      if (focusEl && typeof focusEl.focus === 'function') focusEl.focus({ preventScroll: true });
+    }
+    updateChrome();
+  }
+
+  /* ── home ─────────────────────────────────────────────────── */
+  function renderHome() {
+    const has = state.connections.length > 0;
+    return `${statusbar()}
+      <div class="view home-view">
+        <header class="appbar">
+          <button type="button" class="back-btn" aria-label="返回">${icon('back')}</button>
+          <div class="appbar-text"><h1>远程音乐服务</h1><p>WebDAV · Navidrome · SMB</p></div>
+        </header>
+        ${has ? renderHomeScroll() : renderEmptyState()}
+        ${state.busy ? renderTaskDock() : ''}
+        ${state.toast ? renderToast() : ''}
+        ${state.sheet ? renderSheet() : ''}
+      </div>`;
+  }
+
+  function renderHomeScroll() {
+    const active = state.connections.filter((c) => c.enabled);
+    const total = active.reduce((sum, c) => sum + (c.songs || 0), 0);
+    const backfillable = state.connections.filter((c) => c.proto !== 'Navidrome');
+    const locked = !!state.busy || state.testingId !== null;
+    return `<div class="scroll">
+      <section class="hero glass" aria-label="网络音乐库概况">
+        <div class="hero-copy">
+          <div class="hero-overline"><span class="live-dot"></span>网络音乐库</div>
+          <div class="hero-count">${fmt(total)}<span>首</span></div>
+          <p class="hero-meta">${state.connections.length} 个连接 · ${active.length} 个已启用</p>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <span class="orbit o1"></span><span class="orbit o2"></span>
+          <span class="disc">${icon('music')}</span>
+          <span class="sat ndr">ND</span><span class="sat dav">DAV</span><span class="sat smb">SMB</span>
+        </div>
+      </section>
+      <div class="section-head">
+        <div class="section-title"><h2>我的连接</h2><span class="count-chip">${state.connections.length}</span></div>
+        <button type="button" class="btn-add" data-action="open-new" ${locked ? 'disabled' : ''}>${icon('plus')}新建连接</button>
+      </div>
+      <div class="conn-list">${state.connections.map(renderConnCard).join('')}</div>
+      ${backfillable.length ? renderMaintCard(backfillable.length) : ''}
+      ${renderCacheCard()}
+      <p class="home-foot">连接信息只保存在这台设备上。</p>
+    </div>`;
+  }
+
+  function renderConnCard(c) {
+    const p = PROTOCOLS[c.proto];
+    const locked = !!state.busy || state.testingId !== null;
+    const testingThis = state.testingId === c.id;
+    const tags = [`<span class="tag ${p.tint}">${p.short}</span>`];
+    if (c.proto === 'Navidrome') tags.push(`<span class="tag">API ${esc(c.api || '1.16.1')}</span>`);
+    else tags.push(`<span class="tag">目录 ${esc(displayDir(c))}</span>`);
+    const testLabel = testingThis
+      ? '<span class="spinner tiny"></span>测试中…'
+      : `${icon('link')}测试连接`;
+    const meta = c.proto === 'Navidrome' ? '' : `<button type="button" class="link-action" data-action="backfill-one" data-id="${c.id}" ${locked ? 'disabled' : ''}>${icon('sparkles')}补全元数据</button>`;
+    return `<article class="conn-card glass${c.enabled ? '' : ' is-off'}" data-conn="${c.id}">
+      <div class="conn-top">
+        <span class="conn-badge ${p.tint}">${icon(p.icon)}</span>
+        <div class="conn-ident">
+          <div class="conn-name-line">
+            <h3 class="conn-name">${esc(c.name)}</h3>
+            <span class="run-state ${c.enabled ? 'on' : 'off'}">${c.enabled ? '已启用' : '已停用'}</span>
+          </div>
+          <p class="conn-address">${esc(originOf(c))}</p>
+        </div>
+        <button type="button" class="switch" role="switch" aria-checked="${c.enabled ? 'true' : 'false'}" aria-label="${c.enabled ? '停用' : '启用'}连接 ${esc(c.name)}" data-action="toggle" data-id="${c.id}" ${locked ? 'disabled' : ''}></button>
+      </div>
+      <div class="conn-tags">${tags.join('')}</div>
+      <div class="conn-actions">
+        <button type="button" class="link-action" data-action="test-conn" data-id="${c.id}" ${locked ? 'disabled' : ''}>${testLabel}</button>
+        ${meta}
+        <span class="actions-right">
+          <button type="button" class="icon-action" data-action="edit" data-id="${c.id}" aria-label="编辑 ${esc(c.name)}" ${locked ? 'disabled' : ''}>${icon('edit')}</button>
+          <button type="button" class="icon-action danger" data-action="delete" data-id="${c.id}" aria-label="删除 ${esc(c.name)}" ${locked ? 'disabled' : ''}>${icon('trash')}</button>
+        </span>
+      </div>
+    </article>`;
+  }
+
+  function renderMaintCard(count) {
+    const locked = !!state.busy;
+    return `<section class="maint-card glass">
+      <div class="card-head">
+        <span class="head-glyph">${icon('sparkles')}</span>
+        <div><h3>整理音乐库</h3><p>${count} 个支持补全的连接 · 逐首读取音频标签，不用下载整首歌曲</p></div>
+      </div>
+      <div class="maint-row">
+        <div class="maint-copy"><b>补全元数据</b><span>补上缺失的时长、歌手、专辑与码率</span></div>
+        <button type="button" class="btn-line" data-action="backfill-all" ${locked ? 'disabled' : ''}>全部补全</button>
+      </div>
+      <div class="maint-row">
+        <div class="maint-copy"><b>补全封面</b><span>从音频内嵌标签提取封面</span></div>
+        <button type="button" class="btn-line" data-action="covers" ${locked ? 'disabled' : ''}>补全封面</button>
+      </div>
+      <p class="maint-tip">${icon('info')}<span>歌曲较多时需要一些时间，建议连接 Wi‑Fi 后再补全。</span></p>
+    </section>`;
+  }
+
+  function renderCacheCard() {
+    const locked = !!state.busy;
+    return `<section class="cache-card glass">
+      <span class="cache-icon">${icon('cloud-download')}</span>
+      <div class="cache-copy">
+        <div class="cache-title"><b>离线缓存</b><span class="num-pill">${state.cached} 首</span></div>
+        <p>播放过的远程歌曲会留在这里，离线也能听</p>
+      </div>
+      <button type="button" class="link-danger" data-action="clear-cache-ask" ${state.cached === 0 || locked ? 'disabled' : ''}>清理</button>
+    </section>`;
+  }
+
+  function renderEmptyState() {
+    return `<div class="scroll empty-scroll">
+      <div class="empty">
+        <div class="empty-art" aria-hidden="true">
+          <div class="empty-orbit eo1"></div><div class="empty-orbit eo2"></div><div class="empty-orbit eo3"></div>
+          <div class="empty-core">${icon('music')}</div>
+          <span class="empty-sat ndr">${icon('music')}</span>
+          <span class="empty-sat dav">${icon('cloud')}</span>
+          <span class="empty-sat smb">${icon('monitor')}</span>
+        </div>
+        <h2>还没有连接音乐服务</h2>
+        <p class="empty-copy">把 NAS 或音乐服务器上的歌接到猫爪里。连上以后，就能像本地音乐一样浏览和播放。</p>
+        <button type="button" class="btn primary" data-action="open-new">${icon('plus')}新建第一个连接</button>
+      </div>
+      <div class="support-strip">
+        <span>支持</span>
+        <span class="support-chip"><i style="background:var(--ndr)"></i>Navidrome</span>
+        <span class="support-chip"><i style="background:var(--dav)"></i>WebDAV</span>
+        <span class="support-chip"><i style="background:var(--smb)"></i>SMB</span>
+      </div>
+    </div>`;
+  }
+
+  function renderTaskDock() {
+    const b = state.busy;
+    if (!b) return '';
+    const pct = b.total > 0 ? Math.round((b.done / b.total) * 100) : 0;
+    const detail = b.unknown ? '正在列出远端目录…' : `${fmt(b.done)} / ${fmt(b.total)} 首`;
+    return `<div class="task-dock glass" role="status" aria-live="polite">
+      <div class="task-line">
+        <span class="spinner"></span>
+        <div class="task-copy"><b>${esc(b.title)}</b><span>${detail}</span></div>
+        <span class="task-pct">${b.unknown ? '' : pct + '%'}</span>
+      </div>
+      <div class="task-track ${b.unknown ? 'unknown' : ''}"><i ${b.unknown ? '' : `style="width:${pct}%"`}></i></div>
+    </div>`;
+  }
+
+  function renderToast() {
+    const t = state.toast;
+    if (!t) return '';
+    const ic = t.tone === 'ok' ? 'check' : t.tone === 'fail' ? 'alert' : 'info';
+    return `<div class="toast ${esc(t.tone)}" role="status">${icon(ic)}<span>${esc(t.message)}</span></div>`;
+  }
+
+  function renderSheet() {
+    const s = state.sheet;
+    if (!s) return '';
+    let title = '', body = '', iconName = 'trash', confirm = '', action = '', tone = 'danger';
+    if (s.kind === 'delete') {
+      const c = state.connections.find((x) => x.id === s.id);
+      if (!c) return '';
+      title = `删除「${c.name}」？`;
+      body = '这条连接以及从它导入到音乐库的歌曲会一起从猫爪中移除。NAS 上的原始文件不会被删除。';
+      confirm = '删除连接'; action = 'confirm-delete'; iconName = 'trash';
+    } else if (s.kind === 'clear') {
+      title = '清理离线缓存？';
+      body = `本地留存的 ${state.cached} 首网络歌曲会被删除，下次播放需要重新联网获取。`;
+      confirm = '清理缓存'; action = 'confirm-clear'; iconName = 'cloud-download';
+    } else if (s.kind === 'backfillAll') {
+      title = '补全元数据';
+      body = '将逐首读取远程文件头部，解出时长、歌手、专辑与码率。歌曲较多时耗时较长，建议连接 Wi‑Fi 再执行。';
+      confirm = '开始补全'; action = 'confirm-backfill'; iconName = 'sparkles'; tone = 'primary';
+    } else if (s.kind === 'backfillOne') {
+      const c = state.connections.find((x) => x.id === s.id);
+      if (!c) return '';
+      title = '补全元数据';
+      body = `将为「${c.name}」逐首读取远程文件头部，补上缺失的时长、歌手、专辑与码率。歌曲较多时耗时较长，建议连接 Wi‑Fi 再执行。`;
+      confirm = '开始补全'; action = 'confirm-backfill'; iconName = 'sparkles'; tone = 'primary';
+    } else if (s.kind === 'covers') {
+      title = '补全封面';
+      body = '从音频标签中提取内嵌封面，即使 NAS 上没有图片文件也能补上。歌曲较多时耗时较长，建议连接 Wi‑Fi 再执行。';
+      confirm = '开始补全'; action = 'confirm-backfill'; iconName = 'image'; tone = 'primary';
+    } else {
+      return '';
+    }
+    return `<div class="sheet-layer">
+      <button type="button" class="sheet-backdrop" data-action="close-sheet" aria-label="关闭"></button>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+        <div class="sheet-grab"></div>
+        <div class="sheet-icon ${tone}">${icon(iconName)}</div>
+        <h3>${esc(title)}</h3>
+        <p>${esc(body)}</p>
+        <div class="sheet-actions">
+          <button type="button" class="btn ghost" data-action="close-sheet">取消</button>
+          <button type="button" class="btn ${tone}" data-action="${action}">${confirm}</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /* ── wizard ──────────────────────────────────────────────── */
+  function renderWizard() {
+    const w = state.wizard;
+    const keys = wizardSteps();
+    const idx = Math.max(0, keys.indexOf(w.step));
+    const stepsHtml = keys.map((key, i) => {
+      const cls = i < idx ? 'done' : i === idx ? 'active' : '';
+      const dot = i < idx ? icon('check') : String(i + 1).padStart(2, '0');
+      return `<li class="${cls}"><span class="step-dot">${dot}</span><span class="step-label">${STEP_LABELS[key]}</span></li>`;
+    }).join('');
+    const showPrev = idx > 0;
+    const disabled = wizardNextDisabled(w);
+    return `${statusbar()}
+      <div class="view wizard-view">
+        <header class="appbar wizard-bar">
+          <button type="button" class="back-btn" data-action="wiz-back" aria-label="上一步">${icon('back')}</button>
+          <div class="appbar-text">
+            <h1>${w.editId ? '编辑连接' : '新建连接'}</h1>
+            <p>${w.draft.proto ? PROTOCOLS[w.draft.proto].label : '选择一种音乐服务开始'}</p>
+          </div>
+          <button type="button" class="text-btn" data-action="wiz-close">取消</button>
+        </header>
+        <ol class="stepper" style="grid-template-columns:repeat(${keys.length},minmax(0,1fr));" aria-label="步骤">
+          ${stepsHtml}
+        </ol>
+        <div class="wiz-scroll">${renderWizardStep(w)}</div>
+        <footer class="wiz-footer">
+          ${showPrev ? `<button type="button" class="btn ghost" data-action="wiz-prev">上一步</button>` : ''}
+          <button type="button" class="btn primary" data-action="wiz-next" ${disabled ? 'disabled' : ''}>${esc(wizardPrimaryLabel(w))}${w.step === 'review' ? '' : icon('arrow-right')}</button>
+        </footer>
+      </div>`;
+  }
+
+  function renderWizardStep(w) {
+    switch (w.step) {
+      case 'type': return renderTypeStep(w);
+      case 'connect': return renderConnectStep(w);
+      case 'directory': return renderDirectoryStep(w);
+      default: return renderReviewStep(w);
+    }
+  }
+
+  function renderTypeStep(w) {
+    const selected = w.draft.proto;
+    const cards = Object.values(PROTOCOLS).map((p) => `
+      <button type="button" class="service-option${selected === p.key ? ' selected' : ''}" data-action="pick-proto" data-proto="${p.key}" aria-pressed="${selected === p.key ? 'true' : 'false'}">
+        <span class="service-icon ${p.tint}">${icon(p.icon)}</span>
+        <span class="service-copy">
+          <span class="service-name-row">
+            <span class="service-name">${p.label}</span>
+            ${p.recommended ? '<span class="service-rec">推荐</span>' : ''}
+            <span class="service-tag">${p.tagline}</span>
+          </span>
+          <span class="service-desc">${p.desc}</span>
+        </span>
+        <span class="pick-radio">${icon('check')}</span>
+      </button>`).join('');
+    return `<div class="step-head">
+        <div class="step-kicker">${stepKicker(w)}</div>
+        <h2>你想连接哪一种音乐服务？</h2>
+        <p>看看你的 NAS 或服务器上正在运行什么。选好之后，再填几项信息就能完成。</p>
+      </div>
+      <div class="service-list">${cards}</div>
+      <div class="tip-card">${icon('info')}<p><b>拿不准？</b>装了 Navidrome / Subsonic 就选第一个；只是共享了文件夹的话，WebDAV 和 SMB 通常都能用。</p></div>`;
+  }
+
+  function renderConnectStep(w) {
+    const d = w.draft;
+    const p = PROTOCOLS[d.proto];
+    const err = w.error || null;
+    const errOf = (f) => (err && err.field === f ? err : null);
+    const errClass = (f) => (errOf(f) ? ' err' : '');
+    const fieldErr = (f) => (errOf(f) ? `<span class="field-error">${esc(errOf(f).msg)}</span>` : '');
+    const ro = w.testing ? ' readonly' : '';
+    let advanced = '';
+    if (d.proto === 'Navidrome') {
+      advanced = `<details class="advanced" ${w.advancedOpen ? 'open' : ''}>
+        <summary><span>高级选项 · API 版本</span>${icon('chevron-down')}</summary>
+        <div class="advanced-body">
+          <div class="input-shell"><input type="text" data-field="api" aria-label="API 版本" value="${esc(d.api || '1.16.1')}" inputmode="decimal" autocomplete="off" ${ro}></div>
+          <p class="advanced-note">默认 1.16.1，通常不用改；只有服务端要求其他版本时才需要调整。</p>
+        </div>
+      </details>`;
+    } else if (d.proto === 'SMB') {
+      advanced = `<details class="advanced" ${w.advancedOpen ? 'open' : ''}>
+        <summary><span>高级选项 · 域</span>${icon('chevron-down')}</summary>
+        <div class="advanced-body">
+          <div class="input-shell"><input type="text" data-field="domain" aria-label="域名" value="${esc(d.domain || '')}" placeholder="WORKGROUP（可选）" autocomplete="off" ${ro}></div>
+          <p class="advanced-note">只有加入域的 SMB 服务器才需要填写；家用 NAS 一般留空。</p>
+        </div>
+      </details>`;
+    }
+    return `<div class="step-head">
+        <div class="step-kicker">${stepKicker(w)}</div>
+        <h2>连接到你的 ${esc(p.label)} 服务器</h2>
+        <p>填服务器地址和账号。连接信息只保存在这台设备上，不会上传到别处。</p>
+      </div>
+      <div class="form-card glass">
+        <div class="form-stack">
+          <div class="field-row">
+            <div class="field${errClass('host')}">
+              <label for="wizHost">服务器地址</label>
+              <div class="input-shell"><input id="wizHost" type="text" data-field="host" value="${esc(d.host)}" placeholder="192.168.1.20" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"${ro}></div>
+              ${fieldErr('host')}
+            </div>
+            <div class="field port-field${errClass('port')}">
+              <label for="wizPort">端口</label>
+              <div class="input-shell"><input id="wizPort" type="text" data-field="port" value="${esc(d.port)}" inputmode="numeric" maxlength="5" autocomplete="off"${ro}></div>
+              ${fieldErr('port')}
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="wizUser">用户名</label>
+              <div class="input-shell"><input id="wizUser" type="text" data-field="user" value="${esc(d.user || '')}" placeholder="username" autocomplete="off" autocapitalize="off" spellcheck="false"${ro}></div>
+            </div>
+            <div class="field">
+              <label for="wizPass">密码</label>
+              <div class="input-shell">
+                <input id="wizPass" type="password" data-field="pass" value="${esc(d.pass || '')}" placeholder="password" autocomplete="off"${ro}>
+                <button type="button" class="peek" data-action="toggle-password" aria-label="显示密码">${icon('eye')}</button>
+              </div>
+            </div>
+          </div>
+          <div class="switch-line">
+            <div><b>使用 HTTPS</b><span>开启后以 https:// 访问；经公网访问时建议开启</span></div>
+            <button type="button" class="switch" role="switch" aria-checked="${d.https ? 'true' : 'false'}" aria-label="使用 HTTPS" data-action="toggle-https" ${w.testing ? 'disabled' : ''}></button>
+          </div>
+          ${advanced}
+        </div>
+      </div>
+      <button type="button" class="test-btn" data-action="wiz-test" ${w.testing ? 'disabled' : ''}>${w.testing ? '<span class="spinner"></span>正在连接…' : icon('link') + '测试连接'}</button>
+      ${w.test ? `<div id="wizTestResult" class="test-result ${w.test.ok ? 'ok' : 'fail'}">${icon(w.test.ok ? 'check' : 'alert')}<span>${esc(w.test.text)}</span></div>` : ''}`;
+  }
+
+  function renderDirectoryStep(w) {
+    const d = w.draft;
+    const smb = d.proto === 'SMB';
+    const path = normPath(d.proto, d.basePath || '');
+    const entries = (smb ? SMB_TREE : DAV_TREE)[path] || [];
+    const segs = path.split('/').filter(Boolean);
+    const crumbs = [];
+    let acc = '';
+    if (smb) {
+      segs.forEach((seg) => { acc = acc ? acc + '/' + seg : seg; crumbs.push({ label: seg, path: acc }); });
+    } else {
+      segs.forEach((seg) => { acc = acc ? acc + '/' + seg : '/' + seg; crumbs.push({ label: seg, path: acc }); });
+    }
+    const rootPath = smb ? '' : '/';
+    const rootLabel = smb ? '共享' : '服务器';
+    const preview = smb ? (path ? '/' + path : '尚未选择') : path;
+    const canPick = !smb || path.length > 0;
+    const rows = entries.length
+      ? entries.map((name) => {
+          const target = childPath(d.proto, path, name);
+          return `<button type="button" class="dir-row" data-action="enter-dir" data-path="${esc(target)}">
+            <span class="dir-icon">${icon('folder')}</span><b>${esc(name)}</b>${icon('chevron-right', 'chev')}
+          </button>`;
+        }).join('')
+      : `<div class="dir-empty">${icon('folder')}这个目录里没有子文件夹了，可以直接用它作为音乐目录</div>`;
+    return `<div class="step-head">
+        <div class="step-kicker">${stepKicker(w)}</div>
+        <h2>音乐都放在哪个文件夹？</h2>
+        <p>${smb ? '先点一个共享文件夹，再进入存放音乐的目录。' : '进入存放音乐的目录。猫爪只会读取这个目录下的歌曲。'}</p>
+      </div>
+      <div class="dir-card glass">
+        <div class="crumb-row">
+          <button type="button" class="crumb root" data-action="go-crumb" data-path="${esc(rootPath)}">${icon(smb ? 'monitor' : 'server')}${rootLabel}</button>
+          ${crumbs.map((c) => `<span class="crumb-sep">${icon('chevron-right')}</span><button type="button" class="crumb" data-action="go-crumb" data-path="${esc(c.path)}">${esc(c.label)}</button>`).join('')}
+        </div>
+        <div class="dir-list">${rows}</div>
+      </div>
+      <div class="path-preview">
+        ${icon(canPick ? 'check' : 'info')}
+        <span>${canPick ? '将使用' : '还没有进入共享'}</span>
+        ${canPick ? `<code>${esc(preview)}</code>` : ''}
+        <span>${canPick ? '作为音乐目录' : ''}</span>
+      </div>`;
+  }
+
+  function renderReviewStep(w) {
+    const d = w.draft;
+    const p = PROTOCOLS[d.proto];
+    const err = w.error;
+    const rows = [];
+    rows.push(['服务器', originOf(d)]);
+    rows.push(['账号', String(d.user || '').trim() || '未填写']);
+    if (d.proto === 'Navidrome') rows.push(['API 版本', String(d.api || '').trim() || '1.16.1']);
+    else rows.push(['音乐目录', displayDir(d)]);
+    const nameErr = err && err.field === 'name' ? err : null;
+    return `<div class="step-head">
+        <div class="step-kicker">${stepKicker(w)}</div>
+        <h2>${w.editId ? '确认这次修改' : '一切就绪，给它起个名字'}</h2>
+        <p>${w.editId ? '检查下面的信息，保存后就会生效。' : '确认下面的信息。保存后它就会出现在服务首页，之后也随时可以修改。'}</p>
+      </div>
+      <div class="field review-field${nameErr ? ' err' : ''}">
+        <label for="wizName">连接名称</label>
+        <div class="input-shell"><input id="wizName" type="text" data-field="name" value="${esc(d.name || '')}" maxlength="40" placeholder="给这个连接起个名字" autocomplete="off"></div>
+        ${nameErr ? `<span class="field-error">${esc(nameErr.msg)}</span>` : ''}
+      </div>
+      <div class="review-card glass">
+        <div class="review-head">
+          <span class="service-icon ${p.tint}">${icon(p.icon)}</span>
+          <div class="review-head-copy"><b>${p.label}</b><span>${p.tagline} · 连接预览</span></div>
+        </div>
+        <dl class="review-rows">${rows.map((r) => `<div class="review-row"><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('')}</dl>
+      </div>
+      <div class="enable-card glass">
+        <div><b>保存后立即导入曲库</b><span>${d.enabled ? '会读取服务器上的歌曲并加入音乐库。' : '只保存连接；之后可以在服务首页打开开关再导入。'}</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="${d.enabled ? 'true' : 'false'}" aria-label="保存后立即导入曲库" data-action="toggle-enabled"></button>
+      </div>
+      <p class="assurance">${icon('shield')}<span>只读取曲库，不会修改或删除服务器上的原始文件。</span></p>`;
+  }
+
+  /* ── done screen ─────────────────────────────────────────── */
+  function renderDone() {
+    const d = state.done;
+    if (!d) return '';
+    const c = state.connections.find((x) => x.id === d.connId);
+    if (!c) return '';
+    const p = PROTOCOLS[c.proto];
+    const working = d.phase !== 'done';
+    const pct = d.total ? Math.round((d.done / d.total) * 100) : 0;
+    let title = '', sub = '', statLabel = '', statValue = '';
+    if (d.phase === 'listing') {
+      title = '正在读取你的曲库';
+      sub = `正在列出「${c.name}」的远端目录，请稍等片刻…`;
+      statLabel = '正在列出远端目录…';
+      statValue = '…';
+    } else if (d.phase === 'importing') {
+      title = '正在导入歌曲';
+      sub = '马上就好，正在把歌曲加入猫爪音乐库。';
+      statLabel = '已发现歌曲';
+      statValue = `${fmt(d.done)} / ${fmt(d.total)}`;
+    } else {
+      title = '连接成功';
+      sub = `「${c.name}」已加入远程音乐服务，可以开始听了。`;
+      statLabel = '已导入歌曲';
+      statValue = `${fmt(d.total)} 首`;
+    }
+    const track = d.phase === 'done'
+      ? ''
+      : `<div class="done-track ${d.phase === 'listing' ? 'unknown' : ''}"><i ${d.phase === 'importing' ? `style="width:${pct}%"` : ''}></i></div>`;
+    return `${statusbar()}
+      <div class="view done-view" data-phase="${d.phase}">
+        <div class="done-scroll">
+          <div class="done-art">
+            <span class="done-ring"></span>
+            <div class="done-core${working ? ' working' : ''}">${working ? '<span class="spinner big"></span>' : icon('check')}</div>
+          </div>
+          <h2>${title}</h2>
+          <p class="done-sub">${esc(sub)}</p>
+          <div class="done-card glass">
+            <div class="review-head">
+              <span class="service-icon ${p.tint}">${icon(p.icon)}</span>
+              <div class="review-head-copy"><b>${esc(c.name)}</b><span>${esc(originOf(c))}</span></div>
+            </div>
+            <div class="done-stat"><span>${statLabel}</span><b>${statValue}</b></div>
+            ${track}
+          </div>
+          ${d.phase === 'done'
+            ? `<div class="done-actions">
+                <button type="button" class="btn primary" data-action="done-home">返回远程音乐服务</button>
+                <button type="button" class="btn text" data-action="done-add">继续添加连接</button>
+              </div>`
+            : `<p class="done-wait">歌曲较多时会多花一点时间，请稍等片刻。</p>`}
+        </div>
+      </div>`;
+  }
+
+  /* ── toasts + simulated tasks ────────────────────────────── */
+  function showToast(message, tone) {
+    const id = ++toastSeq;
+    state.toast = { id, message, tone: tone || 'ok' };
+    render();
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      if (state.toast && state.toast.id === id) {
+        state.toast = null;
+        render();
+      }
+    }, 3000);
+  }
+
+  function stopTask() {
+    taskToken++;
+    if (taskTimer) { clearInterval(taskTimer); taskTimer = null; }
+    state.busy = null;
+  }
+
+  function startTask(cfg, onDone) {
+    stopTask();
+    state.toast = null;
+    state.sheet = null;
+    state.busy = {
+      kind: cfg.kind,
+      connId: cfg.connId == null ? null : cfg.connId,
+      title: cfg.title,
+      total: cfg.total,
+      done: 0,
+      unknown: !!cfg.listing,
+      listing: !!cfg.listing,
+    };
+    render();
+    const my = taskToken;
+    let elapsed = 0;
+    taskTimer = setInterval(() => {
+      if (my !== taskToken || !state.busy) return;
+      elapsed += 110;
+      const b = state.busy;
+      const pre = b.listing ? 650 : 0;
+      const dur = b.listing ? 2300 : 1750;
+      if (elapsed < pre) {
+        b.unknown = true;
+        b.done = 0;
+      } else {
+        b.unknown = false;
+        b.done = Math.min(b.total, Math.round(b.total * Math.min(1, (elapsed - pre) / (dur - pre))));
+      }
+      if (elapsed >= dur) {
+        if (taskTimer) { clearInterval(taskTimer); taskTimer = null; }
+        state.busy = null;
+        render();
+        if (onDone) onDone();
+      } else {
+        render();
+      }
+    }, 110);
+  }
+
+  function clearDoneTimer() {
+    doneToken++;
+    if (doneTimer) { clearInterval(doneTimer); doneTimer = null; }
+  }
+
+  function startDoneFlow(conn, total) {
+    clearDoneTimer();
+    stopTask();
+    state.screen = 'done';
+    state.wizard = null;
+    state.sheet = null;
+    state.toast = null;
+    state.done = { connId: conn.id, phase: 'listing', done: 0, total };
+    render({ resetScroll: true });
+    const my = ++doneToken;
+    let elapsed = 0;
+    doneTimer = setInterval(() => {
+      if (my !== doneToken || state.screen !== 'done' || !state.done) return;
+      elapsed += 120;
+      const d = state.done;
+      if (elapsed < 800) {
+        d.phase = 'listing';
+      } else if (elapsed < 2500) {
+        d.phase = 'importing';
+        d.done = Math.min(d.total, Math.round(d.total * (elapsed - 800) / 1700));
+      } else {
+        d.phase = 'done';
+        d.done = d.total;
+        conn.songs = d.total;
+        if (doneTimer) { clearInterval(doneTimer); doneTimer = null; }
+        render();
+        return;
+      }
+      render();
+    }, 120);
+  }
+
+  function testConnection(id) {
+    if (state.busy || state.testingId !== null) return;
+    const c = state.connections.find((x) => x.id === id);
+    if (!c) return;
+    state.testingId = id;
+    state.toast = null;
+    const my = ++testSeq;
+    render();
+    setTimeout(() => {
+      if (my !== testSeq || state.testingId !== id) return;
+      state.testingId = null;
+      render();
+      showToast(`${PROTOCOLS[c.proto].short} 连接正常 · ${c.host}`, 'ok');
+    }, 900);
+  }
+
+  function toggleConnection(id) {
+    if (state.busy || state.testingId !== null) return;
+    const c = state.connections.find((x) => x.id === id);
+    if (!c) return;
+    if (c.enabled) {
+      c.enabled = false;
+      showToast(`已停用「${c.name}」，歌曲已从音乐库隐藏`, 'info');
+      return;
+    }
+    c.enabled = true;
+    const restoring = !!c.songs;
+    if (!c.songs) c.songs = PROTOCOLS[c.proto].mockSongs;
+    const total = c.songs;
+    startTask({ kind: 'import', connId: c.id, title: `正在导入「${c.name}」`, total, listing: true }, () => {
+      showToast(restoring
+        ? `「${c.name}」已恢复 · ${fmt(total)} 首歌曲`
+        : `「${c.name}」已启用 · 导入了 ${fmt(total)} 首歌曲`, 'ok');
+    });
+  }
+
+  function openSheet(kind, id) {
+    if (state.busy || state.testingId !== null) return;
+    state.sheet = { kind, id: id == null ? null : id };
+    state.toast = null;
+    render();
+  }
+
+  function closeSheet() {
+    state.sheet = null;
+    render();
+  }
+
+  function confirmDelete() {
+    const s = state.sheet;
+    if (!s || s.kind !== 'delete') return;
+    const c = state.connections.find((x) => x.id === s.id);
+    if (!c) return;
+    if (state.busy && state.busy.connId === c.id) stopTask();
+    state.connections = state.connections.filter((x) => x.id !== c.id);
+    state.sheet = null;
+    showToast(`已删除连接「${c.name}」`, 'ok');
+  }
+
+  function confirmClear() {
+    if (!state.sheet || state.sheet.kind !== 'clear') return;
+    state.cached = 0;
+    state.sheet = null;
+    showToast('离线缓存已清理', 'ok');
+  }
+
+  function confirmBackfill() {
+    const s = state.sheet;
+    if (!s) return;
+    state.sheet = null;
+    let title = '正在补全元数据';
+    let total = 620;
+    let message = '补全完成 · 更新 428 首，跳过 192 首';
+    if (s.kind === 'covers') {
+      title = '正在补全封面';
+      total = 120;
+      message = '封面补全完成 · 新增 96 张封面';
+    } else if (s.kind === 'backfillOne') {
+      const c = state.connections.find((x) => x.id === s.id);
+      if (!c) return;
+      title = `正在补全「${c.name}」的元数据`;
+      total = 286;
+      message = `补全完成 · 「${c.name}」更新 201 首，跳过 85 首`;
+    }
+    startTask({ kind: s.kind === 'covers' ? 'covers' : 'backfill', connId: s.id, title, total, listing: false }, () => {
+      showToast(message, 'ok');
+    });
+  }
+
+  /* ── wizard navigation ───────────────────────────────────── */
+  function startWizard(editId) {
+    clearDoneTimer();
+    stopTask();
+    testSeq++;
+    state.testingId = null;
+    wizardTestToken++;
+    state.toast = null;
+    state.sheet = null;
+    state.done = null;
+    state.screen = 'wizard';
+    if (editId) {
+      const c = state.connections.find((x) => x.id === editId);
+      if (!c) {
+        state.screen = 'home';
+        state.wizard = null;
+        render({ resetScroll: true });
+        return;
+      }
+      state.wizard = { editId, step: 'connect', draft: clone(c), test: null, testing: false, error: null, advancedOpen: false };
+    } else {
+      state.wizard = { editId: null, step: 'type', draft: { proto: null, enabled: true }, test: null, testing: false, error: null, advancedOpen: false };
+    }
+    render({ resetScroll: true });
+  }
+
+  function closeWizard() {
+    wizardTestToken++;
+    state.wizard = null;
+    state.screen = 'home';
+    state.toast = null;
+    state.sheet = null;
+    render({ resetScroll: true });
+  }
+
+  function pickProto(proto) {
+    const w = state.wizard;
+    if (!w || w.testing || w.step !== 'type') return;
+    if (!PROTOCOLS[proto]) return;
+    if (w.draft.proto === proto) return;
+    wizardTestToken++;
+    w.draft = newDraft(proto);
+    w.test = null;
+    w.error = null;
+    w.advancedOpen = false;
+    render();
+  }
+
+  function runWizardTest() {
+    const w = state.wizard;
+    if (!w || w.testing) return;
+    const err = validateConnect(w.draft);
+    if (err) {
+      w.error = err;
+      w.test = null;
+      render({ focusSel: `[data-field="${err.field}"]` });
+      return;
+    }
+    w.error = null;
+    w.test = null;
+    w.testing = true;
+    const token = ++wizardTestToken;
+    render({ focusSel: '[data-action="wiz-test"]' });
+    setTimeout(() => {
+      if (token !== wizardTestToken || state.wizard !== w || state.screen !== 'wizard' || !w.testing) return;
+      w.testing = false;
+      const host = String(w.draft.host || '').trim();
+      const bad = /(fail|invalid|bad|error)/i.test(host) || host === '0.0.0.0';
+      w.test = bad
+        ? { ok: false, text: '连接失败 · 找不到服务器，请检查地址、端口和账号' }
+        : { ok: true, text: PROTOCOLS[w.draft.proto].successDetail };
+      render({ focusSel: '[data-action="wiz-test"]' });
+    }, 950);
+  }
+
+  function toggleHttps() {
+    const w = state.wizard;
+    if (!w || w.testing || w.draft.proto === 'SMB') return;
+    w.draft.https = !w.draft.https;
+    w.test = null;
+    render({ focusSel: '[data-action="toggle-https"]' });
+  }
+
+  function toggleEnabled() {
+    const w = state.wizard;
+    if (!w || w.testing) return;
+    w.draft.enabled = !w.draft.enabled;
+    w.error = null;
+    render({ focusSel: '[data-action="toggle-enabled"]' });
+  }
+
+  function togglePassword(el) {
+    const shell = el.closest('.input-shell');
+    const input = shell ? shell.querySelector('input') : null;
+    if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    el.innerHTML = icon(show ? 'eye-off' : 'eye');
+    el.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+    input.focus({ preventScroll: true });
+  }
+
+  function enterDir(path) {
+    const w = state.wizard;
+    if (!w || w.testing) return;
+    w.draft.basePath = normPath(w.draft.proto, path);
+    w.error = null;
+    render();
+  }
+
+  function goCrumb(path) {
+    const w = state.wizard;
+    if (!w || w.testing) return;
+    w.draft.basePath = normPath(w.draft.proto, path);
+    w.error = null;
+    render();
+  }
+
+  function wizPrev() {
+    const w = state.wizard;
+    if (!w) return;
+    const keys = wizardSteps();
+    const idx = keys.indexOf(w.step);
+    if (idx <= 0) { closeWizard(); return; }
+    wizardTestToken++;
+    w.testing = false;
+    w.test = null;
+    w.error = null;
+    w.step = keys[idx - 1];
+    render({ resetScroll: true });
+  }
+
+  function wizNext() {
+    const w = state.wizard;
+    if (!w || w.testing) return;
+    const d = w.draft;
+    if (w.step === 'type') {
+      if (!d.proto) return;
+      invalidateWizardTest(w);
+      w.step = 'connect';
+      w.error = null;
+      render({ resetScroll: true });
+      return;
+    }
+    if (w.step === 'connect') {
+      const err = validateConnect(d);
+      if (err) {
+        w.error = err;
+        render({ focusSel: `[data-field="${err.field}"]` });
+        return;
+      }
+      w.error = null;
+      invalidateWizardTest(w);
+      w.step = d.proto === 'WebDAV' || d.proto === 'SMB' ? 'directory' : 'review';
+      if (w.step === 'review' && !String(d.name || '').trim()) d.name = defaultName(d.proto);
+      render({ resetScroll: true });
+      return;
+    }
+    if (w.step === 'directory') {
+      if (d.proto === 'SMB' && !normPath('SMB', d.basePath || '')) return;
+      w.error = null;
+      if (!String(d.name || '').trim()) d.name = defaultName(d.proto);
+      w.step = 'review';
+      render({ resetScroll: true });
+      return;
+    }
+    if (w.step === 'review') saveWizard();
+  }
+
+  function saveWizard() {
+    const w = state.wizard;
+    if (!w) return;
+    const d = w.draft;
+    const name = String(d.name || '').trim();
+    if (!name) {
+      w.error = { field: 'name', msg: '请给这个连接起个名字' };
+      render({ focusSel: '#wizName' });
+      return;
+    }
+    const err = validateConnect(d);
+    if (err) {
+      w.step = 'connect';
+      w.error = err;
+      render({ resetScroll: true, focusSel: `[data-field="${err.field}"]` });
+      return;
+    }
+    const proto = d.proto;
+    const port = Number(String(d.port).trim());
+    const https = proto === 'SMB' ? false : !!d.https;
+    const basePath = proto === 'Navidrome' ? '' : normPath(proto, d.basePath || '');
+    const common = {
+      name,
+      host: String(d.host || '').trim(),
+      port,
+      https,
+      user: String(d.user || '').trim(),
+      pass: d.pass || '',
+      api: proto === 'Navidrome' ? (String(d.api || '').trim() || '1.16.1') : '',
+      basePath,
+      share: proto === 'SMB' ? (basePath.split('/')[0] || '') : '',
+      domain: proto === 'SMB' ? String(d.domain || '').trim() : '',
+      enabled: !!d.enabled,
+    };
+    if (!w.editId) {
+      const c = Object.assign({ id: ++serial, proto, songs: 0 }, common);
+      state.connections.push(c);
+      state.wizard = null;
+      state.screen = 'home';
+      state.toast = null;
+      state.sheet = null;
+      if (c.enabled) {
+        startDoneFlow(c, PROTOCOLS[proto].mockSongs);
+      } else {
+        showToast(`已保存「${c.name}」，启用后会开始导入曲库`, 'ok');
+      }
+      return;
+    }
+    const c = state.connections.find((x) => x.id === w.editId);
+    if (!c) { closeWizard(); return; }
+    const wasEnabled = !!c.enabled;
+    Object.assign(c, common);
+    state.wizard = null;
+    state.screen = 'home';
+    state.sheet = null;
+    state.toast = null;
+    if (c.enabled && !wasEnabled) {
+      c.songs = c.songs || PROTOCOLS[c.proto].mockSongs;
+      startTask({ kind: 'import', connId: c.id, title: `正在导入「${c.name}」`, total: c.songs, listing: true }, () => {
+        showToast(`「${c.name}」已启用 · ${fmt(c.songs)} 首歌曲`, 'ok');
+      });
+    } else if (!c.enabled && wasEnabled) {
+      showToast(`「${c.name}」已停用，歌曲已从音乐库隐藏`, 'info');
+    } else {
+      showToast(`已保存连接「${c.name}」`, 'ok');
+    }
+  }
+
+  function finishDoneHome() {
+    if (!state.done) return;
+    const c = state.connections.find((x) => x.id === state.done.connId);
+    clearDoneTimer();
+    state.done = null;
+    state.screen = 'home';
+    showToast(c ? `已添加连接「${c.name}」` : '已完成', 'ok');
+  }
+
+  function applyPreset(name, opts) {
+    opts = opts || {};
+    clearDoneTimer();
+    stopTask();
+    testSeq++;
+    state.testingId = null;
+    wizardTestToken++;
+    state.toast = null;
+    state.sheet = null;
+    state.wizard = null;
+    state.done = null;
+    state.connections = seedConnections();
+    state.cached = 12;
+    state.screen = 'home';
+    serial = 100;
+    if (name === 'wizard') {
+      state.screen = 'wizard';
+      state.wizard = { editId: null, step: 'type', draft: { proto: null, enabled: true }, test: null, testing: false, error: null, advancedOpen: false };
+    } else if (name === 'edit') {
+      state.screen = 'wizard';
+      state.wizard = { editId: 2, step: 'connect', draft: clone(state.connections.find((c) => c.id === 2)), test: null, testing: false, error: null, advancedOpen: false };
+    } else if (name === 'empty') {
+      state.connections = [];
+    }
+    render({ resetScroll: true });
+    if (!opts.keepHash) {
+      try { history.replaceState(null, '', '#' + name); } catch (err) {}
+    }
+  }
+
+  /* ── events ──────────────────────────────────────────────── */
+  appEl.addEventListener('click', (e) => {
+    const el = e.target.closest ? e.target.closest('[data-action]') : null;
+    if (!el || el.disabled) return;
+    const a = el.dataset.action;
+    const id = Number(el.dataset.id || 0);
+    switch (a) {
+      case 'open-new': startWizard(null); break;
+      case 'edit': startWizard(id); break;
+      case 'toggle': toggleConnection(id); break;
+      case 'test-conn': testConnection(id); break;
+      case 'backfill-one': openSheet('backfillOne', id); break;
+      case 'backfill-all': openSheet('backfillAll'); break;
+      case 'covers': openSheet('covers'); break;
+      case 'clear-cache-ask': openSheet('clear'); break;
+      case 'delete': openSheet('delete', id); break;
+      case 'close-sheet': closeSheet(); break;
+      case 'confirm-delete': confirmDelete(); break;
+      case 'confirm-clear': confirmClear(); break;
+      case 'confirm-backfill': confirmBackfill(); break;
+      case 'pick-proto': pickProto(el.dataset.proto); break;
+      case 'wiz-back': wizPrev(); break;
+      case 'wiz-close': closeWizard(); break;
+      case 'wiz-prev': wizPrev(); break;
+      case 'wiz-next': wizNext(); break;
+      case 'wiz-test': runWizardTest(); break;
+      case 'toggle-https': toggleHttps(); break;
+      case 'toggle-password': togglePassword(el); break;
+      case 'enter-dir': enterDir(el.dataset.path || ''); break;
+      case 'go-crumb': goCrumb(el.dataset.path || ''); break;
+      case 'toggle-enabled': toggleEnabled(); break;
+      case 'done-home': finishDoneHome(); break;
+      case 'done-add': startWizard(null); break;
+      default: break;
+    }
+  });
+
+  appEl.addEventListener('input', (e) => {
+    const el = e.target.closest ? e.target.closest('[data-field]') : null;
+    if (!el || !state.wizard) return;
+    const w = state.wizard;
+    const f = el.dataset.field;
+    let v = el.value;
+    if (f === 'port') {
+      v = v.replace(/[^\d]/g, '').slice(0, 5);
+      if (el.value !== v) el.value = v;
+    }
+    w.draft[f] = v;
+    if (w.error && w.error.field === f) {
+      w.error = null;
+      const field = el.closest('.field');
+      if (field) {
+        field.classList.remove('err');
+        const msg = field.querySelector('.field-error');
+        if (msg) msg.remove();
+      }
+    }
+    if (w.test) {
+      w.test = null;
+      const result = document.getElementById('wizTestResult');
+      if (result) result.remove();
+    }
+  });
+
+  appEl.addEventListener('toggle', (e) => {
+    if (e.target && e.target.matches && e.target.matches('details.advanced') && state.wizard) {
+      state.wizard.advancedOpen = e.target.open;
+    }
+  }, true);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (state.sheet) { state.sheet = null; render(); }
+  });
+
+  document.querySelectorAll('.preset').forEach((btn) => {
+    btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+  });
+  const resetBtn = document.getElementById('resetBtn');
+  if (resetBtn) resetBtn.addEventListener('click', () => applyPreset('home'));
+
+  const initialHash = (location.hash || '').replace(/^#/, '');
+  const initial = ['home', 'wizard', 'edit', 'empty'].includes(initialHash) ? initialHash : 'home';
+  applyPreset(initial, { keepHash: true });
+
+  window.__catclawDemo = {
+    get state() { return state; },
+    applyPreset,
+    startWizard,
+    render,
+  };
+})();
+</script>
+</body>
+</html>

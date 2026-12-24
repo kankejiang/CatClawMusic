@@ -44,6 +44,8 @@ dependencies {
     implementation(libs.jcifs.ng)
     implementation(libs.slf4j.api)
     implementation(libs.bcprov)
+    implementation(libs.commons.net)
+    implementation(libs.jsch)
 
     api(libs.androidx.room.runtime)
     api(libs.androidx.room.ktx)

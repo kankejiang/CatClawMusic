@@ -343,7 +343,7 @@
     <string name="perm_local_network_title">Local network</string>
     <string name="perm_local_network_desc">Required on Android 17+ for NAS / LAN sources; connections time out without it</string>
     <string name="local_network_perm_title">Local network permission needed</string>
-    <string name="local_network_perm_desc">Android 17+ requires the local network permission to reach NAS / LAN sources (WebDAV, Navidrome, Subsonic, SMB). Without it connections time out. Tap Grant and allow it in the system dialog. If no dialog appears, go to Settings → Apps → CatClawMusic → Permissions → Nearby devices and allow it there.</string>
+    <string name="local_network_perm_desc">Android 17+ requires the local network permission to reach NAS / LAN sources (WebDAV, Navidrome, Emby, Jellyfin, Plex, SMB, DLNA, NFS, FTP, SFTP). Without it connections time out. Tap Grant and allow it in the system dialog. If no dialog appears, go to Settings → Apps → CatClawMusic → Permissions → Nearby devices and allow it there.</string>
     <string name="local_network_perm_grant">Grant</string>
     <string name="local_network_perm_settings">Settings</string>
     <string name="about_tagline">A cat paw that plays music — local, private and online, all sorted for you.</string>
@@ -639,6 +639,13 @@ Download it from GitHub.</string>
     <string name="net_proto_webdav">WebDAV</string>
     <string name="net_proto_navidrome">Navidrome</string>
     <string name="net_proto_smb">SMB</string>
+    <string name="net_proto_emby">Emby</string>
+    <string name="net_proto_jellyfin">Jellyfin</string>
+    <string name="net_proto_plex">Plex</string>
+    <string name="net_proto_dlna">DLNA</string>
+    <string name="net_proto_nfs">NFS</string>
+    <string name="net_proto_ftp">FTP</string>
+    <string name="net_proto_sftp">SFTP</string>
 
     <!-- 备份内容勾选（MAUI 的选项对话框只摆了其中四项） -->
     <string name="backup_items_title">Choose backup content</string>

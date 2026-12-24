@@ -34,5 +34,30 @@ data class Song(
  */
 enum class SongSource { Local, WebDAV, SMB, Cache }
 
-/** 与 C# `ProtocolType` 对齐：远程协议，用于区分 WebDAV 与 Navidrome */
-enum class ProtocolType { WebDAV, Navidrome, SMB }
+/**
+ * 与 C# `ProtocolType` 对齐：远程协议。**只能往后追加**（ordinal 就是 DB 的 Protocol 列），
+ * 加值要同时改 C# `CatClawMusic.Core/Models/Song.cs`，否则 SourceOrdinalParityTest 会拦。
+ *
+ * 媒体服务器协议（Dlna 除外）与文件夹流协议见 [isMediaServer] / [isStreamFolder]。
+ *
+ * DLNA / NFS / FTP / SFTP 追加在 6..9：DLNA 是局域网媒体服务器（无账号、曲目自带标题），
+ * 其余三个是文件夹型协议，和 SMB 一样经本地 HTTP 代理取流，入库时 Source 仍记 WebDAV(1)。
+ */
+enum class ProtocolType { WebDAV, Navidrome, SMB, Emby, Jellyfin, Plex, Dlna, Nfs, Ftp, Sftp }
+
+/**
+ * 媒体服务器协议：曲库清单自带时长/歌手/专辑/封面，没有可回填的内嵌元数据，
+ * 也不支持写回。判据集中在这里，别在各处再列一遍协议名。
+ */
+val ProtocolType.isMediaServer: Boolean
+    get() = when (this) {
+        ProtocolType.Navidrome, ProtocolType.Emby, ProtocolType.Jellyfin, ProtocolType.Plex, ProtocolType.Dlna -> true
+        ProtocolType.WebDAV, ProtocolType.SMB, ProtocolType.Nfs, ProtocolType.Ftp, ProtocolType.Sftp -> false
+    }
+
+/** 文件夹型流协议：没有可直连的 http 流，要经本地 HTTP 代理取流（与 SMB 同一套代理架构） */
+val ProtocolType.isStreamFolder: Boolean
+    get() = when (this) {
+        ProtocolType.Nfs, ProtocolType.Ftp, ProtocolType.Sftp, ProtocolType.SMB -> true
+        else -> false
+    }

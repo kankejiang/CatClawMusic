@@ -415,6 +415,13 @@ public sealed partial class RemoteViewModel : ObservableObject
         {
             ProtocolType.Navidrome => "Navidrome",
             ProtocolType.SMB => "SMB",
+            ProtocolType.Emby => "Emby",
+            ProtocolType.Jellyfin => "Jellyfin",
+            ProtocolType.Plex => "Plex",
+            ProtocolType.Dlna => "DLNA",
+            ProtocolType.Nfs => "NFS",
+            ProtocolType.Ftp => "FTP",
+            ProtocolType.Sftp => "SFTP",
             _ => "WebDAV",
         },
         p.Protocol == ProtocolType.SMB

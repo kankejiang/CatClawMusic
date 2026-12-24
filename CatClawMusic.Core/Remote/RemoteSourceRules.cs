@@ -27,6 +27,13 @@ public static class RemoteSourceRules
     {
         ProtocolType.Navidrome => 4535,
         ProtocolType.SMB => 445,
+        // Emby 与 Jellyfin 默认 8096（启用 HTTPS 时沿用 8920，与各自默认安装一致）
+        ProtocolType.Emby or ProtocolType.Jellyfin => useHttps ? 8920 : 8096,
+        ProtocolType.Plex => 32400,
+        ProtocolType.Dlna => 1900,
+        ProtocolType.Nfs => 2049,
+        ProtocolType.Sftp => 22,
+        ProtocolType.Ftp => 21,
         _ => useHttps ? 443 : 80,
     };
 

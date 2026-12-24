@@ -21,10 +21,13 @@ class CoverColumnContractTest {
         dir
     }
 
-    /** 三个导入器：文件 → 它给封面列造 URL 用的那个调用 */
+    /**
+     * 各导入器：文件 → 它给封面列造 URL 用的那个调用。
+     * Subsonic / Emby / Jellyfin / Plex 走同一个公共落库段 [upsertMediaServerTracks]，所以只查一份。
+     */
     private val importers = linkedMapOf(
         "remote/WebDavImporter.kt" to "streamUrlFor",
-        "remote/SubsonicImporter.kt" to "coverArtUrl",
+        "remote/MediaServerImporter.kt" to "coverArtUrl",
         "remote/CatClawServerImporter.kt" to "assetUrl",
     )
 

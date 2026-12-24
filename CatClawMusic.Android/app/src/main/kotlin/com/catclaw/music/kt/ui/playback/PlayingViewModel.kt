@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.catclaw.music.kt.core.model.ProtocolType
+import com.catclaw.music.kt.core.model.isMediaServer
 import com.catclaw.music.kt.core.model.Song
 import com.catclaw.music.kt.core.model.SongSource
 import com.catclaw.music.kt.core.playback.PlayerController
@@ -99,8 +100,8 @@ class PlayingViewModel @Inject constructor(
     private fun autoBackfillIfNeeded(song: Song) {
         if (song.id <= 0) return
         if (song.source != SongSource.WebDAV && song.source != SongSource.SMB) return
-        // Subsonic/Navidrome 清单本身带元数据；Source=WebDAV 不代表一定是 WebDAV 协议。
-        if (song.protocol == ProtocolType.Navidrome) return
+        // 媒体服务器（Subsonic/Navidrome、Emby、Jellyfin、Plex）清单本身带元数据；Source=WebDAV 不代表一定是 WebDAV 协议。
+        if (song.protocol.isMediaServer) return
         // 旧版本把 WAV/AIFF 的时长按 MP3 帧扫错了（4:26 算成 43:44）；
         // 这类行 duration>0、artist 也可能已有值，必须强制重读一次才能修回来。
         val riffRepair = mayNeedRiffBackfill(song.filePath)

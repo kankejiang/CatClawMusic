@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.catclaw.music.kt.core.model.ConnectionProfile
 import com.catclaw.music.kt.core.model.ProtocolType
+import com.catclaw.music.kt.core.model.isMediaServer
 import com.catclaw.music.kt.core.model.SongSource
 import com.catclaw.music.kt.core.playback.PlayerController
 import com.catclaw.music.kt.data.db.ConnectionDao
@@ -12,11 +13,21 @@ import com.catclaw.music.kt.data.db.LibraryDao
 import com.catclaw.music.kt.data.db.SongListItem
 import com.catclaw.music.kt.data.db.toModel
 import com.catclaw.music.kt.data.db.toSong
+import com.catclaw.music.kt.data.remote.EmbyClient
+import com.catclaw.music.kt.data.remote.EmbyImporter
+import com.catclaw.music.kt.data.remote.PlexClient
+import com.catclaw.music.kt.data.remote.PlexImporter
 import com.catclaw.music.kt.data.remote.SubsonicClient
 import com.catclaw.music.kt.data.remote.SyncProgress
 import com.catclaw.music.kt.data.remote.WebDavClient
 import com.catclaw.music.kt.data.remote.WebDavImporter
 import com.catclaw.music.kt.data.remote.RemoteFile
+import com.catclaw.music.kt.data.remote.StreamDirImporter
+import com.catclaw.music.kt.data.dlna.DlnaClient
+import com.catclaw.music.kt.data.dlna.DlnaImporter
+import com.catclaw.music.kt.data.ftp.FtpProbe
+import com.catclaw.music.kt.data.nfs.NfsProbe
+import com.catclaw.music.kt.data.sftp.SftpProbe
 import com.catclaw.music.kt.data.smb.SmbImporter
 import com.catclaw.music.kt.data.smb.SmbProbe
 import com.catclaw.music.kt.data.remote.SubsonicImporter
@@ -70,8 +81,12 @@ class RemoteViewModel @Inject constructor(
     private val connectionDao: ConnectionDao,
     libraryDao: LibraryDao,
     private val importer: SubsonicImporter,
+    private val embyImporter: EmbyImporter,
+    private val plexImporter: PlexImporter,
     private val webDavImporter: WebDavImporter,
     private val smbImporter: SmbImporter,
+    private val streamDirImporter: StreamDirImporter,
+    private val dlnaImporter: DlnaImporter,
     private val controller: PlayerController,
     private val session: PlaybackSessionStarter,
     private val downloader: MusicDownloader,
@@ -339,6 +354,11 @@ class RemoteViewModel @Inject constructor(
     private val _message = MutableStateFlow<RemoteMessage?>(null)
     val message: StateFlow<RemoteMessage?> = _message
 
+    /** 清掉上一条提示：向导里做表单级测试前先清一次，避免显示上一次的结果 */
+    fun clearMessage() {
+        _message.value = null
+    }
+
     private val _progress = MutableStateFlow<SyncProgress?>(null)
     /**
      * 导入进度，null = 没在导。总数未知时是 `SyncProgress(0, 0)`，
@@ -421,6 +441,13 @@ class RemoteViewModel @Inject constructor(
                         ProtocolType.Navidrome -> SubsonicClient(profile).ping().let {
                             RemoteMessage.TestResult(it.ok, if (it.ok) it.version.orEmpty() else it.message.orEmpty())
                         }
+                        // Emby 与 Jellyfin 共用 MediaBrowser API，只按 profile.protocol 决定路径前缀
+                        ProtocolType.Emby, ProtocolType.Jellyfin -> EmbyClient(profile).ping().let {
+                            RemoteMessage.TestResult(it.ok, if (it.ok) it.version.orEmpty() else it.message.orEmpty())
+                        }
+                        ProtocolType.Plex -> PlexClient(profile).ping().let {
+                            RemoteMessage.TestResult(it.ok, if (it.ok) it.version.orEmpty() else it.message.orEmpty())
+                        }
                         ProtocolType.WebDAV -> WebDavClient(profile).test().let {
                             RemoteMessage.TestResult(
                                 it.ok,
@@ -428,6 +455,12 @@ class RemoteViewModel @Inject constructor(
                             )
                         }
                         ProtocolType.SMB -> smbProbeText(profile)
+                        ProtocolType.Ftp -> probeText(FtpProbe.test(profile))
+                        ProtocolType.Sftp -> probeText(SftpProbe.test(profile))
+                        ProtocolType.Nfs -> probeText(NfsProbe.test(profile))
+                        ProtocolType.Dlna -> DlnaClient(profile).ping().let {
+                            RemoteMessage.TestResult(it.ok, if (it.ok) it.version.orEmpty() else it.message.orEmpty())
+                        }
                     }
                 }.getOrElse { RemoteMessage.TestResult(false, it.message ?: it.javaClass.simpleName) }
             }
@@ -436,13 +469,13 @@ class RemoteViewModel @Inject constructor(
     }
 
     /** `SmbProbe.test` 的形状是 "ok …" / "fail …"（:data 那层的约定），这里只翻一次成成/败 */
-    private fun smbProbeText(profile: ConnectionProfile): RemoteMessage.TestResult {
-        val text = SmbProbe.test(profile)
-        return RemoteMessage.TestResult(
-            ok = text.startsWith("ok"),
-            detail = text.removePrefix("ok ").removePrefix("fail "),
-        )
-    }
+    private fun smbProbeText(profile: ConnectionProfile): RemoteMessage.TestResult =
+        probeText(SmbProbe.test(profile))
+
+    private fun probeText(text: String): RemoteMessage.TestResult = RemoteMessage.TestResult(
+        ok = text.startsWith("ok"),
+        detail = text.removePrefix("ok ").removePrefix("fail "),
+    )
 
     fun import(profile: ConnectionProfile) {
         if (_busy.value) return
@@ -458,11 +491,24 @@ class RemoteViewModel @Inject constructor(
                             ProtocolType.Navidrome -> importer.importAll(profile, onProgress = report).let {
                                 RemoteMessage.SyncResult(it.tracks, it.inserted, it.updated, it.elapsedMs)
                             }
+                            ProtocolType.Emby, ProtocolType.Jellyfin -> embyImporter.importAll(profile, onProgress = report).let {
+                                RemoteMessage.SyncResult(it.tracks, it.inserted, it.updated, it.elapsedMs)
+                            }
+                            ProtocolType.Plex -> plexImporter.importAll(profile, onProgress = report).let {
+                                RemoteMessage.SyncResult(it.tracks, it.inserted, it.updated, it.elapsedMs)
+                            }
                             ProtocolType.WebDAV -> webDavImporter.importAll(profile, onProgress = report).let {
                                 RemoteMessage.SyncResult(it.audio, it.inserted, it.updated, it.elapsedMs)
                             }
                             ProtocolType.SMB -> smbImporter.importAll(profile, onProgress = report).let {
                                 RemoteMessage.SyncResult(it.audio, it.inserted, it.updated, it.elapsedMs)
+                            }
+                            ProtocolType.Ftp, ProtocolType.Sftp, ProtocolType.Nfs ->
+                                streamDirImporter.importAll(profile, onProgress = report).let {
+                                    RemoteMessage.SyncResult(it.audio, it.inserted, it.updated, it.elapsedMs)
+                                }
+                            ProtocolType.Dlna -> dlnaImporter.importAll(profile, onProgress = report).let {
+                                RemoteMessage.SyncResult(it.tracks, it.inserted, it.updated, it.elapsedMs)
                             }
                         }
                     }
@@ -512,7 +558,7 @@ class RemoteViewModel @Inject constructor(
      */
     fun backfillAll(thenCovers: Boolean = false) {
         if (_busy.value) return
-        val targets = profiles.value.filter { it.protocol != ProtocolType.Navidrome }
+        val targets = profiles.value.filter { !it.protocol.isMediaServer }
         if (targets.isEmpty()) return
         viewModelScope.launch {
             _busy.value = true
@@ -561,7 +607,7 @@ class RemoteViewModel @Inject constructor(
      */
     fun backfillCovers() {
         if (_busy.value) return
-        val targets = profiles.value.filter { it.protocol != ProtocolType.Navidrome }
+        val targets = profiles.value.filter { !it.protocol.isMediaServer }
         if (targets.isEmpty()) return
         viewModelScope.launch {
             _busy.value = true
@@ -590,9 +636,9 @@ class RemoteViewModel @Inject constructor(
         for (profile in targets) {
             val source = when (profile.protocol) {
                 ProtocolType.SMB -> SongSource.SMB.ordinal
-                // Subsonic/Navidrome 的曲目自带封面 URL，没有可抽的内嵌图
-                ProtocolType.Navidrome -> continue
-                ProtocolType.WebDAV -> SongSource.WebDAV.ordinal
+                // 媒体服务器（Subsonic/Navidrome、Emby、Jellyfin、Plex）的曲目自带封面 URL，没有可抽的内嵌图
+                ProtocolType.Navidrome, ProtocolType.Emby, ProtocolType.Jellyfin, ProtocolType.Plex, ProtocolType.Dlna -> continue
+                ProtocolType.WebDAV, ProtocolType.Ftp, ProtocolType.Sftp, ProtocolType.Nfs -> SongSource.WebDAV.ordinal
             }
             val one = coverBackfiller.run(source) { done, count -> _progress.value = SyncProgress(done, count) }
             total += one.total

@@ -68,7 +68,7 @@
     <string name="NewArrivals">新增項目</string>
     <string name="NewArrivalsDesc">新加入的音樂</string>
     <string name="NoConnections">尚未設定任何連線</string>
-    <string name="NoConnectionsHint">點擊右上角 + 新增 WebDAV / Navidrome / SMB 服務</string>
+    <string name="NoConnectionsHint">點擊右上角 + 新增 WebDAV / Navidrome / Emby / Jellyfin / Plex / SMB 服務</string>
     <string name="NoContent">這裡還沒有內容</string>
     <string name="NoPlugins">沒有可用的外掛</string>
     <string name="NoPluginsHint">外掛系統已就緒；未來可透過套件擴充功能</string>
@@ -102,7 +102,7 @@
     <string name="RecommendedArtists">推薦藝人</string>
     <string name="RemoteMusic">遠端音樂服務</string>
     <string name="RemoteMusicSection">遠端音樂</string>
-    <string name="RemoteMusicSubtitle">設定 WebDAV / Navidrome / SMB 連線以播放遠端音樂庫。</string>
+    <string name="RemoteMusicSubtitle">設定 WebDAV / Navidrome / Emby / Jellyfin / Plex / SMB / DLNA / NFS / FTP / SFTP 連線以播放遠端音樂庫。</string>
     <string name="Remove">移除</string>
     <string name="Reset">重設</string>
     <string name="ResetSettings">恢復預設</string>

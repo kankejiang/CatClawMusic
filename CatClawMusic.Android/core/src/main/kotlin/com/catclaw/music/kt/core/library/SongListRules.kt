@@ -223,6 +223,13 @@ enum class NetworkProtocolFilter(
     WebDAV(0),
     Navidrome(1),
     SMB(2),
+    Emby(3),
+    Jellyfin(4),
+    Plex(5),
+    Dlna(6),
+    Nfs(7),
+    Ftp(8),
+    Sftp(9),
     ;
 
     /**

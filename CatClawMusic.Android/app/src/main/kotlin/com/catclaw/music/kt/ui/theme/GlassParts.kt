@@ -382,6 +382,7 @@ fun PillLabel(
     palette: CatClawPalette = LocalCatClawPalette.current,
     filled: Boolean = true,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(999.dp)
     val ink = Color(palette.textPrimary)
@@ -391,7 +392,8 @@ fun PillLabel(
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
         color = tint.copy(alpha = if (enabled) 1f else 0.45f),
-        modifier = Modifier
+        textAlign = TextAlign.Center,
+        modifier = modifier
             .clip(shape)
             // 亮玻璃：墨色半透明面（不是主色实心）——粉/彩色填充已按用户要求去掉
             .background(if (filled) ink.copy(alpha = if (enabled) 0.16f else 0.06f) else Color.Transparent)

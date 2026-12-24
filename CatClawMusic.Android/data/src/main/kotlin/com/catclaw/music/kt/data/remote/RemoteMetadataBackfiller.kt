@@ -64,10 +64,12 @@ class RemoteMetadataBackfiller @Inject constructor(
     ): BackfillResult = withContext(Dispatchers.IO) {
         val startedAt = SystemClock.elapsedRealtime()
         val source = when (profile.protocol) {
-            // Subsonic/Navidrome 的曲清单里本来就带时长、歌手、专辑、码率，没有可补的
-            ProtocolType.Navidrome -> return@withContext BackfillResult(0, 0, 0, 0, 0L)
+            // 媒体服务器（Subsonic/Navidrome、Emby、Jellyfin、Plex、DLNA）的曲清单里本来就带时长、歌手、专辑、码率，没有可补的
+            ProtocolType.Navidrome, ProtocolType.Emby, ProtocolType.Jellyfin, ProtocolType.Plex, ProtocolType.Dlna ->
+                return@withContext BackfillResult(0, 0, 0, 0, 0L)
             ProtocolType.SMB -> SongSource.SMB.ordinal
-            ProtocolType.WebDAV -> SongSource.WebDAV.ordinal
+            // FTP / SFTP / NFS 与 WebDAV 同记 Source=WebDAV；FilePath 是本地代理 URL，取头部照常走 HTTP Range
+            ProtocolType.WebDAV, ProtocolType.Ftp, ProtocolType.Sftp, ProtocolType.Nfs -> SongSource.WebDAV.ordinal
         }
         val rows = if (onlySongId != null) {
             dao.songById(onlySongId)

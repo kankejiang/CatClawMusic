@@ -64,7 +64,7 @@
     <string name="NewArrivals">新着</string>
     <string name="NewArrivalsDesc">新しく追加された音楽</string>
     <string name="NoConnections">まだ接続が設定されていません</string>
-    <string name="NoConnectionsHint">右上の+をタップして、WebDAV / Navidrome / SMBサービスを追加してください</string>
+    <string name="NoConnectionsHint">右上の+をタップして、WebDAV / Navidrome / Emby / Jellyfin / Plex / SMBサービスを追加してください</string>
     <string name="NoContent">まだ何もありません</string>
     <string name="NoPlugins">利用可能なプラグインはありません</string>
     <string name="NoPluginsHint">プラグインシステムの準備はできています；今後パッケージを介して機能を拡張できます</string>
@@ -98,7 +98,7 @@
     <string name="RecommendedArtists">おすすめアーティスト</string>
     <string name="RemoteMusic">リモート音楽サービス</string>
     <string name="RemoteMusicSection">リモート音楽</string>
-    <string name="RemoteMusicSubtitle">WebDAV / Navidrome / SMB接続を設定して、リモートライブラリから再生します。</string>
+    <string name="RemoteMusicSubtitle">WebDAV / Navidrome / Emby / Jellyfin / Plex / SMB / DLNA / NFS / FTP / SFTP接続を設定して、リモートライブラリから再生します。</string>
     <string name="Remove">削除</string>
     <string name="Reset">リセット</string>
     <string name="ResetSettings">設定をリセット</string>
