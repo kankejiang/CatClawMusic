@@ -249,7 +249,7 @@
                             <Button Style="{StaticResource PillOutlineStyle}" Height="28" Padding="10,0" HorizontalAlignment="Right"
                                     Click="OnGoPlaylistTab" Content="更多" FontSize="11" />
                         </Grid>
-                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                             <ItemsControl ItemsSource="{x:Bind ViewModel.State.Playlists, Mode=OneWay}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>

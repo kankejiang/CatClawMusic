@@ -645,7 +645,7 @@
                                     </StackPanel>
                                 </Button>
                             </Grid>
-                            <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto"
+                            <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
                                           VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
                                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.Recommendations, Mode=OneWay}"
                                                ItemTemplate="{StaticResource SongRailTemplate}">
@@ -672,7 +672,7 @@
                             </StackPanel>
                         </Button>
                     </Grid>
-                    <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto"
+                    <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
                                   VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.Albums, Mode=OneWay}"
                                        ItemTemplate="{StaticResource AlbumRailTemplate}">
@@ -697,7 +697,7 @@
                             </StackPanel>
                         </Button>
                     </Grid>
-                    <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto"
+                    <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
                                   VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.Artists, Mode=OneWay}"
                                        ItemTemplate="{StaticResource ArtistRailTemplate}">
