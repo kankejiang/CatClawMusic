@@ -232,14 +232,10 @@
     <string name="reset_all_settings_done">已重置 %1$d 项存储，重启后全部生效</string>
     <string name="playlist_name_taken">已有同名歌单，换一个名字</string>
     <string name="remote_backfill">补全元数据</string>
-    <string name="remote_backfill_desc">将逐首读取远程文件头部，解出时长、歌手、专辑与码率。歌曲较多时耗时较长，建议连 Wi-Fi 再执行。</string>
     <string name="remote_backfill_start">开始补全</string>
     <string name="remote_backfill_all">全部补全</string>
-    <string name="remote_backfill_all_hint">%1$d 条连接里可能还有没填时长与歌手的歌</string>
-    <string name="remote_cover_hint">从音频标签里抽封面（NAS 上没有图片文件时也能补）</string>
     <string name="remote_cover_fill">补全封面</string>
     <string name="remote_backfill_result">补全元数据：候选 %1$d 首，写入 %2$d 首，补不出 %3$d 首，失败 %4$d 首（%5$d ms）</string>
-    <string name="remote_add_server">新增服务器</string>
     <string name="download_cancel">取消下载</string>
     <string name="download_done">已下载</string>
     <string name="download_failed">下载失败</string>
@@ -365,6 +361,7 @@
     <string name="about_package">包名</string>
     <string name="about_runtime">运行环境</string>
     <string name="about_group">交流群</string>
+    <string name="about_qq_channel">QQ频道</string>
     <string name="about_check_update">检查更新</string>
     <string name="about_checking">正在检查更新…</string>
     <string name="about_up_to_date">已是最新版本 %1$s</string>
@@ -511,15 +508,12 @@
 
     <string name="lib_open_stats">听歌统计</string>
     <string name="lib_tools_stats_hint">播放次数 · 年度回顾</string>
-    <string name="remote_edit_server">编辑连接：%1$s</string>
-    <string name="remote_cancel_edit">取消编辑</string>
     <string name="remote_need_host">请先填服务器地址</string>
     <string name="remote_test_ok">连接成功：%1$s</string>
     <string name="remote_test_fail">连接失败：%1$s</string>
     <string name="remote_sync_result">同步 %1$d 首 · 新增 %2$d · 更新 %3$d · 用时 %4$d ms</string>
     <string name="remote_failed">操作失败：%1$s</string>
     <string name="remote_sync_progress">正在同步 %1$d/%2$d</string>
-    <string name="remote_base_path">远端目录（BasePath）</string>
     <string name="remote_browse">浏览目录</string>
     <string name="remote_browse_title">远端目录</string>
     <string name="remote_pick_share">选择共享</string>

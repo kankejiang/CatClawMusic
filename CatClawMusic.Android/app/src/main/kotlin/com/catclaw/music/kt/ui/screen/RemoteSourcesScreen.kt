@@ -77,6 +77,7 @@ import com.catclaw.music.kt.ui.theme.BackTile
 import com.catclaw.music.kt.ui.theme.GlassSwitch
 import com.catclaw.music.kt.ui.theme.LocalCatClawPalette
 import com.catclaw.music.kt.ui.theme.PillLabel
+import com.catclaw.music.kt.ui.theme.badgeTintOn
 import com.catclaw.music.kt.ui.theme.glassCard
 import com.catclaw.music.kt.ui.theme.highlightOnGlassCard
 import com.catclaw.music.kt.ui.theme.inkOn
@@ -956,7 +957,13 @@ fun RemoteSourcesScreen(onBack: () -> Unit, viewModel: RemoteViewModel = hiltVie
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                Text("✓", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(palette.accent))
+                // accent 直接当字色在浅色主题只有 1.29:1，先过可读性判据（VisualLanguageTest）
+                Text(
+                    "✓",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(badgeTintOn(palette, palette.accent)),
+                )
                 Text(
                     text = shownToast?.first.orEmpty(),
                     fontSize = 11.5.sp,
@@ -1065,7 +1072,7 @@ private fun RemoteHomeContent(
                     color = primary,
                 )
                 Spacer(Modifier.width(8.dp))
-                CountChip(profiles.size)
+        CountBadge(profiles.size)
                 Spacer(Modifier.weight(1f))
                 SmallPillButton(
                     text = stringResource(R.string.remote_new_conn),
@@ -1223,8 +1230,9 @@ private fun HeroSat(text: String, tint: Color, modifier: Modifier = Modifier) {
     }
 }
 
+/** 连接数徽标：纯展示、不可点，和可选择项用的 GlassChip 不是一类控件 */
 @Composable
-private fun CountChip(count: Int) {
+private fun CountBadge(count: Int) {
     val palette = LocalCatClawPalette.current
     val ink = Color(palette.textPrimary)
     Text(
@@ -1725,12 +1733,12 @@ private fun RemoteEmptyState(onNew: () -> Unit) {
                 color = secondary.copy(alpha = 0.7f),
                 modifier = Modifier.align(Alignment.CenterVertically),
             )
-            SupportChip("Navidrome", Color(0xFFB79BFF))
-            SupportChip("Emby", Color(0xFF8FD16A))
-            SupportChip("Jellyfin", Color(0xFF6FC8FF))
-            SupportChip("Plex", Color(0xFFFFD166))
-            SupportChip("WebDAV", Color(0xFF7FE3D4))
-            SupportChip("SMB", Color(0xFFFFB37F))
+    SupportTag("Navidrome", Color(0xFFB79BFF))
+    SupportTag("Emby", Color(0xFF8FD16A))
+    SupportTag("Jellyfin", Color(0xFF6FC8FF))
+    SupportTag("Plex", Color(0xFFFFD166))
+    SupportTag("WebDAV", Color(0xFF7FE3D4))
+    SupportTag("SMB", Color(0xFFFFB37F))
         }
     }
 }
@@ -1754,8 +1762,9 @@ private fun EmptySat(@DrawableRes iconRes: Int, tint: Color, modifier: Modifier 
     }
 }
 
+/** 协议支持标签：带一颗协议色圆点的静态标签，不参与选择，故不套 GlassChip */
 @Composable
-private fun SupportChip(label: String, tint: Color) {
+private fun SupportTag(label: String, tint: Color) {
     val palette = LocalCatClawPalette.current
     val ink = Color(palette.textPrimary)
     Row(

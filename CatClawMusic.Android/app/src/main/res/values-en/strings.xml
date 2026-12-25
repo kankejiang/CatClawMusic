@@ -230,14 +230,10 @@
     <string name="reset_all_settings_done">Reset %1$d stores — restart to apply fully</string>
     <string name="playlist_name_taken">Another playlist already uses this name</string>
     <string name="remote_backfill">Complete metadata</string>
-    <string name="remote_backfill_desc">Reads the beginning of each remote file to recover duration, artist, album and bitrate. Large libraries take a while - Wi-Fi recommended.</string>
     <string name="remote_backfill_start">Start</string>
     <string name="remote_backfill_all">Complete all</string>
-    <string name="remote_backfill_all_hint">%1$d connection(s) may still have songs without duration or artist</string>
-    <string name="remote_cover_hint">Extract covers from audio tags (works even when the NAS has no image files)</string>
     <string name="remote_cover_fill">Fill in covers</string>
     <string name="remote_backfill_result">Metadata: %1$d candidates, %2$d written, %3$d without useful tags, %4$d failed (%5$d ms)</string>
-    <string name="remote_add_server">Add server</string>
     <string name="download_cancel">Cancel</string>
     <string name="download_done">Downloaded</string>
     <string name="download_failed">Download failed</string>
@@ -365,6 +361,7 @@
     <string name="about_package">Package</string>
     <string name="about_runtime">Runtime</string>
     <string name="about_group">Community</string>
+    <string name="about_qq_channel">QQ Channel</string>
     <string name="about_check_update">Check for updates</string>
     <string name="about_checking">Checking for updates…</string>
     <string name="about_up_to_date">Up to date (%1$s)</string>
@@ -511,15 +508,12 @@ Download it from GitHub.</string>
 
     <string name="lib_open_stats">Listening stats</string>
     <string name="lib_tools_stats_hint">Play counts · yearly recap</string>
-    <string name="remote_edit_server">Editing: %1$s</string>
-    <string name="remote_cancel_edit">Cancel editing</string>
     <string name="remote_need_host">Host address is required</string>
     <string name="remote_test_ok">Connected: %1$s</string>
     <string name="remote_test_fail">Connection failed: %1$s</string>
     <string name="remote_sync_result">Synced %1$d songs · %2$d new · %3$d updated · %4$d ms</string>
     <string name="remote_failed">Operation failed: %1$s</string>
     <string name="remote_sync_progress">Syncing %1$d/%2$d</string>
-    <string name="remote_base_path">Remote folder (BasePath)</string>
     <string name="remote_browse">Browse</string>
     <string name="remote_browse_title">Remote folders</string>
     <string name="remote_pick_share">Pick a share</string>

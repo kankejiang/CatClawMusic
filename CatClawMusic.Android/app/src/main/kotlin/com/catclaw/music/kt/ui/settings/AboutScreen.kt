@@ -112,6 +112,7 @@ class AboutViewModel @Inject constructor(
     companion object {
         const val LICENSE_URL = "https://github.com/kankejiang/CatClawMusic/blob/main/LICENSE.txt"
         const val GROUP_URL = "https://qm.qq.com/q/Fhu3IEzqa4"
+        const val CHANNEL_URL = "https://pd.qq.com/s/5jcvxut102?b=5"
         const val REPO_URL = "https://github.com/kankejiang/CatClawMusic"
 
         /** 版权年份跟着系统时间走，与 C# `AboutViewModel` 的 `$"© 2024-{DateTime.Now.Year}"` 同做法 */
@@ -211,6 +212,7 @@ fun AboutScreen(
             AboutLinkRow(stringResource(R.string.about_license), palette) { viewModel.open(AboutViewModel.LICENSE_URL) }
             AboutLinkRow(stringResource(R.string.licenses_entry), palette) { licensesOpen = true }
             AboutLinkRow(stringResource(R.string.about_group), palette) { viewModel.open(AboutViewModel.GROUP_URL) }
+            AboutLinkRow(stringResource(R.string.about_qq_channel), palette) { viewModel.open(AboutViewModel.CHANNEL_URL) }
             AboutLinkRow("GitHub", palette) { viewModel.open(AboutViewModel.REPO_URL) }
         }
 
