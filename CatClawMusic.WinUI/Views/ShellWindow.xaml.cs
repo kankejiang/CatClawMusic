@@ -1,4 +1,5 @@
 using CatClawMusic.Core.Abstractions;
+using CatClawMusic.Core.Settings;
 using CatClawMusic.WinUI.Services;
 using CatClawMusic.WinUI.ViewModels;
 using Microsoft.UI;
@@ -37,20 +38,33 @@ public sealed partial class ShellWindow : Window
         SetTitleBar(AppTitleBar);
 
         var appWindow = AppWindow;
-        // 默认窗口比例 21:9（电影宽屏），并在显示器工作区内自适应，避免超出屏幕。
         var workArea = DisplayArea.GetFromWindowId(appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        const double aspect = 21.0 / 9.0;
-        int maxWidth = Math.Max(960, workArea.Width - 120);
-        int maxHeight = Math.Max(412, workArea.Height - 120);
-        int width = Math.Min(maxWidth, 1680);
-        int height = (int)Math.Round(width / aspect);
-        if (height > maxHeight)
+        WindowPlacement? saved = ViewModel.LoadWindowPlacement();
+        int width;
+        int height;
+        if (saved is { Width: > 0, Height: > 0 })
         {
-            height = maxHeight;
-            width = (int)Math.Round(height * aspect);
+            // 用上次关闭时的窗口尺寸；只夹到当前显示器工作区，换显示器/分辨率后不会超出屏幕。
+            width = Math.Min(saved.Width, workArea.Width);
+            height = Math.Min(saved.Height, workArea.Height);
         }
-        width = Math.Clamp(width, 960, maxWidth);
-        height = Math.Clamp(height, 412, maxHeight);
+        else
+        {
+            // 首次启动（还没有 window-state.json）：给一个按当前显示器自适应的初始尺寸（21:9）。
+            // 之后启动都以用户上次关窗的尺寸为准，不再写死。
+            const double aspect = 21.0 / 9.0;
+            int maxWidth = Math.Max(960, workArea.Width - 120);
+            int maxHeight = Math.Max(412, workArea.Height - 120);
+            width = Math.Min(maxWidth, 1680);
+            height = (int)Math.Round(width / aspect);
+            if (height > maxHeight)
+            {
+                height = maxHeight;
+                width = (int)Math.Round(height * aspect);
+            }
+            width = Math.Clamp(width, 960, maxWidth);
+            height = Math.Clamp(height, 412, maxHeight);
+        }
         appWindow.Move(new PointInt32(
             workArea.X + (workArea.Width - width) / 2,
             workArea.Y + (workArea.Height - height) / 2));
@@ -58,9 +72,11 @@ public sealed partial class ShellWindow : Window
         if (appWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.SetBorderAndTitleBar(true, false);
+            if (saved?.Maximized == true) presenter.Maximize();
         }
         appWindow.TitleBar.ButtonBackgroundColor = Colors.Transparent;
         appWindow.TitleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+        appWindow.Closing += OnAppWindowClosing;
 
         IntPtr hwnd = WindowNative.GetWindowHandle(this);
         _hwnd = hwnd;
@@ -347,6 +363,40 @@ public sealed partial class ShellWindow : Window
     }
 
     private void OnClose(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>
+    /// 关闭前记下用户调好的窗口尺寸（物理像素），下次启动按它恢复。
+    /// 最大化/最小化时 <c>AppWindow.Size</c> 不是正常窗口尺寸：最大化保留上次记录的正常尺寸、只记标记；
+    /// 最小化用 GetWindowPlacement 的 rcNormalPosition 拿恢复后的矩形。
+    /// </summary>
+    private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        try
+        {
+            if (sender.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized })
+            {
+                WindowPlacement? previous = ViewModel.LoadWindowPlacement();
+                ViewModel.SaveWindowPlacement(previous is { Width: > 0, Height: > 0 }
+                    ? previous with { Maximized = true }
+                    : new WindowPlacement(0, 0, Maximized: true));
+                return;
+            }
+
+            (int Width, int Height)? normal =
+                sender.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized }
+                    ? Interop.WindowPlacementNative.GetNormalSize(_hwnd)
+                    : null;
+            SizeInt32 size = sender.Size;
+            int width = normal?.Width ?? size.Width;
+            int height = normal?.Height ?? size.Height;
+            if (width > 0 && height > 0)
+                ViewModel.SaveWindowPlacement(new WindowPlacement(width, height));
+        }
+        catch
+        {
+            // 记窗口尺寸失败不能影响关闭。
+        }
+    }
 
     private void OnOpenNowPlayingTapped(object sender, TappedRoutedEventArgs e)
         => ViewModel.OpenNowPlayingCommand.Execute(null);

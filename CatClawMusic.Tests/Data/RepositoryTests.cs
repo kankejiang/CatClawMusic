@@ -142,4 +142,57 @@ public class RepositoryTests
         Assert.Null(await repo.GetPlaylistAsync(playlistId));
         Assert.Empty(await repo.GetPlaylistsAsync());
     }
+
+    [Fact]
+    public async Task AlbumCoverFallsBackToSongCoverWhenAlbumCoverIsMissing()
+    {
+        using var test = new TestDatabase();
+        var (artistId, albumId, songId) = SeedSong(test, "带封面的歌");
+        using (var connection = test.Open())
+        {
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "UPDATE Songs SET CoverArtPath='C:\\covers\\song-1.jpg' WHERE Id=$id";
+            cmd.Parameters.AddWithValue("$id", songId);
+            cmd.ExecuteNonQuery();
+        }
+        var repo = new LibraryRepository(test.Db);
+
+        Assert.Equal(@"C:\covers\song-1.jpg", (await repo.GetAlbumsAsync()).Single().CoverArtPath);
+        Assert.Equal(@"C:\covers\song-1.jpg", (await repo.GetAlbumAsync(albumId))!.CoverArtPath);
+        Assert.Equal(@"C:\covers\song-1.jpg", (await repo.GetAlbumsByArtistAsync(artistId)).Single().CoverArtPath);
+    }
+
+    [Fact]
+    public async Task AlbumOwnCoverWinsOverSongCoverFallback()
+    {
+        using var test = new TestDatabase();
+        var (artistId, albumId, songId) = SeedSong(test, "带封面的歌");
+        using (var connection = test.Open())
+        {
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = """
+                UPDATE Albums SET CoverArtPath='D:\album-cover.jpg' WHERE Id=$albumId;
+                UPDATE Songs SET CoverArtPath='D:\song-cover.jpg' WHERE Id=$songId;
+                """;
+            cmd.Parameters.AddWithValue("$albumId", albumId);
+            cmd.Parameters.AddWithValue("$songId", songId);
+            cmd.ExecuteNonQuery();
+        }
+        var repo = new LibraryRepository(test.Db);
+
+        Assert.Equal(@"D:\album-cover.jpg", (await repo.GetAlbumsAsync()).Single().CoverArtPath);
+        Assert.Equal(@"D:\album-cover.jpg", (await repo.GetAlbumAsync(albumId))!.CoverArtPath);
+        Assert.Equal(@"D:\album-cover.jpg", (await repo.GetAlbumsByArtistAsync(artistId)).Single().CoverArtPath);
+    }
+
+    [Fact]
+    public async Task AlbumWithoutAnyCoverStaysNull()
+    {
+        using var test = new TestDatabase();
+        var (_, albumId, _) = SeedSong(test, "无封面的歌");
+        var repo = new LibraryRepository(test.Db);
+
+        Assert.Null((await repo.GetAlbumsAsync()).Single().CoverArtPath);
+        Assert.Null((await repo.GetAlbumAsync(albumId))!.CoverArtPath);
+    }
 }

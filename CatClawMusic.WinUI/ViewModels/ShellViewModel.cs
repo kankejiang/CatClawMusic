@@ -1,5 +1,6 @@
 using CatClawMusic.Core.Abstractions;
 using CatClawMusic.Core.Playback;
+using CatClawMusic.Core.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -27,6 +28,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly IPlaybackService _playback;
     private readonly INavigationService _navigation;
     private readonly IUiDispatcher _ui;
+    private readonly IWindowStateStore _windowState;
 
     private ShellUiState _state = ShellUiState.Empty;
 
@@ -40,13 +42,24 @@ public sealed partial class ShellViewModel : ObservableObject
         }
     }
 
-    public ShellViewModel(IPlaybackService playback, INavigationService navigation, IUiDispatcher ui)
+    public ShellViewModel(
+        IPlaybackService playback,
+        INavigationService navigation,
+        IUiDispatcher ui,
+        IWindowStateStore windowState)
     {
         _playback = playback;
         _navigation = navigation;
         _ui = ui;
+        _windowState = windowState;
         _playback.Changed += OnPlaybackChanged;
     }
+
+    /// <summary>上次关闭主窗口时记下的尺寸；首次启动还没有记录时为 null。</summary>
+    public WindowPlacement? LoadWindowPlacement() => _windowState.Load();
+
+    /// <summary>关闭主窗口前记下当前尺寸，下次启动按它恢复。</summary>
+    public void SaveWindowPlacement(WindowPlacement placement) => _windowState.Save(placement);
 
     public void Start()
     {
